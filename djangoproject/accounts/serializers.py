@@ -603,7 +603,8 @@ class NotificationSerializer(serializers.ModelSerializer):
             days = data.get("daysSince")
             if days is not None:
                 first_name = instance.person.first_name or "them"
-                data["message"] = f"You haven't talked to {first_name} in {days} days – reach out!"
+                day_label = "day" if days == 1 else "days"
+                data["message"] = f"You haven't talked to {first_name} in {days} {day_label} – reach out!"
         # Dynamically adjust UPCOMING_EVENT message so the relative days stay accurate
         if instance.type == Notification.UPCOMING_EVENT:
             days = data.get("daysUntil")
@@ -611,11 +612,14 @@ class NotificationSerializer(serializers.ModelSerializer):
                 # If the event relation exists, use its title/person to craft message if not already appropriate
                 title = instance.event.title if instance.event else "Event"
                 if days > 0:
-                    data["message"] = f"{title} is in {days} days"
+                    day_label = "day" if days == 1 else "days"
+                    data["message"] = f"{title} is in {days} {day_label}"
                 elif days == 0:
                     data["message"] = f"{title} is today"
                 else:
-                    data["message"] = f"{title} was {-days} days ago"
+                    days_ago = -days
+                    day_label = "day" if days_ago == 1 else "days"
+                    data["message"] = f"{title} was {days_ago} {day_label} ago"
         return data
 
     class Meta:

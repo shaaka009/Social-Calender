@@ -652,7 +652,7 @@ class DashboardAPIView(APIView):
                         user=user,
                         type=Notification.NO_CONTACT,
                         person=conn.target,
-                        message=f"You haven't talked to {conn.target.first_name or 'them'} in {days_since} days – reach out!",
+                        message=f"You haven't talked to {conn.target.first_name or 'them'} in {days_since} {'day' if days_since == 1 else 'days'} – reach out!",
                         date=conn.last_contact_date,
                     )
                 elif existing.count() > 1:
@@ -679,7 +679,7 @@ class DashboardAPIView(APIView):
                 Notification.objects.create(
                     user=user,
                     type=Notification.UPCOMING_EVENT,
-                    message=f"{event.title} is in {days_until} days",
+                    message=f"{event.title} is in {days_until} {'day' if days_until == 1 else 'days'}",
                     event=event,
                     date=event.start_date,
                 )

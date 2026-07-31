@@ -53,7 +53,7 @@ class Command(BaseCommand):
                         user=conn.owner.account.user,
                         type=Notification.NO_CONTACT,
                         person=conn.target,
-                        message=f"You haven't talked to {conn.target.first_name or 'them'} in {days_since_contact} days – reach out!",
+                        message=f"You haven't talked to {conn.target.first_name or 'them'} in {days_since_contact} {'day' if days_since_contact == 1 else 'days'} – reach out!",
                         date=conn.last_contact_date
                     )
                     notifications_created += 1

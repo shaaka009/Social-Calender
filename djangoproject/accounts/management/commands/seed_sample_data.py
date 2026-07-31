@@ -321,7 +321,10 @@ class Command(BaseCommand):
                 Notification.objects.create(
                     user=user,
                     type=Notification.UPCOMING_EVENT,
-                    message=f"{event_data['title']} is in {(event_data['date'] - today).days} days",
+                    message=(
+                        f"{event_data['title']} is in {(event_data['date'] - today).days} "
+                        f"{'day' if (event_data['date'] - today).days == 1 else 'days'}"
+                    ),
                     event=event,
                     person=person,
                     date=event_data["date"],
