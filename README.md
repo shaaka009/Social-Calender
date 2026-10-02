@@ -18,7 +18,8 @@ Set runtime secrets and deployment-specific values via environment variables (do
 
 ### Frontend (Expo)
 
-- `EXPO_PUBLIC_API_URL` - backend API base URL (optional in local dev: when unset, `__DEV__` uses the Metro dev host from Expo — your LAN IP when you open the app via QR — with port `8000`; simulators still use `127.0.0.1`)
+- `EXPO_PUBLIC_API_URL` - backend API base URL. Required for release builds (e.g. `https://api.join-social.com`).
+- `EXPO_PUBLIC_USE_LOCAL_API` - set to `1` in `.env` to point a dev build at local Django on port `8000` (simulator: `127.0.0.1`; a phone on the same Wi-Fi: the Metro LAN IP). Set to `0` to use `EXPO_PUBLIC_API_URL`. Restart Expo after changing it. Ignored in release builds.
 
 ## Prerequisites
 
