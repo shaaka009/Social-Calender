@@ -16,6 +16,9 @@ import {
 } from './calendarPreviewCalculations';
 
 const RANGE_COLOR = '#E7DDFF';
+const PILL_BORDER_WIDTH = 1.2;
+const DOT_SIZE = 6;
+const DOT_GAP = wp(0.7);
 const SUBDUED_TAG_COLOR_MAP = {
   '#ff8c00': '#ffe8cc', // orange
   '#ff4d4f': '#ffd8d9', // red
@@ -196,6 +199,18 @@ const CalendarPreview = ({ events = [], isLoading = false, error = null }) => {
     const daysRemainingInWeek = 7 - dayOfWeekUtc;
     const isSelected = Boolean(marking?.selected);
     const isToday = dateString === todayIsoDate;
+    // Sit the single-day dot just under the lowest pill tier on this day.
+    const lowestPillBottom = dayPills.reduce((deepest, pill) => {
+      const pillBottom = pill.tier === 'large'
+        ? -wp(5.8)
+        : pill.tier === 'middle'
+          ? -wp(2.6)
+          : wp(0.6);
+      return Math.min(deepest, pillBottom);
+    }, Number.POSITIVE_INFINITY);
+    const singleDayDotBottom = hasRange && Number.isFinite(lowestPillBottom)
+      ? lowestPillBottom - DOT_SIZE - DOT_GAP
+      : wp(0.5);
 
     return (
       <View
@@ -209,28 +224,32 @@ const CalendarPreview = ({ events = [], isLoading = false, error = null }) => {
           <Pressable
             disabled={!hasEvents}
             onPress={() => handleCalendarDayPress(date)}
-            style={[styles.customDayPressable]}
+            style={styles.customDayPressable}
           >
             {dayPills.map((pill) => {
               const visibleTitleDays = Math.max(1, Math.min(pill.duration, daysRemainingInWeek));
+              const isLastColumn = daysRemainingInWeek === 1;
+              const pillColor = pill.color || RANGE_COLOR;
+              const pillBorderColor = pill.borderColor || theme.colors.primary;
+              const tierHeightStyle = pill.tier === 'large'
+                ? styles.customStaticDemoBlockLargeHeight
+                : pill.tier === 'middle'
+                  ? styles.customStaticDemoBlockHalfBottom
+                  : styles.customStaticDemoBlockSmallHeight;
+              const radius = pill.tier === 'small' ? wp(2.5) : pill.tier === 'middle' ? wp(2.8) : wp(3);
+              const innerRadius = Math.max(0, radius - PILL_BORDER_WIDTH);
 
               return (
                 <View
                   key={`${pill.eventId}-${pill.tier}`}
                   style={[
                     styles.customStaticDemoBlock,
-                    { backgroundColor: pill.color || RANGE_COLOR },
-                    { borderColor: pill.borderColor || theme.colors.primary },
-                    styles.customMultiDayPillOutlineBase,
-                    pill.isStart && styles.customMultiDayPillOutlineStart,
-                    pill.isEnd && styles.customMultiDayPillOutlineEnd,
+                    tierHeightStyle,
+                    // Tiny overdraw only — same idea as the working DateRangePicker fillers.
                     !pill.isStart && styles.customMultiDayPillOverlapLeft,
-                    !pill.isEnd && styles.customMultiDayPillOverlapRight,
-                    pill.tier === 'large' && styles.customStaticDemoBlockLargeHeight,
-                    pill.tier === 'middle' && styles.customStaticDemoBlockHalfBottom,
-                    pill.tier === 'small' && styles.customStaticDemoBlockSmallHeight,
-                    pill.isStart && styles.customStaticDemoBlockStart,
-                    pill.isEnd && styles.customStaticDemoBlockEnd,
+                    // Don't overdraw past the calendar's right edge on Saturday.
+                    !pill.isEnd && !isLastColumn && styles.customMultiDayPillOverlapRight,
+                    isLastColumn && !pill.isEnd && styles.customMultiDayPillWeekEndInset,
                     pill.tier === 'large' && pill.isStart && styles.customStaticDemoBlockInsetStartLarge,
                     pill.tier === 'large' && pill.isEnd && styles.customStaticDemoBlockInsetEndLarge,
                     pill.tier === 'middle' && pill.isStart && styles.customStaticDemoBlockInsetStart,
@@ -239,17 +258,52 @@ const CalendarPreview = ({ events = [], isLoading = false, error = null }) => {
                     pill.tier === 'small' && pill.isEnd && styles.customStaticDemoBlockInsetEndWide,
                   ]}
                 >
-                  {pill.isStart && Boolean(pill.title) && (
+                  {/*
+                    Padding-chrome outline instead of borderWidth.
+                    RN partial borders + borderRadius close the right edge on start
+                    pills, which was the persistent start→day-2 “gap”.
+                  */}
+                  <View
+                    style={[
+                      styles.customMultiDayPillChrome,
+                      { backgroundColor: pillBorderColor },
+                      pill.isStart && {
+                        paddingLeft: PILL_BORDER_WIDTH,
+                        borderTopLeftRadius: radius,
+                        borderBottomLeftRadius: radius,
+                      },
+                      pill.isEnd && {
+                        paddingRight: PILL_BORDER_WIDTH,
+                        borderTopRightRadius: radius,
+                        borderBottomRightRadius: radius,
+                      },
+                    ]}
+                  >
                     <View
                       style={[
-                        styles.customMultiDayPillTitleWrap,
-                        {
-                          width: `${Math.max(
-                            40,
-                            (visibleTitleDays * 100)
-                              - (pill.tier === 'small' ? 20 : pill.tier === 'middle' ? 24 : 18)
-                          )}%`,
+                        styles.customMultiDayPillFill,
+                        { backgroundColor: pillColor },
+                        pill.isStart && {
+                          borderTopLeftRadius: innerRadius,
+                          borderBottomLeftRadius: innerRadius,
                         },
+                        pill.isEnd && {
+                          borderTopRightRadius: innerRadius,
+                          borderBottomRightRadius: innerRadius,
+                        },
+                      ]}
+                    />
+                  </View>
+                  {/* Title sits outside chrome/fill so it can span into following day cells. */}
+                  {pill.isStart && Boolean(pill.title) && (
+                    <View
+                      pointerEvents="none"
+                      style={[
+                        styles.customMultiDayPillTitleWrap,
+                        // Last column: pin left+right inside the cell so ellipsis can't spill out.
+                        isLastColumn || visibleTitleDays <= 1
+                          ? styles.customMultiDayPillTitleWrapContained
+                          : { width: `${Math.max(90, visibleTitleDays * 100 - 6)}%` },
                       ]}
                     >
                       <Text
@@ -288,10 +342,16 @@ const CalendarPreview = ({ events = [], isLoading = false, error = null }) => {
                   {date.day}
                 </Text>
               </View>
-              {marking?.marked && (
-                <View style={[styles.customDayDot, { backgroundColor: marking?.dotColor || theme.colors.primary }]} />
-              )}
             </View>
+            {marking?.marked && (
+              <View
+                pointerEvents="none"
+                style={[
+                  styles.customDayDot,
+                  { bottom: singleDayDotBottom, backgroundColor: marking?.dotColor || theme.colors.primary },
+                ]}
+              />
+            )}
           </Pressable>
         </View>
       </View>
@@ -348,6 +408,20 @@ const CalendarPreview = ({ events = [], isLoading = false, error = null }) => {
               textDayFontWeight: '400',
               textMonthFontWeight: '600',
               textDayHeaderFontWeight: '600',
+              // Stretch day cells edge-to-edge and allow pill overdraw between columns.
+              'stylesheet.calendar.main': {
+                week: {
+                  marginVertical: 0,
+                  flexDirection: 'row',
+                  justifyContent: 'space-between',
+                  overflow: 'visible',
+                },
+                dayContainer: {
+                  flex: 1,
+                  alignItems: 'stretch',
+                  overflow: 'visible',
+                },
+              },
             }}
             markingType={'period'}
             markedDates={markedDates}
@@ -433,13 +507,15 @@ const styles = StyleSheet.create({
   calendar: {
     borderRadius: wp(4),
   },
-  // Uniform extra room below the grid so last-row pills do not get clipped.
+  // Uniform extra room below the grid so last-row pills/dots do not get clipped.
   calendarBottomSpacer: {
-    height: wp(6.2),
+    height: wp(8),
   },
   customDayFrame: {
     width: '100%',
+    alignSelf: 'stretch',
     paddingBottom: wp(2),
+    overflow: 'visible',
   },
   customDayFrameWithOverlayLabel: {
     zIndex: 20,
@@ -447,11 +523,13 @@ const styles = StyleSheet.create({
   },
   customDaySlot: {
     width: '100%',
+    alignSelf: 'stretch',
     overflow: 'visible',
   },
   customDayPressable: {
     minHeight: wp(12),
     width: '100%',
+    alignSelf: 'stretch',
     alignItems: 'center',
     justifyContent: 'center',
     position: 'relative',
@@ -460,7 +538,7 @@ const styles = StyleSheet.create({
   customDayForeground: {
     alignItems: 'center',
     justifyContent: 'center',
-    zIndex: 1,
+    zIndex: 2,
   },
   customDayNumberCircle: {
     width: wp(8),
@@ -469,43 +547,53 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  // ---- Multi-day pill layers ----
-  // Shared base for every rendered pill layer.
+  // Outer shell: positioning only (no radius / no borders) so neighbors are not clipped.
   customStaticDemoBlock: {
     position: 'absolute',
     left: 0,
     right: 0,
     top: 0,
     bottom: 0,
-    borderRadius: 0,
+    overflow: 'visible',
   },
-  customMultiDayPillOutlineBase: {
-    borderTopWidth: 1.2,
-    borderBottomWidth: 1.2,
+  // Border drawn via padding + background (not borderWidth) so start pills stay open on the right.
+  customMultiDayPillChrome: {
+    ...StyleSheet.absoluteFillObject,
+    paddingTop: PILL_BORDER_WIDTH,
+    paddingBottom: PILL_BORDER_WIDTH,
+    paddingLeft: 0,
+    paddingRight: 0,
+    overflow: 'hidden',
   },
-  customMultiDayPillOutlineStart: {
-    borderLeftWidth: 1.2,
+  customMultiDayPillFill: {
+    flex: 1,
   },
-  customMultiDayPillOutlineEnd: {
-    borderRightWidth: 1.2,
-  },
-  // Slight overlap hides subpixel seams between adjacent day cells.
+  // Match the working DateRangePicker filler overdraw (≈2–3px).
   customMultiDayPillOverlapLeft: {
-    left: -wp(0.5),
+    left: -2,
   },
   customMultiDayPillOverlapRight: {
-    right: -wp(0.5),
+    right: -2,
+  },
+  // Keep week-ending segments inside the calendar instead of painting past Saturday.
+  customMultiDayPillWeekEndInset: {
+    right: wp(0.5),
   },
   customMultiDayPillTitleWrap: {
     position: 'absolute',
     left: wp(2),
-    bottom: wp(0.5),
+    bottom: PILL_BORDER_WIDTH + wp(0.6),
+    zIndex: 5,
+    // Hidden so ellipsis works; wrap itself may still extend past this cell.
     overflow: 'hidden',
-    zIndex: 2,
+  },
+  customMultiDayPillTitleWrapContained: {
+    right: wp(2),
   },
   customMultiDayPillTitle: {
     color: theme.colors.text,
     fontWeight: '500',
+    includeFontPadding: false,
   },
   customMultiDayPillTitleLarge: {
     fontSize: wp(1.9),
@@ -516,16 +604,7 @@ const styles = StyleSheet.create({
   customMultiDayPillTitleSmall: {
     fontSize: wp(1.9),
   },
-  // Rounded cap styles for the first and last day in the range.
-  customStaticDemoBlockStart: {
-    borderTopLeftRadius: wp(3),
-    borderBottomLeftRadius: wp(3),
-  },
-  customStaticDemoBlockEnd: {
-    borderTopRightRadius: wp(3),
-    borderBottomRightRadius: wp(3),
-  },
-  // Bottom / large pill layer (defined for future tier wiring).
+  // Bottom / large pill layer.
   customStaticDemoBlockLargeHeight: {
     bottom: -wp(5.8),
     top: wp(1.5),
@@ -578,10 +657,12 @@ const styles = StyleSheet.create({
   },
   customDayDot: {
     position: 'absolute',
-    bottom: wp(0),
-    width: 6,
-    height: 6,
-    borderRadius: 3,
+    width: DOT_SIZE,
+    height: DOT_SIZE,
+    borderRadius: DOT_SIZE / 2,
+    left: '50%',
+    marginLeft: -(DOT_SIZE / 2),
+    zIndex: 1,
   },
   loadingContainer: {
     height: wp(80),
