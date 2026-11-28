@@ -68,6 +68,7 @@ const AddContactScreen = () => {
     data: searchResults = [],
     isLoading: isSearching,
     isError: isSearchError,
+    isPlaceholderData: isShowingPreviousResults,
     refetch: refetchSearch,
   } = useQuery({
     queryKey: ['userSearch', normalizedSearchQuery],
@@ -198,7 +199,8 @@ const AddContactScreen = () => {
       );
     }
 
-    if (isSearching) {
+    const resultsAreStale = searchQuery.trim() !== normalizedSearchQuery || isShowingPreviousResults;
+    if (isSearching || resultsAreStale) {
       return (
         <View style={styles.loading}>
           <ActivityIndicator color={theme.colors.primary} accessibilityLabel="Searching" />
