@@ -2,16 +2,17 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import React, { useCallback, useMemo, useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
-import CustomButton from '../../components/CustomButton';
+import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, Text, TextInput, View } from 'react-native';
+import EmptyState from '../../components/EmptyState';
+import IconButton from '../../components/IconButton';
+import ScreenHeader from '../../components/ScreenHeader';
 import ScreenWrapper from '../../components/ScreenWrapper';
 import ContactCard from '../../components/contacts/ContactCard';
 import AnimatedTagFilterChip from '../../components/tags/AnimatedTagFilterChip';
 import CreateTagModal from '../../components/tags/CreateTagModal';
 import TagEditModal from '../../components/tags/TagEditModal';
-import { theme } from '../../constants/theme';
-import { wp } from '../../helpers/common';
-import { tagStripStyles } from '../../helpers/tagStripStyles';
+import { screenPadding, spacing, theme } from '../../constants/theme';
+import { readableTextOn } from '../../helpers/color';
 import useContactRequests from '../../helpers/useContactRequests';
 import useContacts from '../../helpers/useContacts';
 import useRefresh from '../../helpers/useRefresh';
@@ -33,7 +34,7 @@ const Contacts = () => {
   const allTags = tags;
 
   const toggleTag = (tag) => {
-    setSelectedTags(prev => 
+    setSelectedTags(prev =>
       prev.includes(tag)
         ? prev.filter(t => t !== tag)
         : [...prev, tag]
@@ -43,7 +44,7 @@ const Contacts = () => {
   const filterContacts = useCallback((contact) => {
     const firstName = contact.target?.first_name || '';
     const lastName = contact.target?.last_name || '';
-    const matchesSearch = searchQuery.trim() === '' || 
+    const matchesSearch = searchQuery.trim() === '' ||
       `${firstName} ${lastName}`
         .toLowerCase()
         .includes(searchQuery.toLowerCase());
@@ -80,43 +81,43 @@ const Contacts = () => {
   const renderEmpty = () => {
     if (isLoading) {
       return (
-        <View style={styles.emptyState}>
+        <View style={styles.loading}>
           <ActivityIndicator size="large" color={theme.colors.primary} accessibilityLabel="Loading contacts" />
         </View>
       );
     }
     if (isError && contacts.length === 0) {
       return (
-        <View style={styles.emptyState}>
-          <Ionicons name="cloud-offline-outline" size={wp(11)} color={theme.colors.textLight} />
-          <Text style={styles.emptyTitle}>Couldn&apos;t load contacts</Text>
-          <Text style={styles.emptyText}>{error?.message || 'Something went wrong. Please try again.'}</Text>
-          <CustomButton title="Try again" variant="outline" onPress={() => refetch()} style={styles.emptyButton} />
-        </View>
+        <EmptyState
+          icon="cloud-offline-outline"
+          title="Couldn't load contacts"
+          message={error?.message || 'Something went wrong. Please try again.'}
+          actionLabel="Try again"
+          actionVariant="outline"
+          onAction={() => refetch()}
+        />
       );
     }
     if (hasAcceptedContacts && hasFilters) {
       return (
-        <View style={styles.emptyState}>
-          <Ionicons name="search-outline" size={wp(11)} color={theme.colors.textLight} />
-          <Text style={styles.emptyTitle}>No contacts match</Text>
-          <Text style={styles.emptyText}>Try a different name or tag.</Text>
-          <CustomButton title="Clear filters" variant="outline" onPress={clearFilters} style={styles.emptyButton} />
-        </View>
+        <EmptyState
+          icon="search-outline"
+          title="No contacts match"
+          message="Try a different name or tag."
+          actionLabel="Clear filters"
+          actionVariant="outline"
+          onAction={clearFilters}
+        />
       );
     }
     return (
-      <View style={styles.emptyState}>
-        <Ionicons name="people-outline" size={wp(11)} color={theme.colors.textLight} />
-        <Text style={styles.emptyTitle}>No contacts yet</Text>
-        <Text style={styles.emptyText}>Add the people you want to keep in touch with.</Text>
-        <CustomButton
-          title="Add your first contact"
-          icon="person-add-outline"
-          onPress={() => router.push('/contacts/new')}
-          style={styles.emptyButton}
-        />
-      </View>
+      <EmptyState
+        icon="people-outline"
+        title="No contacts yet"
+        message="Add the people you want to keep in touch with."
+        actionLabel="Add your first contact"
+        onAction={() => router.push('/contacts/new')}
+      />
     );
   };
 
@@ -140,13 +141,14 @@ const Contacts = () => {
   const renderTags = useCallback(() => (
     <View style={styles.tagStrip}>
       <Pressable
-        style={styles.plusButton}
+        style={({ pressed }) => [styles.plusButton, pressed && styles.pressed]}
         onPress={() => setModalVisible(true)}
-        hitSlop={8}
         accessibilityRole="button"
         accessibilityLabel="Create tag"
       >
-        <Ionicons name="add" size={wp(5)} color="#fff" />
+        <View style={styles.plusCircle}>
+          <Ionicons name="add" size={20} color={theme.colors.onPrimary} />
+        </View>
       </Pressable>
 
       <View style={styles.tagScroll}>
@@ -165,12 +167,13 @@ const Contacts = () => {
             contentContainerStyle={styles.chipRow}
             renderItem={({ item: tag }) => {
               const isSelected = selectedTags.includes(tag.name);
+              const color = tag.color || theme.colors.primary;
               return (
                 <AnimatedTagFilterChip
                   label={tag.name}
-                  borderColor={tag.color || theme.colors.primary}
-                  backgroundColor={isSelected ? tag.color || theme.colors.primary : 'transparent'}
-                  textColor={isSelected ? '#fff' : theme.colors.textLight}
+                  borderColor={color}
+                  backgroundColor={isSelected ? color : 'transparent'}
+                  textColor={isSelected ? readableTextOn(color) : theme.colors.textLight}
                   onPress={() => toggleTag(tag.name)}
                   onLongPress={() => {
                     setTagEditTarget(tag);
@@ -182,10 +185,9 @@ const Contacts = () => {
             }}
           />
         )}
-        {/* right-edge fade */}
         {allTags.length > 0 && (
           <LinearGradient
-            colors={["rgba(255, 255, 255, 0)", "rgba(255, 255, 255, 1)"]}
+            colors={['rgba(255, 255, 255, 0)', theme.colors.background]}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 0 }}
             style={styles.tagFade}
@@ -211,52 +213,49 @@ const Contacts = () => {
   return (
     <ScreenWrapper>
       <View style={styles.container}>
-        <View style={styles.titleContainer}>
-          <Text style={styles.title}>Contacts</Text>
-          <View style={styles.titleActions}>
-            <TouchableOpacity
-              style={styles.actionButton}
-              onPress={() => router.push('/contacts/requests')}
-              hitSlop={6}
-              accessibilityRole="button"
-              accessibilityLabel={
-                pendingCount > 0 ? `Contact requests, ${pendingCount} pending` : 'Contact requests'
-              }
-            >
-              <Ionicons 
-                name="people-outline" 
-                size={wp(7)} 
-                color={theme.colors.text}
+        <ScreenHeader
+          variant="large"
+          title="Contacts"
+          showBack={false}
+          right={
+            <>
+              <View>
+                <IconButton
+                  name="people-outline"
+                  size={26}
+                  onPress={() => router.push('/contacts/requests')}
+                  accessibilityLabel={
+                    pendingCount > 0 ? `Contact requests, ${pendingCount} pending` : 'Contact requests'
+                  }
+                />
+                {pendingCount > 0 && (
+                  <View style={styles.badge} pointerEvents="none">
+                    <Text style={styles.badgeText} maxFontSizeMultiplier={1.3}>{pendingCount}</Text>
+                  </View>
+                )}
+              </View>
+              <IconButton
+                name="add"
+                size={28}
+                onPress={() => router.push('/contacts/new')}
+                accessibilityLabel="Add contact"
               />
-              {pendingCount > 0 && (
-                <View style={styles.badge}>
-                  <Text style={styles.badgeText}>{pendingCount}</Text>
-                </View>
-              )}
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={styles.actionButton}
-              onPress={() => router.push('/contacts/new')}
-              hitSlop={6}
-              accessibilityRole="button"
-              accessibilityLabel="Add contact"
-            >
-              <Ionicons 
-              name="add" 
-              size={wp(8)} 
-              color={theme.colors.text} 
-              />
-            </TouchableOpacity>
-          </View>
-        </View>
+            </>
+          }
+        />
 
         <View style={styles.searchRow}>
+          <Ionicons name="search" size={18} color={theme.colors.textLight} />
           <TextInput
             style={styles.searchInput}
-            placeholder="Search your contacts..."
+            placeholder="Search contacts"
             value={searchQuery}
             onChangeText={setSearchQuery}
-            placeholderTextColor={theme.colors.textLight}
+            placeholderTextColor={theme.colors.placeholder}
+            accessibilityLabel="Search contacts"
+            autoCorrect={false}
+            clearButtonMode="while-editing"
+            returnKeyType="search"
           />
         </View>
 
@@ -286,108 +285,113 @@ const Contacts = () => {
 };
 
 const styles = StyleSheet.create({
-  ...tagStripStyles,
   container: {
     flex: 1,
-    paddingTop: wp(5),
-  },
-  titleContainer: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    minHeight: wp(12),
-    marginBottom: wp(4),
-    paddingHorizontal: wp(5),
-  },
-  title: {
-    fontSize: wp(9),
-    fontWeight: '600',
-    color: theme.colors.text,
-  },
-  titleActions: {
-    flexDirection: 'row',
-    gap: wp(0),
-  },
-  actionButton: {
-    paddingHorizontal: wp(3),
-    paddingVertical: wp(2),
-    borderRadius: wp(2),
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: 'transparent',
-  },
-  addButton: {
-    backgroundColor: theme.colors.primary,
-  },
-  actionButtonText: {
-    color: '#fff',
-    fontWeight: '600',
   },
   badge: {
-    backgroundColor: theme.colors.error,
-    borderRadius: wp(4),
-    minWidth: wp(4),
-    height: wp(4),
+    position: 'absolute',
+    top: spacing.xs,
+    right: spacing.xxs,
+    minWidth: 18,
+    height: 18,
+    borderRadius: 9,
+    paddingHorizontal: spacing.xs,
+    backgroundColor: theme.colors.danger,
     alignItems: 'center',
     justifyContent: 'center',
-    position: 'absolute',
-    top: -wp(1),
-    right: -wp(1),
-    paddingHorizontal: wp(1),
   },
   badgeText: {
-    color: '#fff',
-    fontSize: wp(3),
-    fontWeight: '600',
-  },
-  header: {
-    marginBottom: wp(4),
-    paddingHorizontal: wp(5),
+    color: theme.colors.onPrimary,
+    fontSize: theme.fontSize.xs,
+    fontWeight: '700',
   },
   searchRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: wp(1.5),
-    marginHorizontal: wp(5),
-    gap: wp(2),
+    gap: spacing.sm,
+    marginHorizontal: screenPadding,
+    marginBottom: spacing.sm,
+    paddingHorizontal: spacing.md,
+    minHeight: theme.hitTarget,
+    backgroundColor: theme.colors.backgroundSecondary,
+    borderRadius: theme.radius.sm,
   },
   searchInput: {
     flex: 1,
-    backgroundColor: theme.colors.backgroundSecondary,
-    borderRadius: wp(2),
-    padding: wp(3),
-    fontSize: wp(4),
+    paddingVertical: spacing.sm,
+    fontSize: theme.fontSize.md,
     color: theme.colors.text,
   },
+  tagStrip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: spacing.sm,
+    paddingLeft: spacing.sm,
+  },
+  plusButton: {
+    width: theme.hitTarget,
+    height: theme.hitTarget,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  plusCircle: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: theme.colors.primaryDark,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pressed: {
+    opacity: 0.6,
+  },
+  tagScroll: {
+    flex: 1,
+    minWidth: 0,
+    overflow: 'hidden',
+  },
+  chipRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingVertical: spacing.xs,
+    paddingLeft: spacing.xs,
+    paddingRight: spacing.xxxl,
+  },
+  tagFade: {
+    position: 'absolute',
+    right: 0,
+    top: 0,
+    bottom: 0,
+    width: spacing.huge,
+  },
+  ghostTag: {
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs,
+    borderRadius: theme.radius.lg,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    borderStyle: 'dashed',
+    minHeight: 32,
+    justifyContent: 'center',
+  },
+  ghostTagText: {
+    ...theme.typography.footnote,
+    color: theme.colors.textLight,
+    fontStyle: 'italic',
+  },
   listContent: {
-    paddingBottom: wp(3),
+    paddingBottom: spacing.md,
   },
   listContentEmpty: {
     flexGrow: 1,
   },
-  emptyState: {
+  loading: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: wp(10),
-    paddingVertical: wp(12),
-    gap: wp(2),
-  },
-  emptyTitle: {
-    fontSize: wp(4.8),
-    fontWeight: '600',
-    color: theme.colors.text,
-    textAlign: 'center',
-  },
-  emptyText: {
-    fontSize: wp(3.8),
-    color: theme.colors.textLight,
-    textAlign: 'center',
-  },
-  emptyButton: {
-    marginTop: wp(3),
-    minWidth: wp(55),
+    paddingVertical: spacing.huge,
   },
 });
 
-export default Contacts; 
+export default Contacts;

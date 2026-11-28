@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { Alert, Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import { TAG_COLOR_OPTIONS } from "../../constants/tagColors";
-import { theme } from "../../constants/theme";
+import { spacing, theme } from "../../constants/theme";
 import { useSubmitGuard } from "../../helpers/useSubmitGuard";
 import { useCreateTag } from "../../helpers/useTags";
 import TagFormFields from "./TagFormFields";
@@ -77,42 +77,41 @@ const CreateTagModal = ({ visible, onClose, onCreated }) => {
 const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
-    backgroundColor: "rgba(0,0,0,0.4)",
+    backgroundColor: theme.colors.overlay,
     justifyContent: "center",
-    padding: 24,
+    padding: spacing.xxl,
   },
   card: {
     backgroundColor: theme.colors.background,
-    borderRadius: 16,
-    padding: 20,
+    borderRadius: theme.radius.lg,
+    padding: spacing.xl,
   },
   title: {
-    fontSize: 18,
-    fontWeight: "700",
+    ...theme.typography.subheading,
+    fontWeight: theme.fonts.bold,
     color: theme.colors.text,
-    marginBottom: 12,
+    marginBottom: spacing.md,
   },
   actions: {
     flexDirection: "row",
     justifyContent: "flex-end",
-    gap: 8,
-    marginTop: 16,
+    gap: spacing.sm,
+    marginTop: spacing.lg,
   },
   actionButton: {
-    minHeight: 44,
+    minHeight: theme.hitTarget,
     minWidth: 64,
-    paddingHorizontal: 12,
+    paddingHorizontal: spacing.md,
     alignItems: "center",
     justifyContent: "center",
   },
   cancelText: {
-    fontSize: 16,
+    ...theme.typography.body,
     color: theme.colors.textLight,
   },
   saveText: {
-    fontSize: 16,
-    fontWeight: "600",
-    color: theme.colors.primary,
+    ...theme.typography.bodyStrong,
+    color: theme.colors.primaryDark,
   },
   disabledText: {
     opacity: 0.4,

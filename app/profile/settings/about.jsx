@@ -4,8 +4,7 @@ import * as WebBrowser from "expo-web-browser";
 import React from "react";
 import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import ScreenWrapper from "../../../components/ScreenWrapper";
-import { theme } from "../../../constants/theme";
-import { wp } from "../../../helpers/common";
+import { screenPadding, spacing, theme } from "../../../constants/theme";
 
 const APP_NAME = Constants.expoConfig?.name ?? "Social Calendar";
 const APP_VERSION = Constants.expoConfig?.version ?? "1.0.0";
@@ -46,8 +45,8 @@ const AboutSettingsScreen = () => {
               <Text style={styles.linkText}>{link.label}</Text>
               <Ionicons
                 name="open-outline"
-                size={wp(5)}
-                color={theme.colors.textSecondary}
+                size={20}
+                color={theme.colors.textLight}
               />
             </TouchableOpacity>
           ))}
@@ -64,41 +63,41 @@ const AboutSettingsScreen = () => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    paddingHorizontal: wp(5),
-    paddingTop: wp(4),
+    paddingHorizontal: screenPadding,
+    paddingTop: spacing.lg,
   },
   appInfo: {
-    marginBottom: wp(6),
+    marginBottom: spacing.xxl,
   },
   appName: {
-    fontSize: wp(5),
-    fontWeight: "600",
+    ...theme.typography.heading,
     color: theme.colors.text,
-    marginBottom: wp(1),
+    marginBottom: spacing.xs,
   },
   version: {
-    fontSize: wp(4),
-    color: theme.colors.textSecondary,
+    fontSize: theme.fontSize.md,
+    color: theme.colors.textLight,
   },
   linkGroup: {
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: theme.colors.backgroundSecondary,
+    borderTopColor: theme.colors.border,
   },
   linkRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingVertical: wp(4),
+    minHeight: theme.hitTarget,
+    paddingVertical: spacing.lg,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: theme.colors.backgroundSecondary,
+    borderBottomColor: theme.colors.border,
   },
   linkText: {
-    fontSize: wp(4.2),
+    fontSize: theme.fontSize.md,
     color: theme.colors.text,
   },
   copyright: {
-    marginTop: wp(8),
-    fontSize: wp(3.5),
+    marginTop: spacing.xxxl,
+    ...theme.typography.bodySmall,
     color: theme.colors.textLight,
   },
 });

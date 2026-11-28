@@ -7,11 +7,11 @@ import {
 } from "react-native";
 import CustomButton from "../../../components/CustomButton";
 import CustomInput from "../../../components/CustomInput";
+import ScreenHeader from "../../../components/ScreenHeader";
 import LoadingState from "../../../components/LoadingState";
 import ScreenWrapper from "../../../components/ScreenWrapper";
-import { theme } from "../../../constants/theme";
+import { screenPadding, spacing, theme } from "../../../constants/theme";
 import { ENDPOINTS } from "../../../helpers/api";
-import { wp } from "../../../helpers/common";
 import useLoading from "../../../helpers/useLoading";
 import { useOneShot } from "../../../helpers/useSubmitGuard";
 
@@ -19,6 +19,11 @@ function firstParam(value) {
   if (value == null) return '';
   return Array.isArray(value) ? value[0] : value;
 }
+
+const backToSignIn = () => {
+  if (router.canGoBack()) router.back();
+  else router.replace("/(auth)/signin");
+};
 
 const ResetPassword = () => {
   const { isLoading, withLoading } = useLoading();
@@ -80,10 +85,10 @@ const ResetPassword = () => {
 
   if (success) {
     return (
-      <ScreenWrapper bg="white">
+      <ScreenWrapper>
         <View style={styles.container}>
           <View style={styles.content}>
-            <Text style={styles.title}>Password Reset Successful</Text>
+            <Text style={styles.title} accessibilityRole="header">Password Reset Successful</Text>
             <Text style={styles.description}>
               Your password has been reset successfully. You can now sign in with your new password.
             </Text>
@@ -100,10 +105,11 @@ const ResetPassword = () => {
 
   return (
     <LoadingState isLoading={isLoading} subtle={true}>
-      <ScreenWrapper bg="white">
+      <ScreenWrapper>
+        <ScreenHeader title="" onBack={backToSignIn} backLabel="Back to sign in" />
         <View style={styles.container}>
           <View style={styles.content}>
-            <Text style={styles.title}>Reset Password</Text>
+            <Text style={styles.title} accessibilityRole="header">Reset Password</Text>
             <Text style={styles.description}>
               Enter your new password below
             </Text>
@@ -129,7 +135,7 @@ const ResetPassword = () => {
                 autoComplete="new-password"
               />
 
-              {error ? <Text style={styles.errorText}>{error}</Text> : null}
+              {error ? <Text style={styles.errorText} accessibilityLiveRegion="polite">{error}</Text> : null}
 
               <CustomButton
                 title="Reset Password"
@@ -149,32 +155,33 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     justifyContent: "space-between",
-    padding: wp(5),
+    padding: screenPadding,
   },
   content: {
     flex: 1,
     justifyContent: "center",
   },
   title: {
-    fontSize: wp(8),
+    fontSize: theme.fontSize.largeTitle,
+    lineHeight: 38,
     fontWeight: "bold",
     color: theme.colors.text,
-    marginBottom: wp(2),
+    marginBottom: spacing.sm,
   },
   description: {
-    fontSize: wp(4),
+    ...theme.typography.body,
     color: theme.colors.textLight,
-    marginBottom: wp(8),
+    marginBottom: spacing.xxxl,
   },
   form: {
-    gap: wp(4),
+    gap: spacing.lg,
   },
   button: {
-    marginTop: wp(2),
+    marginTop: spacing.sm,
   },
   errorText: {
-    color: theme.colors.error,
-    fontSize: wp(3.5),
+    ...theme.typography.bodySmall,
+    color: theme.colors.danger,
     textAlign: "center",
   },
 });

@@ -1,13 +1,13 @@
 import { Ionicons } from "@expo/vector-icons";
 import React from "react";
 import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from "react-native";
-import { theme } from "../constants/theme";
-import { wp } from "../helpers/common";
+import { spacing, theme } from "../constants/theme";
 
 const CustomButton = ({
   title,
   onPress,
   variant = "primary", // primary, secondary, outline, danger, text
+  size = "md", // md, sm
   disabled = false,
   loading = false,
   icon, // Ionicons name, rendered before the title
@@ -33,24 +33,24 @@ const CustomButton = ({
 
   const getTextStyle = () => {
     switch (variant) {
+      case "secondary":
+        return styles.buttonTextSecondary;
       case "outline":
-        return styles.buttonTextOutline;
-      case "danger":
-        return styles.buttonTextDanger;
       case "text":
-        return styles.buttonTextOnly;
+        return styles.buttonTextOutline;
       default:
         return styles.buttonText;
     }
   };
 
-  const resolvedTextStyle = [getTextStyle(), disabled && styles.buttonTextDisabled, textStyle];
+  const resolvedTextStyle = [getTextStyle(), size === "sm" && styles.textSm, textStyle];
   const contentColor = StyleSheet.flatten(resolvedTextStyle)?.color;
 
   return (
     <TouchableOpacity
       style={[
         styles.button,
+        size === "sm" && styles.buttonSm,
         getButtonStyle(),
         disabled && styles.buttonDisabled,
         style,
@@ -65,7 +65,7 @@ const CustomButton = ({
         {loading ? (
           <ActivityIndicator size="small" color={contentColor} />
         ) : icon ? (
-          <Ionicons name={icon} size={wp(4.5)} color={contentColor} />
+          <Ionicons name={icon} size={size === "sm" ? 16 : 18} color={contentColor} />
         ) : null}
         <Text style={resolvedTextStyle}>{title}</Text>
       </View>
@@ -75,20 +75,26 @@ const CustomButton = ({
 
 const styles = StyleSheet.create({
   button: {
-    padding: wp(4),
-    minHeight: 44,
-    borderRadius: wp(3),
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.lg,
+    minHeight: theme.hitTarget,
+    borderRadius: theme.radius.sm,
     alignItems: "center",
     justifyContent: "center",
+  },
+  buttonSm: {
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.md,
+    borderRadius: theme.radius.xs,
   },
   content: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: wp(2),
+    gap: spacing.sm,
   },
   buttonPrimary: {
-    backgroundColor: theme.colors.primary,
+    backgroundColor: theme.colors.primaryDark,
   },
   buttonSecondary: {
     backgroundColor: theme.colors.backgroundSecondary,
@@ -104,33 +110,25 @@ const styles = StyleSheet.create({
   buttonTextVariant: {
     backgroundColor: "transparent",
   },
+  // Keeps the variant's colors so disabled text stays legible.
   buttonDisabled: {
-    backgroundColor: theme.colors.gray,
-    opacity: 0.6,
+    opacity: 0.4,
   },
   buttonText: {
-    color: "white",
-    fontSize: wp(4),
-    fontWeight: "600",
+    ...theme.typography.bodyStrong,
+    color: theme.colors.onPrimary,
+  },
+  buttonTextSecondary: {
+    ...theme.typography.bodyStrong,
+    color: theme.colors.text,
   },
   buttonTextOutline: {
-    color: theme.colors.primary,
-    fontSize: wp(4),
-    fontWeight: "600",
+    ...theme.typography.bodyStrong,
+    color: theme.colors.primaryDark,
   },
-  buttonTextDanger: {
-    color: "white",
-    fontSize: wp(4),
-    fontWeight: "600",
-  },
-  buttonTextOnly: {
-    color: theme.colors.primary,
-    fontSize: wp(4),
-    fontWeight: "600",
-  },
-  buttonTextDisabled: {
-    color: theme.colors.textLight,
+  textSm: {
+    ...theme.typography.label,
   },
 });
 
-export default CustomButton; 
+export default CustomButton;

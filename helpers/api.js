@@ -11,7 +11,7 @@ export function setOnSessionExpired(fn) {
 const DEFAULT_API_BASE = 'http://127.0.0.1:8000';
 
 /** Dev-only. Release builds always use EXPO_PUBLIC_API_URL. */
-function useLocalApi() {
+function shouldUseLocalApi() {
   const flag = process.env.EXPO_PUBLIC_USE_LOCAL_API?.trim().toLowerCase();
   return flag === '1' || flag === 'true' || flag === 'yes';
 }
@@ -23,7 +23,7 @@ function useLocalApi() {
  * the QR code) so Django on :8000 is reachable from a physical device.
  */
 function resolveApiBaseUrl() {
-  if (!__DEV__ || !useLocalApi()) {
+  if (!__DEV__ || !shouldUseLocalApi()) {
     const fromEnv = process.env.EXPO_PUBLIC_API_URL?.replace(/\/$/, '');
     if (fromEnv) return fromEnv;
   }

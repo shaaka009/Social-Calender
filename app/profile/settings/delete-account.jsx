@@ -6,10 +6,9 @@ import CustomButton from "../../../components/CustomButton";
 import CustomInput from "../../../components/CustomInput";
 import LoadingState from "../../../components/LoadingState";
 import ScreenWrapper from "../../../components/ScreenWrapper";
-import { theme } from "../../../constants/theme";
+import { screenPadding, spacing, theme } from "../../../constants/theme";
 import { ENDPOINTS, apiFetch } from "../../../helpers/api";
 import { clearTokens } from "../../../helpers/auth";
-import { wp } from "../../../helpers/common";
 import { useOneShot, useSubmitGuard } from "../../../helpers/useSubmitGuard";
 
 const DeleteAccountScreen = () => {
@@ -61,7 +60,7 @@ const DeleteAccountScreen = () => {
             autoComplete="current-password"
           />
 
-          {error ? <Text style={styles.errorText}>{error}</Text> : null}
+          {error ? <Text style={styles.errorText} accessibilityLiveRegion="polite">{error}</Text> : null}
 
           <CustomButton
             title="Delete Account"
@@ -71,9 +70,8 @@ const DeleteAccountScreen = () => {
           />
           <CustomButton
             title="Cancel"
+            variant="text"
             onPress={() => goOnce(() => router.back())}
-            style={styles.cancelButton}
-            textStyle={styles.cancelText}
             disabled={isSubmitting}
           />
         </View>
@@ -85,25 +83,16 @@ const DeleteAccountScreen = () => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    padding: wp(5),
-    gap: wp(4),
+    padding: screenPadding,
+    gap: spacing.lg,
   },
   description: {
-    fontSize: wp(3.8),
-    color: theme.colors.textSecondary,
-    lineHeight: wp(5.5),
+    ...theme.typography.callout,
+    color: theme.colors.text,
   },
   errorText: {
-    color: theme.colors.error,
-    fontSize: wp(3.5),
-  },
-  cancelButton: {
-    backgroundColor: "transparent",
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-  },
-  cancelText: {
-    color: theme.colors.textSecondary,
+    ...theme.typography.bodySmall,
+    color: theme.colors.danger,
   },
 });
 

@@ -9,7 +9,12 @@ const ProfileLayout = () => {
         headerStyle: {
           backgroundColor: theme.colors.background,
         },
-        headerTintColor: theme.colors.text,
+        headerTintColor: theme.colors.primaryDark,
+        headerTitleStyle: {
+          fontSize: theme.fontSize.lg,
+          fontWeight: theme.fonts.semibold,
+          color: theme.colors.textDark,
+        },
         headerShadowVisible: false,
       }}
     >
@@ -55,7 +60,7 @@ const ProfileLayout = () => {
       <Stack.Screen
         name="change-login-email"
         options={{
-          title: "Change Login Email",
+          title: "Sign-in Email",
           presentation: "modal",
         }}
       />

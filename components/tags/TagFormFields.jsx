@@ -1,8 +1,7 @@
 import React from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { TAG_COLOR_OPTIONS } from "../../constants/tagColors";
-import { theme } from "../../constants/theme";
-import { wp } from "../../helpers/common";
+import { spacing, theme } from "../../constants/theme";
 
 const COLOR_NAMES = {
   "#ff8c00": "Orange",
@@ -27,10 +26,11 @@ const TagFormFields = ({
       <TextInput
         style={styles.input}
         placeholder="Tag name"
-        placeholderTextColor={theme.colors.textLight}
+        placeholderTextColor={theme.colors.placeholder}
         value={name}
         onChangeText={onChangeName}
         autoCapitalize="sentences"
+        accessibilityLabel="Tag name"
       />
       <Text style={[styles.label, styles.labelSpacing]}>Color</Text>
       <View style={styles.colorsRow}>
@@ -42,7 +42,7 @@ const TagFormFields = ({
             hitSlop={6}
             accessibilityRole="radio"
             accessibilityLabel={COLOR_NAMES[c] || c}
-            accessibilityState={{ selected: color === c }}
+            accessibilityState={{ selected: color === c, checked: color === c }}
           />
         ))}
       </View>
@@ -50,21 +50,23 @@ const TagFormFields = ({
   );
 };
 
+const DOT_SIZE = 32;
+
 const styles = StyleSheet.create({
   label: {
-    fontSize: wp(3.5),
-    fontWeight: "600",
+    ...theme.typography.label,
     color: theme.colors.textLight,
-    marginBottom: wp(1.5),
+    marginBottom: spacing.sm,
   },
   labelSpacing: {
-    marginTop: wp(2),
+    marginTop: spacing.md,
   },
   input: {
     backgroundColor: theme.colors.backgroundSecondary,
-    borderRadius: wp(2),
-    padding: wp(3),
-    fontSize: wp(4),
+    borderRadius: theme.radius.xs,
+    padding: spacing.md,
+    minHeight: theme.hitTarget,
+    fontSize: theme.fontSize.md,
     color: theme.colors.text,
     borderWidth: 1,
     borderColor: theme.colors.border,
@@ -72,12 +74,12 @@ const styles = StyleSheet.create({
   colorsRow: {
     flexDirection: "row",
     flexWrap: "wrap",
-    gap: wp(2),
+    gap: spacing.md,
   },
   colorDot: {
-    width: wp(8),
-    height: wp(8),
-    borderRadius: wp(4),
+    width: DOT_SIZE,
+    height: DOT_SIZE,
+    borderRadius: DOT_SIZE / 2,
     borderWidth: 2,
     borderColor: "transparent",
   },

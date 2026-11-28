@@ -6,20 +6,21 @@ import {
     ScrollView,
     StyleSheet,
     Text,
-    TextInput,
     View,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import ContactMethodsEditor, { contactPayloadFrom, contactRowsFrom } from "../../components/ContactMethodsEditor";
 import CustomButton from "../../components/CustomButton";
 import CustomInput from "../../components/CustomInput";
 import LoadingState from "../../components/LoadingState";
 import MonthDayYearPicker from "../../components/MonthDayYearPicker";
 import ScreenWrapper from "../../components/ScreenWrapper";
-import { theme } from "../../constants/theme";
-import { wp } from "../../helpers/common";
+import { screenPadding, spacing, theme } from "../../constants/theme";
 import useLoading from "../../helpers/useLoading";
 
 const OnboardingStep1 = () => {
   const { isLoading, withLoading } = useLoading();
+  const insets = useSafeAreaInsets();
 
   const navigation = useNavigation();
 
@@ -34,24 +35,26 @@ const OnboardingStep1 = () => {
   );
   const [form, setForm] = useState({
     birthday: null,
-    phone: "",
     location: "",
     organization: "",
   });
 
-  // Contact rows for additional contact methods
-  const [contactRows, setContactRows] = useState([]);
+  const [contactRows, setContactRows] = useState(() => contactRowsFrom("", []));
 
   const handleChange = (key, value) => {
     setForm((prev) => ({ ...prev, [key]: value }));
   };
 
   // All onboarding data travels via route params and is saved at the end of step3.
-  const buildParams = () => ({
-    ...form,
-    birthday: form.birthday || "",
-    extra_contacts: JSON.stringify(contactRows.filter((r) => r.type && r.value)),
-  });
+  const buildParams = () => {
+    const { phone, extra_contacts } = contactPayloadFrom(contactRows);
+    return {
+      ...form,
+      birthday: form.birthday || "",
+      phone,
+      extra_contacts: JSON.stringify(extra_contacts),
+    };
+  };
 
   const handleContinue = () => {
     withLoading(async () => {
@@ -69,7 +72,7 @@ const OnboardingStep1 = () => {
 
   return (
     <LoadingState isLoading={isLoading} subtle={true}>
-      <ScreenWrapper bg="white">
+      <ScreenWrapper>
         <View style={styles.container}>
           <ScrollView
             contentContainerStyle={styles.content}
@@ -77,7 +80,8 @@ const OnboardingStep1 = () => {
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode="interactive"
           >
-            <Text style={styles.title}>Complete Your Profile</Text>
+            <Text style={styles.stepText}>Step 1 of 3</Text>
+            <Text style={styles.title} accessibilityRole="header">Complete Your Profile</Text>
             <Text style={styles.description}>
               Help us personalize your experience. You can skip this and complete it later.
             </Text>
@@ -91,18 +95,11 @@ const OnboardingStep1 = () => {
               />
 
               <CustomInput
-                label="Phone (Optional)"
-                placeholder="Phone number"
-                value={form.phone}
-                onChangeText={(v) => handleChange("phone", v)}
-                keyboardType="phone-pad"
-              />
-
-              <CustomInput
                 label="Location (Optional)"
                 placeholder="City, Country"
                 value={form.location}
                 onChangeText={(v) => handleChange("location", v)}
+                autoCapitalize="words"
               />
 
               <CustomInput
@@ -110,61 +107,31 @@ const OnboardingStep1 = () => {
                 placeholder="Company or school name"
                 value={form.organization}
                 onChangeText={(v) => handleChange("organization", v)}
+                autoCapitalize="words"
+                textContentType="organizationName"
               />
 
-              {/* Additional contact methods */}
-              {contactRows.length > 0 && (
-                <>
-                  <Text style={styles.sectionTitle}>Additional Contacts</Text>
-                  {contactRows.map((row, idx) => (
-                    <View key={idx} style={styles.contactRow}>
-                      <TextInput
-                        style={styles.contactTypeInput}
-                        value={row.type}
-                        onChangeText={(text) =>
-                          setContactRows((prev) =>
-                            prev.map((r, i) => (i === idx ? { ...r, type: text } : r))
-                          )
-                        }
-                        placeholder="Type (e.g., LinkedIn)"
-                        placeholderTextColor={theme.colors.textLight + "90"}
-                      />
-                      <TextInput
-                        style={styles.contactValueInput}
-                        value={row.value}
-                        onChangeText={(text) =>
-                          setContactRows((prev) =>
-                            prev.map((r, i) => (i === idx ? { ...r, value: text } : r))
-                          )
-                        }
-                        placeholder="URL or handle"
-                        placeholderTextColor={theme.colors.textLight + "90"}
-                      />
-                    </View>
-                  ))}
-                </>
-              )}
-
-              <CustomButton
-                title="+ Add Social Media / Website"
-                onPress={() => setContactRows((prev) => [...prev, { type: "", value: "" }])}
-                style={styles.addButton}
-                textStyle={styles.addButtonText}
-              />
+              <View style={styles.contactSection}>
+                <Text style={styles.sectionTitle}>Contact Methods (Optional)</Text>
+                <ContactMethodsEditor
+                  rows={contactRows}
+                  onChange={setContactRows}
+                  addLabel="Add social media / website"
+                />
+              </View>
             </View>
           </ScrollView>
 
-          <View style={styles.bottomContainer}>
+          <View style={[styles.bottomContainer, { paddingBottom: Math.max(insets.bottom, spacing.xl) }]}>
             <CustomButton
               title="Continue"
               onPress={handleContinue}
-              style={styles.button}
               disabled={isLoading}
             />
             <CustomButton
               title="Skip for now"
+              variant="text"
               onPress={handleSkip}
-              style={styles.skipButton}
               textStyle={styles.skipButtonText}
             />
           </View>
@@ -180,68 +147,39 @@ const styles = StyleSheet.create({
   },
   content: {
     flexGrow: 1,
-    padding: wp(5),
-    paddingBottom: wp(10),
+    padding: screenPadding,
+    paddingBottom: spacing.xxxl,
+  },
+  stepText: {
+    ...theme.typography.label,
+    color: theme.colors.primaryDark,
+    marginBottom: spacing.xs,
   },
   title: {
-    fontSize: wp(7),
-    fontWeight: "bold",
+    ...theme.typography.largeTitle,
     color: theme.colors.text,
-    marginBottom: wp(2),
+    marginBottom: spacing.sm,
   },
   description: {
-    fontSize: wp(4),
+    ...theme.typography.body,
     color: theme.colors.textLight,
-    marginBottom: wp(6),
-    lineHeight: wp(6),
+    marginBottom: spacing.xxl,
   },
   form: {
-    gap: wp(4),
+    gap: spacing.lg,
+  },
+  contactSection: {
+    gap: spacing.sm,
   },
   sectionTitle: {
-    fontSize: wp(4.5),
-    fontWeight: "600",
+    fontSize: theme.fontSize.md,
+    fontWeight: "500",
     color: theme.colors.text,
-    marginTop: wp(2),
-  },
-  contactRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: theme.colors.backgroundSecondary,
-    borderRadius: wp(3),
-    padding: wp(4),
-    gap: wp(2),
-  },
-  contactTypeInput: {
-    flex: 1,
-    fontSize: wp(4),
-    color: theme.colors.text,
-    paddingVertical: 0,
-  },
-  contactValueInput: {
-    flex: 2,
-    fontSize: wp(4),
-    color: theme.colors.text,
-    paddingVertical: 0,
-  },
-  addButton: {
-    backgroundColor: "transparent",
-    borderWidth: 1,
-    borderColor: theme.colors.primary,
-    borderStyle: "dashed",
-  },
-  addButtonText: {
-    color: theme.colors.primary,
   },
   bottomContainer: {
-    padding: wp(5),
-    gap: wp(3),
-  },
-  button: {
-    width: "100%",
-  },
-  skipButton: {
-    backgroundColor: "transparent",
+    paddingHorizontal: screenPadding,
+    paddingTop: spacing.md,
+    gap: spacing.sm,
   },
   skipButtonText: {
     color: theme.colors.textLight,
@@ -249,4 +187,3 @@ const styles = StyleSheet.create({
 });
 
 export default OnboardingStep1;
-

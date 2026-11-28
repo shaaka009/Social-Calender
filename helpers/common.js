@@ -49,6 +49,24 @@ export const daysSinceLocal = (dateStr) => {
   return Math.round((today - date) / 86400000);
 };
 
+const DATE_FORMATS = {
+  short: { month: "short", day: "numeric" }, // Nov 27
+  medium: { month: "short", day: "numeric", year: "numeric" }, // Nov 27, 2026
+  long: { month: "long", day: "numeric", year: "numeric" }, // November 27, 2026
+};
+
+/**
+ * The app's one date formatter. Accepts "YYYY-MM-DD" or a Date. Year-unknown
+ * dates ("0000-MM-DD") drop the year in every style.
+ */
+export const formatDate = (value, style = "medium") => {
+  const date = value instanceof Date ? value : parseDateLocal(value);
+  if (!date || isNaN(date)) return "";
+  const { year, ...withoutYear } = DATE_FORMATS[style] || DATE_FORMATS.medium;
+  const options = date.noYear ? withoutYear : { ...withoutYear, ...(year ? { year } : {}) };
+  return date.toLocaleDateString("en-US", options);
+};
+
 export const formatDateForDisplay = (dateStr) => {
   if (!dateStr) return '';
   const date = parseDateLocal(dateStr);

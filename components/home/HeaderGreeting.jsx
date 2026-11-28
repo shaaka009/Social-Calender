@@ -1,7 +1,6 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { theme } from '../../constants/theme';
-import { wp } from '../../helpers/common';
+import { spacing, theme } from '../../constants/theme';
 
 const HeaderGreeting = ({ user }) => {
   const getGreeting = () => {
@@ -13,7 +12,7 @@ const HeaderGreeting = ({ user }) => {
 
   return (
     <View style={styles.container}>
-      <Text style={styles.greeting}>
+      <Text style={styles.greeting} accessibilityRole="header">
         {getGreeting()}, {user?.first_name || 'there'}!
       </Text>
       <Text style={styles.subtitle}>Here&apos;s what&apos;s happening in your social circle</Text>
@@ -23,18 +22,17 @@ const HeaderGreeting = ({ user }) => {
 
 const styles = StyleSheet.create({
   container: {
-    marginBottom: wp(5),
+    marginBottom: spacing.xl,
   },
   greeting: {
-    fontSize: wp(6),
-    fontWeight: 'bold',
+    ...theme.typography.title,
     color: theme.colors.text,
-    marginBottom: wp(1),
+    marginBottom: spacing.xs,
   },
   subtitle: {
-    fontSize: wp(4),
+    ...theme.typography.body,
     color: theme.colors.textLight,
   },
 });
 
-export default HeaderGreeting; 
+export default HeaderGreeting;

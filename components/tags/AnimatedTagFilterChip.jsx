@@ -1,8 +1,10 @@
 import * as Haptics from "expo-haptics";
 import React, { useRef } from "react";
 import { Animated, Easing, Pressable, StyleSheet, Text } from "react-native";
-import { theme } from "../../constants/theme";
-import { wp } from "../../helpers/common";
+import { spacing, theme } from "../../constants/theme";
+import { readableTextOn } from "../../helpers/color";
+
+const HEX_COLOR = /^#?[0-9a-f]{6}$/i;
 
 /** Scale while finger is down before long-press fires (quick ramp). */
 const RAMP_MS = 480;
@@ -54,6 +56,7 @@ const AnimatedTagFilterChip = ({
   borderColor,
   backgroundColor,
   textColor,
+  selected,
   onPress,
   onLongPress: onLongPressEdit,
   delayLongPress = 300,
@@ -162,6 +165,14 @@ const AnimatedTagFilterChip = ({
     transform: [{ scale }],
   };
 
+  const isSelected = selected ?? (!!backgroundColor && backgroundColor !== "transparent");
+  const resolvedTextColor =
+    isSelected && HEX_COLOR.test(backgroundColor || "") ? readableTextOn(backgroundColor) : textColor;
+
+  const handleAccessibilityAction = (event) => {
+    if (event.nativeEvent.actionName === "longpress") onLongPressEdit?.();
+  };
+
   return (
     <Pressable
       onPressIn={handlePressIn}
@@ -169,6 +180,13 @@ const AnimatedTagFilterChip = ({
       onPress={onPress}
       onLongPress={onLongPressEdit ? handleLongPress : undefined}
       delayLongPress={delayLongPress}
+      hitSlop={CHIP_HIT_SLOP}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ selected: isSelected }}
+      accessibilityHint={onLongPressEdit ? "Long press to edit" : undefined}
+      accessibilityActions={onLongPressEdit ? [{ name: "longpress", label: "Edit tag" }] : undefined}
+      onAccessibilityAction={onLongPressEdit ? handleAccessibilityAction : undefined}
     >
       <Animated.View
         style={[
@@ -180,23 +198,26 @@ const AnimatedTagFilterChip = ({
           animatedStyle,
         ]}
       >
-        <Text style={[styles.tagText, { color: textColor }]}>{` ${label} `}</Text>
+        <Text style={[styles.tagText, { color: resolvedTextColor }]}>{` ${label} `}</Text>
       </Animated.View>
     </Pressable>
   );
 };
 
+const CHIP_HEIGHT = 36;
+const CHIP_HIT_SLOP = { top: (theme.hitTarget - CHIP_HEIGHT) / 2, bottom: (theme.hitTarget - CHIP_HEIGHT) / 2 };
+
 const styles = StyleSheet.create({
   tagButton: {
-    paddingHorizontal: wp(3),
-    paddingVertical: wp(1.5),
-    borderRadius: wp(4),
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs,
+    borderRadius: CHIP_HEIGHT / 2,
     borderWidth: 1,
-    minHeight: wp(8),
+    minHeight: CHIP_HEIGHT,
     justifyContent: "center",
   },
   tagText: {
-    fontSize: wp(3.5),
+    ...theme.typography.bodySmall,
   },
 });
 

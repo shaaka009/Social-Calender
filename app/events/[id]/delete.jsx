@@ -5,11 +5,11 @@ import { StyleSheet, Text, View } from 'react-native';
 import Toast from 'react-native-root-toast';
 import CustomButton from '../../../components/CustomButton';
 import useEventDetail, { eventDetailKey, isVirtualEventId } from '../../../components/events/useEventDetail';
+import ScreenHeader from '../../../components/ScreenHeader';
 import ScreenState from '../../../components/ScreenState';
 import ScreenWrapper from '../../../components/ScreenWrapper';
-import { theme } from '../../../constants/theme';
+import { screenPadding, spacing, theme } from '../../../constants/theme';
 import { ENDPOINTS, apiFetch } from '../../../helpers/api';
-import { wp } from '../../../helpers/common';
 import { useOneShot, useSubmitGuard } from '../../../helpers/useSubmitGuard';
 
 const DeleteEventScreen = () => {
@@ -68,11 +68,15 @@ const DeleteEventScreen = () => {
     return <ScreenState message="Birthday events are generated from contacts and can't be deleted here." />;
   }
 
+  const goBack = () => {
+    if (!isSubmitting) goOnce(() => router.back());
+  };
+
   return (
     <ScreenWrapper>
+      <ScreenHeader title="Delete Event" onBack={goBack} />
       <View style={styles.container}>
         <View style={styles.content}>
-          <Text style={styles.title}>Delete Event</Text>
           <Text style={styles.message}>
             Are you sure you want to delete &quot;{event.title}&quot;? This action cannot be undone.
           </Text>
@@ -81,15 +85,16 @@ const DeleteEventScreen = () => {
             <CustomButton
               title="Cancel"
               variant="outline"
-              onPress={() => goOnce(() => router.back())}
+              onPress={goBack}
               style={styles.button}
               disabled={isSubmitting}
             />
             <CustomButton
-              title={isSubmitting ? "Deleting..." : "Delete"}
+              title="Delete"
+              variant="danger"
               onPress={handleDelete}
-              style={[styles.button, styles.deleteButton]}
-              disabled={isSubmitting}
+              style={styles.button}
+              loading={isSubmitting}
             />
           </View>
         </View>
@@ -101,38 +106,27 @@ const DeleteEventScreen = () => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    padding: wp(5),
+    padding: screenPadding,
     justifyContent: 'center',
   },
   content: {
     backgroundColor: theme.colors.backgroundSecondary,
-    borderRadius: wp(4),
-    padding: wp(5),
+    borderRadius: theme.radius.lg,
+    padding: spacing.xl,
     ...theme.shadows.medium,
   },
-  title: {
-    fontSize: wp(6),
-    fontWeight: '600',
-    color: theme.colors.text,
-    marginBottom: wp(4),
-    textAlign: 'center',
-  },
   message: {
-    fontSize: wp(4),
+    ...theme.typography.body,
     color: theme.colors.text,
     textAlign: 'center',
-    marginBottom: wp(6),
-    lineHeight: wp(6),
+    marginBottom: spacing.xxl,
   },
   actions: {
     flexDirection: 'row',
-    gap: wp(3),
+    gap: spacing.md,
   },
   button: {
     flex: 1,
-  },
-  deleteButton: {
-    backgroundColor: theme.colors.error,
   },
 });
 

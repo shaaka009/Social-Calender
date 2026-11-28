@@ -5,9 +5,8 @@ import CustomButton from "../../../components/CustomButton";
 import CustomInput from "../../../components/CustomInput";
 import LoadingState from "../../../components/LoadingState";
 import ScreenWrapper from "../../../components/ScreenWrapper";
-import { theme } from "../../../constants/theme";
+import { screenPadding, spacing, theme } from "../../../constants/theme";
 import { storeTokens } from "../../../helpers/auth";
-import { wp } from "../../../helpers/common";
 import { useOneShot, useSubmitGuard } from "../../../helpers/useSubmitGuard";
 import { useChangePasswordMutation } from "../../../helpers/useProfile";
 
@@ -84,14 +83,13 @@ const ChangePasswordScreen = () => {
             autoComplete="new-password"
           />
 
-          {error ? <Text style={styles.errorText}>{error}</Text> : null}
+          {error ? <Text style={styles.errorText} accessibilityLiveRegion="polite">{error}</Text> : null}
 
           <CustomButton title="Update Password" onPress={handleSubmit} disabled={isSubmitting} />
           <CustomButton
             title="Cancel"
+            variant="text"
             onPress={() => goOnce(() => router.back())}
-            style={styles.cancelButton}
-            textStyle={styles.cancelText}
             disabled={isSubmitting}
           />
         </View>
@@ -103,26 +101,17 @@ const ChangePasswordScreen = () => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    padding: wp(5),
-    gap: wp(4),
+    padding: screenPadding,
+    gap: spacing.lg,
   },
   description: {
-    fontSize: wp(3.8),
+    ...theme.typography.callout,
     color: theme.colors.textLight,
-    lineHeight: wp(5.5),
-    marginBottom: wp(1),
+    marginBottom: spacing.xs,
   },
   errorText: {
-    color: theme.colors.error,
-    fontSize: wp(3.5),
-  },
-  cancelButton: {
-    backgroundColor: "transparent",
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-  },
-  cancelText: {
-    color: theme.colors.textLight,
+    ...theme.typography.bodySmall,
+    color: theme.colors.danger,
   },
 });
 

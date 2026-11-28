@@ -5,8 +5,7 @@ import CustomButton from "../../components/CustomButton";
 import CustomInput from "../../components/CustomInput";
 import LoadingState from "../../components/LoadingState";
 import ScreenWrapper from "../../components/ScreenWrapper";
-import { theme } from "../../constants/theme";
-import { wp } from "../../helpers/common";
+import { screenPadding, spacing, theme } from "../../constants/theme";
 import { useOneShot, useSubmitGuard } from "../../helpers/useSubmitGuard";
 import useProfile, {
   useRequestLoginEmailChangeMutation,
@@ -32,7 +31,7 @@ const ChangeLoginEmailScreen = () => {
   const handleRequestCode = () => run(async () => {
     setError("");
     if (!currentPassword || !newLoginEmail) {
-      setError("Please enter your current password and new login email.");
+      setError("Please enter your current password and new sign-in email.");
       return;
     }
     try {
@@ -55,7 +54,7 @@ const ChangeLoginEmailScreen = () => {
     }
     try {
       const result = await verifyMutation.mutateAsync({ code });
-      Alert.alert("Success", result?.message || "Login email updated.");
+      Alert.alert("Success", result?.message || "Sign-in email updated.");
       goOnce(() => router.back());
     } catch (err) {
       setError(err.message || "Failed to verify code.");
@@ -67,7 +66,7 @@ const ChangeLoginEmailScreen = () => {
       <ScreenWrapper bg={theme.colors.background}>
         <View style={styles.container}>
           <Text style={styles.subtitle}>
-            Your current login email is {data?.login_email || data?.email || "not set"}.
+            Your current sign-in email is {data?.login_email || data?.email || "not set"}.
           </Text>
 
           {step === "request" ? (
@@ -81,7 +80,7 @@ const ChangeLoginEmailScreen = () => {
                 autoComplete="current-password"
               />
               <CustomInput
-                label="New Login Email"
+                label="New Sign-in Email"
                 value={newLoginEmail}
                 onChangeText={setNewLoginEmail}
                 autoCapitalize="none"
@@ -89,7 +88,7 @@ const ChangeLoginEmailScreen = () => {
                 textContentType="emailAddress"
                 autoComplete="email"
               />
-              {error ? <Text style={styles.errorText}>{error}</Text> : null}
+              {error ? <Text style={styles.errorText} accessibilityLiveRegion="polite">{error}</Text> : null}
               <CustomButton title="Send Verification Code" onPress={handleRequestCode} disabled={isSubmitting} />
             </View>
           ) : (
@@ -103,13 +102,12 @@ const ChangeLoginEmailScreen = () => {
                 textContentType="oneTimeCode"
                 autoComplete="one-time-code"
               />
-              {error ? <Text style={styles.errorText}>{error}</Text> : null}
-              <CustomButton title="Verify and Update Login Email" onPress={handleVerifyCode} disabled={isSubmitting} />
+              {error ? <Text style={styles.errorText} accessibilityLiveRegion="polite">{error}</Text> : null}
+              <CustomButton title="Verify and Update Sign-in Email" onPress={handleVerifyCode} disabled={isSubmitting} />
               <CustomButton
                 title="Resend Code"
+                variant="outline"
                 onPress={handleRequestCode}
-                style={styles.secondaryButton}
-                textStyle={styles.secondaryText}
                 disabled={isSubmitting}
               />
             </View>
@@ -123,29 +121,20 @@ const ChangeLoginEmailScreen = () => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    padding: wp(5),
-    gap: wp(4),
+    padding: screenPadding,
+    gap: spacing.lg,
   },
   subtitle: {
-    fontSize: wp(3.8),
-    color: theme.colors.textSecondary,
-    lineHeight: wp(5.5),
+    ...theme.typography.callout,
+    color: theme.colors.textLight,
   },
   form: {
-    gap: wp(3),
+    gap: spacing.md,
   },
   errorText: {
-    color: theme.colors.error,
+    ...theme.typography.bodySmall,
+    color: theme.colors.danger,
     textAlign: "center",
-    fontSize: wp(3.5),
-  },
-  secondaryButton: {
-    backgroundColor: "transparent",
-    borderWidth: 1,
-    borderColor: theme.colors.primary,
-  },
-  secondaryText: {
-    color: theme.colors.primary,
   },
 });
 

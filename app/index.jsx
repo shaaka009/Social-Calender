@@ -2,6 +2,7 @@ import { Image } from "expo-image";
 import { useRouter } from "expo-router";
 import { useEffect } from "react";
 import { StyleSheet, View } from "react-native";
+import { theme } from "../constants/theme";
 import { ensureValidSession } from "../helpers/api";
 
 // Mirrors the native splash (white background, splash-icon.png at 200pt wide)
@@ -39,7 +40,7 @@ const Index = () => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#ffffff",
+    backgroundColor: theme.colors.background,
     alignItems: "center",
     justifyContent: "center",
   },

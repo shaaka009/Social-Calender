@@ -6,12 +6,14 @@ import { useRouter } from "expo-router";
 import React from "react";
 import { FlatList, Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, useWindowDimensions, View } from "react-native";
 import MapView, { Marker } from "react-native-maps";
+import IconButton from "../../components/IconButton";
+import ScreenHeader from "../../components/ScreenHeader";
 import ScreenState from "../../components/ScreenState";
 import ScreenWrapper from "../../components/ScreenWrapper";
-import { theme } from "../../constants/theme";
+import { screenPadding, spacing, theme } from "../../constants/theme";
 import { apiFetch, ENDPOINTS } from "../../helpers/api";
 import { getPersonAvatarColors, getPersonInitials } from "../../helpers/avatar";
-import { formatDateForDisplay, wp } from "../../helpers/common";
+import { formatDate } from "../../helpers/common";
 import { canShowMap } from "../../helpers/maps";
 import useContacts from "../../helpers/useContacts";
 import useDashboard from "../../helpers/useDashboard";
@@ -20,7 +22,9 @@ import useRefresh from "../../helpers/useRefresh";
 import { useTags } from "../../helpers/useTags";
 
 const TAG_PREVIEW_ROWS = 3;
-const EST_CHIP_WIDTH_PCT = 22;
+const EST_CHIP_WIDTH = 86;
+const TAG_CHIP_HEIGHT = 32;
+const AVATAR_SIZE = 110;
 
 const ProfileScreen = () => {
   const router = useRouter();
@@ -56,7 +60,7 @@ const ProfileScreen = () => {
   }, [dashboard?.events]);
   const contactInfoItems = React.useMemo(() => {
     const items = [
-      { id: "contact_email", label: "Contact Email", value: data?.contact_email || "-", isContactEmail: true },
+      { id: "contact_email", label: "Contact email", value: data?.contact_email || "-", isContactEmail: true },
       { id: "phone", label: "Phone", value: data?.phone || "-" },
     ];
 
@@ -73,7 +77,7 @@ const ProfileScreen = () => {
     items.push({
       id: "birthday",
       label: "Birthday",
-      value: data?.birthday ? formatDateForDisplay(data.birthday) : "-",
+      value: data?.birthday ? formatDate(data.birthday, "long") || "-" : "-",
     });
 
     return items;
@@ -114,11 +118,8 @@ const ProfileScreen = () => {
   }, [data?.location]);
 
   const { tagsPreview, tagsPreviewOverflow } = React.useMemo(() => {
-    const sectionMargin = wp(5) * 2;
-    const sectionPad = wp(4) * 2;
-    const innerW = Math.max(0, windowWidth - sectionMargin - sectionPad);
-    const estChipW = wp(EST_CHIP_WIDTH_PCT);
-    const chipsPerRow = Math.max(2, Math.floor(innerW / estChipW));
+    const innerW = Math.max(0, windowWidth - screenPadding * 2 - spacing.lg * 2);
+    const chipsPerRow = Math.max(2, Math.floor(innerW / EST_CHIP_WIDTH));
     const maxVisible = chipsPerRow * TAG_PREVIEW_ROWS;
     if (!Array.isArray(tags) || tags.length === 0) {
       return { tagsPreview: [], tagsPreviewOverflow: 0 };
@@ -140,6 +141,12 @@ const ProfileScreen = () => {
       ? "Map unavailable"
       : "Finding your location...";
 
+  const stats = [
+    { key: "contacts", label: "Contacts", value: isConnectionsLoading ? "..." : connectionsCount },
+    { key: "interactions", label: "Interactions", value: isInteractionsLoading ? "..." : totalInteractionsCount },
+    { key: "events", label: "Events", value: isDashboardLoading ? "..." : allEventsCount },
+  ];
+
   return (
     <ScreenWrapper>
       <ScrollView
@@ -155,82 +162,69 @@ const ProfileScreen = () => {
           />
         }
       >
-        <View style={styles.titleContainer}>
-          <Text style={styles.title} accessibilityRole="header">Profile</Text>
-          <View style={styles.titleActions}>
-            <TouchableOpacity
-              style={styles.actionButton}
-              onPress={() => router.push("/profile/settings")}
-              accessibilityRole="button"
-              accessibilityLabel="Settings"
-              hitSlop={6}
-            >
-              <Ionicons
+        <ScreenHeader
+          variant="large"
+          title="Profile"
+          showBack={false}
+          right={
+            <>
+              <IconButton
                 name="settings-outline"
-                size={wp(6)}
-                color={theme.colors.text}
+                onPress={() => router.push("/profile/settings")}
+                accessibilityLabel="Settings"
               />
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={styles.actionButton}
-              onPress={() => router.push("/profile/edit")}
-              accessibilityRole="button"
-              accessibilityLabel="Edit profile"
-              hitSlop={6}
-            >
-              <Ionicons
+              <IconButton
                 name="pencil"
-                size={wp(6)}
-                color={theme.colors.text}
+                onPress={() => router.push("/profile/edit")}
+                accessibilityLabel="Edit profile"
               />
-            </TouchableOpacity>
-          </View>
-        </View>
+            </>
+          }
+        />
 
         <View style={styles.profileHeaderRow}>
-          <View style={styles.imageContainer}>
-            {data.profile_picture ? (
-              <Image
-                source={{ uri: data.profile_picture }}
-                style={styles.profileImage}
-                contentFit="cover"
-              />
-            ) : (
-              <View style={[styles.placeholderImage, { backgroundColor: avatarColors.bg }]}>
-                <Text style={[styles.placeholderText, { color: avatarColors.fg }]}>
-                  {initials}
-                </Text>
-              </View>
-            )}
-          </View>
-          <View style={styles.nameContainer}>
-            <View>
-              <Text style={styles.nameValue}>
-                {data.first_name && data.last_name
-                  ? `${data.first_name} ${data.last_name}`
-                  : data.first_name || data.last_name || "-"}
+          {data.profile_picture ? (
+            <Image
+              source={{ uri: data.profile_picture }}
+              style={styles.profileImage}
+              contentFit="cover"
+              accessibilityIgnoresInvertColors
+            />
+          ) : (
+            <View style={[styles.placeholderImage, { backgroundColor: avatarColors.bg }]}>
+              <Text
+                style={[styles.placeholderText, { color: avatarColors.fg }]}
+                maxFontSizeMultiplier={1.3}
+                adjustsFontSizeToFit
+                numberOfLines={1}
+              >
+                {initials}
               </Text>
             </View>
+          )}
+          <View style={styles.nameContainer}>
+            <Text style={styles.nameValue} numberOfLines={2}>
+              {data.first_name && data.last_name
+                ? `${data.first_name} ${data.last_name}`
+                : data.first_name || data.last_name || "-"}
+            </Text>
 
             <View style={styles.statsSection}>
-              <View style={styles.statCard}>
-                <Text style={styles.statValue}>
-                  {isConnectionsLoading ? "..." : connectionsCount}
-                </Text>
-                <Text style={styles.statLabel}>Connections</Text>
-              </View>
-              <View style={styles.statCard}>
-                <Text style={styles.statValue}>
-                  {isInteractionsLoading ? "..." : totalInteractionsCount}
-                </Text>
-                <Text style={styles.statLabel}>Interactions</Text>
-              </View>
-              <View style={styles.statCard}>
-                <Text style={styles.statValue}>
-                  {isDashboardLoading ? "..." : allEventsCount}
-                </Text>
-                <Text style={styles.statLabel}>Events</Text>
-              </View>
+              {stats.map((stat) => (
+                <View
+                  key={stat.key}
+                  style={styles.statCard}
+                  accessible
+                  accessibilityLabel={`${stat.value} ${stat.label}`}
+                >
+                  <Text style={styles.statValue} numberOfLines={1}>
+                    {stat.value}
+                  </Text>
+                  <Text style={styles.statLabel} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>
+                    {stat.label}
+                  </Text>
+                </View>
+              ))}
             </View>
           </View>
         </View>
@@ -243,7 +237,7 @@ const ProfileScreen = () => {
             accessibilityLabel="Open tags"
           >
             <Text style={styles.subSectionTitle}>Tags</Text>
-            <Ionicons name="chevron-forward" size={wp(5)} color={theme.colors.textLight} />
+            <Ionicons name="chevron-forward" size={20} color={theme.colors.textLight} />
           </TouchableOpacity>
 
           {isTagsLoading ? (
@@ -255,29 +249,32 @@ const ProfileScreen = () => {
               <View
                 style={[
                   styles.tagsPreviewGrid,
-                  { maxHeight: (wp(8) + wp(2)) * TAG_PREVIEW_ROWS },
+                  { maxHeight: (TAG_CHIP_HEIGHT + spacing.sm) * TAG_PREVIEW_ROWS },
                 ]}
               >
                 {tagsPreview.map((tag) => (
                   <Pressable
                     key={tag.id}
                     onPress={() => router.push(`/profile/tags/${tag.id}`)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Tag ${tag.name}`}
                     style={[
                       styles.tagChip,
-                      {
-                        backgroundColor: "transparent",
-                        borderColor: tag.color || theme.colors.primary,
-                      },
+                      { borderColor: tag.color || theme.colors.primary },
                     ]}
                   >
-                    <Text style={styles.tagChipText} numberOfLines={1}>
-                      {` ${tag.name} `}
+                    <Text style={styles.tagChipText} numberOfLines={1} maxFontSizeMultiplier={1.3}>
+                      {tag.name}
                     </Text>
                   </Pressable>
                 ))}
               </View>
               {tagsPreviewOverflow > 0 ? (
-                <TouchableOpacity onPress={() => router.push("/profile/tags")} style={styles.tagsMoreRow}>
+                <TouchableOpacity
+                  onPress={() => router.push("/profile/tags")}
+                  style={styles.tagsMoreRow}
+                  accessibilityRole="button"
+                >
                   <Text style={styles.tagsMoreText}>+{tagsPreviewOverflow} more</Text>
                 </TouchableOpacity>
               ) : null}
@@ -291,7 +288,6 @@ const ProfileScreen = () => {
             data={contactInfoItems}
             keyExtractor={(item) => item.id}
             scrollEnabled={false}
-            contentContainerStyle={styles.contactList}
             renderItem={({ item }) => (
               <View style={styles.flatInfoRow}>
                 {item.isContactEmail ? (
@@ -299,29 +295,29 @@ const ProfileScreen = () => {
                     <Text style={styles.label}>{item.label}</Text>
                     <Pressable
                       onPress={() => setShowContactEmailInfo(true)}
-                      style={styles.infoIconButton}
-                      hitSlop={12}
+                      hitSlop={14}
                       accessibilityRole="button"
                       accessibilityLabel="About contact email"
                     >
-                      <Ionicons name="information-circle-outline" size={wp(3.5)} color={theme.colors.textSecondary} />
+                      <Ionicons name="information-circle-outline" size={16} color={theme.colors.textLight} />
                     </Pressable>
                   </View>
                 ) : (
                   <Text style={styles.label}>{item.label}</Text>
                 )}
-                <Text style={styles.flatValue}>{item.value}</Text>
+                <Text style={styles.flatValue} numberOfLines={3} selectable>
+                  {item.value}
+                </Text>
               </View>
             )}
           />
 
           <View style={styles.flatInfoRow}>
-            <Text style={styles.subSectionTitle}>Location</Text>
-            <Text style={styles.flatValue}>{data.location || "-"}</Text>
+            <Text style={styles.label}>Location</Text>
+            <Text style={styles.flatValue} numberOfLines={3}>{data.location || "-"}</Text>
           </View>
         </View>
 
-        {/* Map / Location card */}
         <View style={styles.mapContainer}>
           {canShowMap && data.location && region ? (
             <MapView
@@ -338,12 +334,12 @@ const ProfileScreen = () => {
             <View style={styles.mapFallback}>
               <Ionicons
                 name="map-outline"
-                size={wp(10)}
+                size={40}
                 color={theme.colors.primary}
                 style={styles.mapFallbackIcon}
               />
               <Text style={styles.mapFallbackTitle}>{mapStatusTitle}</Text>
-              <Text style={styles.mapFallbackSubtitle}>
+              <Text style={styles.mapFallbackSubtitle} numberOfLines={3}>
                 {data.location
                   ? data.location
                   : "Add your city in Edit Profile to see it here."}
@@ -351,9 +347,6 @@ const ProfileScreen = () => {
             </View>
           )}
         </View>
-
-        {/* Extra bottom padding lets user scroll enough to center the map */}
-        <View style={{ height: wp(10) }} />
       </ScrollView>
 
       <Modal
@@ -364,11 +357,15 @@ const ProfileScreen = () => {
       >
         <Pressable style={styles.modalOverlay} onPress={() => setShowContactEmailInfo(false)}>
           <Pressable style={styles.modalCard} onPress={() => {}}>
-            <Text style={styles.modalTitle}>Contact Email</Text>
+            <Text style={styles.modalTitle} accessibilityRole="header">Contact email</Text>
             <Text style={styles.modalBody}>
-              This email is visible to your connections, by default it is your login email. Changing this does not affect login information.
+              This email is visible to your contacts. By default it is your sign-in email. Changing it does not affect how you sign in.
             </Text>
-            <Pressable style={styles.modalCloseButton} onPress={() => setShowContactEmailInfo(false)}>
+            <Pressable
+              style={styles.modalCloseButton}
+              onPress={() => setShowContactEmailInfo(false)}
+              accessibilityRole="button"
+            >
               <Text style={styles.modalCloseText}>Got it</Text>
             </Pressable>
           </Pressable>
@@ -380,250 +377,175 @@ const ProfileScreen = () => {
 
 const styles = StyleSheet.create({
   container: {
-    paddingVertical: wp(5),
-    paddingBottom: wp(30),
-  },
-  titleContainer: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: wp(4),
-    paddingHorizontal: wp(5),
-  },
-  title: {
-    fontSize: wp(9),
-    fontWeight: '600',
-    color: theme.colors.text,
-  },
-  titleActions: {
-    flexDirection: 'row',
-    gap: wp(0),
-  },
-  actionButton: {
-    paddingHorizontal: wp(3),
-    paddingVertical: wp(2),
-    borderRadius: wp(2),
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: 'transparent',
+    paddingBottom: 156,
   },
   profileHeaderRow: {
-    marginHorizontal: wp(5),
-    marginBottom: wp(2),
+    marginHorizontal: screenPadding,
+    marginBottom: spacing.sm,
     flexDirection: "row",
     alignItems: "center",
-    gap: wp(3),
-  },
-  sectionDivider: {
-    height: 1,
-    backgroundColor: theme.colors.border,
-    marginHorizontal: wp(5),
-    marginBottom: wp(3),
-  },
-  imageContainer: {
-    width: wp(30),
-    alignItems: "center",
-    justifyContent: "center",
+    gap: spacing.lg,
   },
   profileImage: {
-    width: wp(28),
-    height: wp(28),
-    borderRadius: wp(14),
+    width: AVATAR_SIZE,
+    height: AVATAR_SIZE,
+    borderRadius: AVATAR_SIZE / 2,
   },
   placeholderImage: {
-    width: wp(28),
-    height: wp(28),
-    borderRadius: wp(14),
+    width: AVATAR_SIZE,
+    height: AVATAR_SIZE,
+    borderRadius: AVATAR_SIZE / 2,
     backgroundColor: theme.colors.border,
     alignItems: "center",
     justifyContent: "center",
+    paddingHorizontal: spacing.md,
   },
   placeholderText: {
-    fontSize: wp(12),
+    fontSize: 44,
     fontWeight: "700",
   },
   nameContainer: {
     flex: 1,
-    justifyContent: "space-between",
-    gap: wp(2),
-    left: wp(2),
-    top: wp(0.5),
+    gap: spacing.sm,
   },
   nameValue: {
-    fontSize: wp(6),
+    ...theme.typography.title,
     color: theme.colors.text,
-    fontWeight: "700",
   },
   organizeSection: {
     backgroundColor: theme.colors.card,
-    borderRadius: wp(3),
-    paddingVertical: wp(4),
-    paddingHorizontal: wp(4),
-    gap: wp(2),
-    marginHorizontal: wp(5),
-    marginBottom: wp(3),
+    borderRadius: theme.radius.sm,
+    paddingVertical: spacing.lg,
+    paddingHorizontal: spacing.lg,
+    gap: spacing.sm,
+    marginHorizontal: screenPadding,
+    marginBottom: spacing.md,
   },
   tagsSectionHeader: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "flex-start",
-    paddingVertical: wp(0.5),
-    gap: wp(2),
+    minHeight: theme.hitTarget,
+    gap: spacing.sm,
   },
   tagsPreviewHint: {
-    fontSize: wp(3.5),
+    ...theme.typography.bodySmall,
     color: theme.colors.textLight,
-    marginTop: wp(1),
   },
   tagsPreviewGrid: {
     flexDirection: "row",
     flexWrap: "wrap",
-    gap: wp(2),
-    marginTop: wp(2),
+    gap: spacing.sm,
     overflow: "hidden",
   },
   tagChip: {
-    paddingHorizontal: wp(3),
-    paddingVertical: wp(1.5),
-    borderRadius: wp(4),
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs,
+    borderRadius: theme.radius.lg,
     borderWidth: 1,
-    minHeight: wp(8),
+    minHeight: TAG_CHIP_HEIGHT,
     justifyContent: "center",
     maxWidth: "100%",
   },
   tagChipText: {
     color: theme.colors.textLight,
-    fontSize: wp(3.5),
+    fontSize: theme.fontSize.sm,
   },
   tagsMoreRow: {
-    marginTop: wp(2),
+    minHeight: theme.hitTarget,
+    justifyContent: "center",
     alignSelf: "flex-start",
   },
   tagsMoreText: {
-    fontSize: wp(3.5),
-    fontWeight: "600",
-    color: theme.colors.primary,
+    ...theme.typography.label,
+    color: theme.colors.primaryDark,
   },
   infoSection: {
     backgroundColor: theme.colors.card,
-    borderRadius: wp(3),
-    paddingVertical: wp(4),
-    gap: wp(4),
-    marginHorizontal: wp(5),
-  },
-  contactList: {
-    gap: 0,
+    borderRadius: theme.radius.sm,
+    paddingVertical: spacing.lg,
+    gap: spacing.sm,
+    marginHorizontal: screenPadding,
   },
   subSectionTitle: {
-    fontSize: wp(4.6),
+    ...theme.typography.subheading,
     color: theme.colors.text,
-    fontWeight: "600",
-  },
-  subSectionDivider: {
-    height: 1,
-    backgroundColor: theme.colors.border,
   },
   statsSection: {
     flexDirection: "row",
-    gap: wp(2),
-    left: -wp(1.5),
+    gap: spacing.sm,
   },
   statCard: {
-    backgroundColor: theme.colors.card,
-    borderRadius: wp(3),
-    paddingVertical: wp(2),
-    paddingHorizontal: wp(1.5),
     flex: 1,
-    alignItems: "flex-start",
-    justifyContent: "center",
-    gap: wp(0.5),
+    paddingVertical: spacing.xs,
+    gap: spacing.xxs,
   },
   statValue: {
-    fontSize: wp(4.5),
-    left: wp(0.5),
+    fontSize: theme.fontSize.lg,
     fontWeight: "700",
-    color: theme.colors.textSecondary,
+    color: theme.colors.textLight,
   },
   statLabel: {
-    fontSize: wp(2.3),
-    color: theme.colors.textSecondary,
+    fontSize: theme.fontSize.caption,
+    color: theme.colors.textLight,
     fontWeight: "500",
-    textAlign: "left",
-    left: wp(0.5),
-  },
-  infoRow: {
-    flexDirection: "column",
-    gap: wp(1),
   },
   flatInfoRow: {
-    flexDirection: "column",
-    alignItems: "flex-start",
-    justifyContent: "flex-start",
-    gap: wp(0.6),
-    paddingVertical: wp(1.4),
+    gap: spacing.xxs,
+    paddingVertical: spacing.sm,
   },
   label: {
-    fontSize: wp(3),
-    lineHeight: wp(3.4),
-    color: theme.colors.textSecondary,
-    fontWeight: "500",
+    fontSize: theme.fontSize.caption,
+    lineHeight: 16,
+    color: theme.colors.textLight,
+    fontWeight: "600",
   },
   flatValue: {
-    fontSize: wp(2.8),
-    lineHeight: wp(3.4),
+    ...theme.typography.callout,
     color: theme.colors.text,
     fontWeight: "500",
-    textAlign: "left",
-    flexShrink: 1,
-    maxWidth: "100%",
   },
   contactEmailHeaderRow: {
     flexDirection: "row",
-    alignItems: "flex-start",
-    gap: wp(1.5),
-  },
-  infoIconButton: {
-    paddingVertical: 0,
-    paddingHorizontal: wp(0.5),
+    alignItems: "center",
+    gap: spacing.xs,
   },
   modalOverlay: {
     flex: 1,
-    backgroundColor: "rgba(0,0,0,0.35)",
+    backgroundColor: theme.colors.overlay,
     justifyContent: "center",
-    padding: wp(6),
+    padding: spacing.xxl,
   },
   modalCard: {
     backgroundColor: theme.colors.background,
-    borderRadius: wp(4),
-    padding: wp(5),
-    gap: wp(3),
+    borderRadius: theme.radius.lg,
+    padding: spacing.xl,
+    gap: spacing.md,
   },
   modalTitle: {
-    fontSize: wp(5),
-    fontWeight: "700",
+    ...theme.typography.heading,
     color: theme.colors.text,
   },
   modalBody: {
-    fontSize: wp(3.8),
-    lineHeight: wp(5.5),
-    color: theme.colors.textSecondary,
+    ...theme.typography.callout,
+    color: theme.colors.textLight,
   },
   modalCloseButton: {
     alignSelf: "flex-end",
-    paddingVertical: wp(1),
-    paddingHorizontal: wp(2),
+    minHeight: theme.hitTarget,
+    justifyContent: "center",
+    paddingHorizontal: spacing.sm,
   },
   modalCloseText: {
-    color: theme.colors.primary,
-    fontSize: wp(4),
+    color: theme.colors.primaryDark,
+    fontSize: theme.fontSize.md,
     fontWeight: "600",
   },
   mapContainer: {
-    marginTop: wp(1),
-    marginHorizontal: wp(5),
-    borderRadius: wp(3),
+    marginTop: spacing.xs,
+    marginHorizontal: screenPadding,
+    borderRadius: theme.radius.sm,
     overflow: "hidden",
-    height: wp(60),
+    height: 236,
     borderWidth: 1,
     borderColor: theme.colors.border,
     backgroundColor: theme.colors.card,
@@ -635,29 +557,21 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
-    paddingHorizontal: wp(6),
+    paddingHorizontal: spacing.xxl,
   },
   mapFallbackIcon: {
-    marginBottom: wp(2),
+    marginBottom: spacing.sm,
   },
   mapFallbackTitle: {
-    fontSize: wp(4.3),
-    fontWeight: "600",
+    ...theme.typography.bodyStrong,
     color: theme.colors.text,
-    marginBottom: wp(1),
+    marginBottom: spacing.xs,
     textAlign: "center",
   },
   mapFallbackSubtitle: {
-    fontSize: wp(3.6),
-    color: theme.colors.textSecondary,
+    ...theme.typography.bodySmall,
+    color: theme.colors.textLight,
     textAlign: "center",
-    lineHeight: wp(5),
-  },
-  locationText: {
-    paddingVertical: wp(3),
-    color: theme.colors.text,
-    fontWeight: "500",
-    marginHorizontal: wp(5),
   },
 });
 

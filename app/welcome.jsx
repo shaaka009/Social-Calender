@@ -3,8 +3,7 @@ import { router } from "expo-router";
 import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import CustomButton from "../components/CustomButton";
 import ScreenWrapper from "../components/ScreenWrapper";
-import { theme } from "../constants/theme";
-import { wp } from "../helpers/common";
+import { screenPadding, spacing, theme } from "../constants/theme";
 
 const Welcome = () => {
   const handleNavigation = (page) => {
@@ -12,17 +11,18 @@ const Welcome = () => {
   };
 
   return (
-    <ScreenWrapper bg="white">
+    <ScreenWrapper>
         <View style={styles.container}>
           <View style={styles.inner}>
             <View style={styles.textContainer}>
-              <Text style={styles.title}>
+              <Text style={styles.title} accessibilityRole="header">
                 Welcome to
               </Text>
               <Image
               source={require("../assets/images/logoV2.svg")}
               style={styles.image}
               contentFit="contain"
+              accessibilityLabel="Social Calendar"
               />
               <Text style={styles.description}>
                 <Text style={styles.boldText}>Sign in to your account</Text>
@@ -37,7 +37,11 @@ const Welcome = () => {
                 onPress={() => handleNavigation("/onboarding/signup")}
                 style={styles.button}
               />
-              <TouchableOpacity onPress={() => handleNavigation("/(auth)/signin")}>
+              <TouchableOpacity
+                style={styles.linkButton}
+                onPress={() => handleNavigation("/(auth)/signin")}
+                accessibilityRole="link"
+              >
                 <Text style={styles.linkText}>
                   Already have an account? Sign In
                 </Text>
@@ -53,7 +57,7 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     justifyContent: "center",
-    padding: wp(5),
+    padding: screenPadding,
   },
   inner: {
     alignItems: "center",
@@ -62,45 +66,46 @@ const styles = StyleSheet.create({
   actions: {
     alignItems: "center",
     alignSelf: "stretch",
-    marginTop: wp(30),
-    gap: wp(5),
-    paddingHorizontal: wp(4),
+    marginTop: spacing.huge * 2,
+    gap: spacing.md,
+    paddingHorizontal: spacing.lg,
   },
   button: {
     width: "100%",
   },
+  linkButton: {
+    minHeight: theme.hitTarget,
+    justifyContent: "center",
+    paddingHorizontal: spacing.sm,
+  },
   linkText: {
-    color: theme.colors.primary,
-    fontSize: wp(4),
+    color: theme.colors.primaryDark,
+    fontSize: theme.fontSize.md,
+    fontWeight: "500",
   },
   textContainer: {
     alignItems: "center",
-    paddingHorizontal: wp(4),
+    paddingHorizontal: spacing.lg,
   },
   title: {
-    fontSize: wp(7),
+    fontSize: theme.fontSize.title,
+    lineHeight: 34,
     fontWeight: "bold",
     color: theme.colors.text,
     textAlign: "center",
   },
   description: {
-    fontSize: wp(4),
+    ...theme.typography.body,
     color: theme.colors.textLight,
-    lineHeight: wp(6),
     textAlign: "center",
   },
   boldText: {
     fontWeight: "600",
     color: theme.colors.text,
   },
-  purpleText: {
-    color: theme.colors.primary,
-  },
   image: {
-    width: wp(40),
-    height: wp(30),
-    marginBottom: wp(0),
-    marginTop: wp(0),
+    width: 157,
+    height: 118,
   },
 });
 

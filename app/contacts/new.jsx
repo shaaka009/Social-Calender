@@ -1,22 +1,26 @@
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Image } from 'expo-image';
-import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, FlatList, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Toast from 'react-native-root-toast';
+import { contactPayloadFrom, contactRowsFrom } from '../../components/ContactMethodsEditor';
 import CustomButton from '../../components/CustomButton';
 import CustomInput from '../../components/CustomInput';
-import MonthDayYearPicker from '../../components/MonthDayYearPicker';
+import EmptyState from '../../components/EmptyState';
+import HeaderTextButton from '../../components/HeaderTextButton';
+import ScreenHeader from '../../components/ScreenHeader';
 import ScreenWrapper from '../../components/ScreenWrapper';
-import CreateTagModal from '../../components/tags/CreateTagModal';
-import { theme } from '../../constants/theme';
+import ContactFormFields, { isLocalImage } from '../../components/contacts/ContactFormFields';
+import { screenPadding, spacing, theme } from '../../constants/theme';
 import { ENDPOINTS, apiFetch } from '../../helpers/api';
-import { wp } from '../../helpers/common';
 import { useOneShot, useSubmitGuard } from '../../helpers/useSubmitGuard';
-import { useTags } from '../../helpers/useTags';
 
 const MIN_SEARCH_LENGTH = 3;
+
+const TABS = [
+  { key: 'search', label: 'Find on Social Calendar' },
+  { key: 'manual', label: 'Add Manually' },
+];
 
 const showSuccessToast = (message) => {
   Toast.show(message, {
@@ -33,7 +37,8 @@ const showSuccessToast = (message) => {
 const AddContactScreen = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedSearchQuery, setDebouncedSearchQuery] = useState('');
-  const [showManualForm, setShowManualForm] = useState(false);
+  const [activeTab, setActiveTab] = useState('search');
+  const showManualForm = activeTab === 'manual';
 
   useEffect(() => {
     const timeoutId = setTimeout(() => {
@@ -44,8 +49,7 @@ const AddContactScreen = () => {
   }, [searchQuery]);
 
   const normalizedSearchQuery = useMemo(() => debouncedSearchQuery.trim(), [debouncedSearchQuery]);
-  
-  // User search results
+
   const queryClient = useQueryClient();
   const {
     data: searchResults = [],
@@ -62,51 +66,28 @@ const AddContactScreen = () => {
   const [form, setForm] = useState({
     first_name: '',
     last_name: '',
+    nickname: '',
+    organization: '',
     email: '',
-    phone: '',
     birthday: null,
     notes: '',
     profile_picture: null,
   });
-  // Contact methods table rows: {type: string, value: string}
-  const [contactRows, setContactRows] = useState([
-    { type: 'Phone', value: '' },
-    { type: 'Email', value: '' },
-  ]);
+  const [contactRows, setContactRows] = useState(() => contactRowsFrom('', []));
   const [selectedTags, setSelectedTags] = useState([]);
-  const { data: tags = [] } = useTags();
-  const [modalVisible, setModalVisible] = useState(false);
 
   const { isSubmitting, run } = useSubmitGuard();
   const goOnce = useOneShot();
-  const [errors, ] = useState({});
   const handleChange = (key, value) => {
     setForm(prev => ({ ...prev, [key]: value }));
   };
 
-  const handleTagCreated = (tag) => {
-    setSelectedTags(prev => (prev.includes(tag.name) ? prev : [...prev, tag.name]));
+  const toggleTag = (name) => {
+    setSelectedTags(prev => (prev.includes(name) ? prev.filter(t => t !== name) : [...prev, name]));
   };
 
-  const handleImagePick = async () => {
-    try {
-      const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-      if (!permission.granted) {
-        Alert.alert('Permission required', 'Please allow photo library access to choose a contact photo.');
-        return;
-      }
-      const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ['images'],
-        allowsEditing: true,
-        aspect: [1, 1],
-        quality: 0.8,
-      });
-      if (!result.canceled) {
-        handleChange('profile_picture', result.assets[0].uri);
-      }
-    } catch (_err) {
-      Alert.alert('Error', 'Failed to pick image');
-    }
+  const handleTagCreated = (tag) => {
+    setSelectedTags(prev => (prev.includes(tag.name) ? prev : [...prev, tag.name]));
   };
 
   const handleAddContact = useCallback((personId) => run(async () => {
@@ -123,12 +104,12 @@ const AddContactScreen = () => {
       });
       queryClient.invalidateQueries({ queryKey: ['connections'] });
       queryClient.invalidateQueries({ queryKey: ['userSearch'] });
-      showSuccessToast('Contact request sent');
+      showSuccessToast('Request sent');
       goOnce(() => router.back());
     } catch (err) {
       Alert.alert(
         'Error',
-        typeof err.data === 'object' 
+        typeof err.data === 'object'
           ? Object.values(err.data).flat().join('\n')
           : err.message || 'Failed to add contact'
       );
@@ -142,22 +123,10 @@ const AddContactScreen = () => {
     }
 
     try {
-      // Build payload from form + contact rows
-      const payload = { ...form };
-      const hasLocalImage = typeof form.profile_picture === 'string' && (
-        form.profile_picture.startsWith('file://') || form.profile_picture.startsWith('content://')
-      );
-      // Extract email/phone if present
-      contactRows.forEach(({ type, value }) => {
-        const key = type.trim().toLowerCase();
-        if (!value.trim()) return;
-        if (key === 'phone') payload.phone = value.trim();
-        else if (key === 'email') payload.email = value.trim();
-        else {
-          if (!payload.extra_contacts) payload.extra_contacts = [];
-          payload.extra_contacts.push({ type: type.trim(), value: value.trim() });
-        }
-      });
+      const payload = { ...form, ...contactPayloadFrom(contactRows) };
+      const hasLocalImage = isLocalImage(form.profile_picture);
+      if (!payload.nickname.trim()) delete payload.nickname;
+      if (!payload.organization.trim()) delete payload.organization;
       if (selectedTags.length) payload.tags = selectedTags;
       if (!payload.birthday) delete payload.birthday;
 
@@ -184,8 +153,7 @@ const AddContactScreen = () => {
         });
         body = fd;
       } else {
-        // Avoid sending non-upload strings for image fields.
-        if (!hasLocalImage) delete payload.profile_picture;
+        delete payload.profile_picture;
         body = JSON.stringify(payload);
       }
 
@@ -211,17 +179,16 @@ const AddContactScreen = () => {
   const renderSearchResults = () => {
     if (searchQuery.trim().length < MIN_SEARCH_LENGTH) {
       return (
-        <View style={styles.emptyState}>
-          <Text style={styles.emptyStateText}>
-            Type at least 3 characters of a name, or an exact email address
-          </Text>
-        </View>
+        <EmptyState
+          icon="search-outline"
+          message="Type at least 3 characters of a name, or an exact email address."
+        />
       );
     }
 
     if (isSearching) {
       return (
-        <View style={styles.emptyState}>
+        <View style={styles.loading}>
           <ActivityIndicator color={theme.colors.primary} accessibilityLabel="Searching" />
         </View>
       );
@@ -229,237 +196,115 @@ const AddContactScreen = () => {
 
     if (isSearchError && searchResults.length === 0) {
       return (
-        <View style={styles.emptyState}>
-          <Text style={styles.emptyStateText}>Couldn&apos;t search right now.</Text>
-          <CustomButton title="Try again" variant="text" onPress={() => refetchSearch()} />
-        </View>
+        <EmptyState
+          icon="cloud-offline-outline"
+          title="Couldn't search right now"
+          actionLabel="Try again"
+          actionVariant="outline"
+          onAction={() => refetchSearch()}
+        />
       );
     }
 
     if (searchResults.length === 0) {
       return (
-        <View style={styles.emptyState}>
-          <Text style={styles.emptyStateText}>
-            No users found
-          </Text>
-        </View>
+        <EmptyState
+          icon="person-outline"
+          title="No one found"
+          message="Not on Social Calendar yet? Add them manually instead."
+          actionLabel="Add Manually"
+          actionVariant="outline"
+          onAction={() => setActiveTab('manual')}
+        />
       );
     }
 
-    return searchResults.map(user => (
-      <View key={user.id} style={styles.userCard}>
-        <View>
-          <Text style={styles.userName}>
-            {user.first_name} {user.last_name}
+    return searchResults.map(user => {
+      const status = user.connection_status?.status;
+      return (
+        <View key={user.id} style={styles.userCard}>
+          <Text style={styles.userName} numberOfLines={1}>
+            {`${user.first_name || ''} ${user.last_name || ''}`.trim()}
           </Text>
+
+          {status === 'none' && (
+            <CustomButton
+              title="Add"
+              icon="person-add-outline"
+              onPress={() => handleAddContact(user.person_id)}
+              disabled={isSubmitting}
+              style={styles.addButton}
+            />
+          )}
+          {status === 'pending' && <Text style={styles.statusText}>Request sent</Text>}
+          {status === 'accepted' && <Text style={styles.statusText}>Already a contact</Text>}
         </View>
-        
-        {user.connection_status?.status === 'none' && (
-          <CustomButton
-            title="Add Contact"
-            onPress={() => handleAddContact(user.person_id)}
-            disabled={isSubmitting}
-          />
-        )}
-        
-        {user.connection_status?.status === 'pending' && (
-          <Text style={styles.statusText}>Request Sent</Text>
-        )}
-        
-        {user.connection_status?.status === 'accepted' && (
-          <Text style={styles.statusText}>Already Connected</Text>
-        )}
-      </View>
-    ));
+      );
+    });
   };
 
   return (
     <ScreenWrapper>
-      {/* Navigation Header */}
-      <View style={styles.header}>
-        <Pressable 
-          style={styles.backButton} 
-          onPress={() => goOnce(() => router.back())}
-          disabled={isSubmitting}
-          hitSlop={8}
-          accessibilityRole="button"
-          accessibilityLabel="Back"
-        >
-          <Text style={styles.backButtonText}>←</Text>
-          <Text style={styles.backButtonLabel}>Back</Text>
-        </Pressable>
-        <Text style={styles.headerTitle}>Add Contact</Text>
-        {showManualForm ? (
-          <Pressable
-            onPress={handleManualSubmit}
-            disabled={isSubmitting}
-            style={styles.saveButtonHeader}
-            hitSlop={8}
-            accessibilityRole="button"
-            accessibilityState={{ disabled: isSubmitting, busy: isSubmitting }}
-          >
-            <Text style={styles.saveButtonHeaderText}>{isSubmitting ? 'Saving...' : 'Save'}</Text>
-          </Pressable>
-        ) : (
-          <View style={styles.backButton} />
-        )}
+      <ScreenHeader
+        title="Add Contact"
+        onBack={() => goOnce(() => router.back())}
+        right={
+          showManualForm ? (
+            <HeaderTextButton title="Save" onPress={handleManualSubmit} loading={isSubmitting} />
+          ) : null
+        }
+      />
+
+      <View style={styles.tabs} accessibilityRole="tablist">
+        {TABS.map(tab => {
+          const selected = activeTab === tab.key;
+          return (
+            <Pressable
+              key={tab.key}
+              style={styles.tab}
+              onPress={() => setActiveTab(tab.key)}
+              accessibilityRole="tab"
+              accessibilityState={{ selected }}
+            >
+              <Text style={[styles.tabText, selected && styles.tabTextActive]}>{tab.label}</Text>
+              <View style={[styles.tabUnderline, selected && styles.tabUnderlineActive]} />
+            </Pressable>
+          );
+        })}
       </View>
 
       <ScrollView
-        contentContainerStyle={showManualForm ? styles.containerManual : styles.container}
+        contentContainerStyle={styles.container}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="interactive"
       >
         {!showManualForm ? (
           <>
             <CustomInput
-              label="Search Users"
+              label="Search by name or email"
               value={searchQuery}
               onChangeText={setSearchQuery}
               placeholder="Name or exact email"
               autoCapitalize="none"
               autoCorrect={false}
+              returnKeyType="search"
             />
-            
+
             <View style={styles.searchResults}>
               {renderSearchResults()}
             </View>
-
-            <View style={styles.manualContactRow}>
-                <CustomButton
-                  title="Add Manual Contact"
-                  variant="text"
-                  onPress={() => setShowManualForm(true)}
-                  style={styles.manualContactButton}
-                  textStyle={styles.manualContactButtonText}
-                />
-            </View>
           </>
         ) : (
-          <>
-            {/* Profile Picture Selector */}
-            <Pressable onPress={handleImagePick} style={styles.imageContainer}>
-              {form.profile_picture ? (
-                <Image source={{ uri: form.profile_picture }} style={styles.profileImage} contentFit="cover" />
-              ) : (
-                <View style={styles.placeholderImage}>
-                  <Text style={styles.placeholderText}>{form.first_name?.[0]?.toUpperCase() || '?'}</Text>
-                </View>
-              )}
-              <Text style={styles.changePhotoText}>Change Photo</Text>
-            </Pressable>
-
-            {/* Name Row */}
-            <View style={styles.rowInputs}>
-              <View style={{ flex: 1, marginRight: wp(2) }}>
-                <CustomInput
-                  label="First Name*"
-                  value={form.first_name}
-                  onChangeText={text => handleChange('first_name', text)}
-                  error={errors.first_name}
-                />
-              </View>
-              <View style={{ flex: 1 }}>
-                <CustomInput
-                  label="Last Name"
-                  value={form.last_name}
-                  onChangeText={text => handleChange('last_name', text)}
-                  error={errors.last_name}
-                />
-              </View>
-            </View>
-
-            {/* Contact Information Table */}
-            <Text style={styles.sectionLabel}>Contact Information</Text>
-
-            {contactRows.map((row, idx) => (
-              <View key={idx} style={styles.contactRow}>
-                <TextInput
-                  style={[styles.contactTypeInput, idx < 2 && styles.readOnlyInput]}
-                  value={row.type}
-                  onChangeText={text => setContactRows(prev => prev.map((r,i)=> i===idx ? { ...r, type: text } : r))}
-                  editable={idx >= 2}
-                  placeholder="Type"
-                  placeholderTextColor={theme.colors.textLight + '90'}
-                />
-                <TextInput
-                  style={styles.contactValueInput}
-                  value={row.value}
-                  onChangeText={text => setContactRows(prev => prev.map((r,i)=> i===idx ? { ...r, value: text } : r))}
-                  placeholder="Enter info"
-                  keyboardType={row.type.toLowerCase() === 'phone' ? 'phone-pad' : row.type.toLowerCase() === 'email' ? 'email-address' : 'default'}
-                  placeholderTextColor={theme.colors.textLight + '90'}
-                />
-              </View>
-            ))}
-
-            {/* Add method row */}
-            <Pressable style={styles.addContactBtn} onPress={() => setContactRows(prev => [...prev, { type: '', value: '' }])}>
-              <Text style={styles.addContactBtnText}>＋ Add another contact method</Text>
-            </Pressable>
- 
-            {/* Birthday Picker */}
-            <MonthDayYearPicker
-              label="Birthday"
-              value={form.birthday || null}
-              onChange={(v) => handleChange('birthday', v)}
-              allowClear
-            />
-
-            <CustomInput
-              label="Notes"
-              value={form.notes}
-              onChangeText={text => handleChange('notes', text)}
-              placeholder="Add notes about this contact"
-              multiline
-              numberOfLines={4}
-            />
-
-            {/* Tags */}
-            <Text style={styles.sectionLabel}>Tags</Text>
-            {/* Tags Row */}
-            <View style={styles.tagsRow}>
-              <Pressable
-                style={styles.plusButton}
-                onPress={() => setModalVisible(true)}
-                hitSlop={8}
-                accessibilityRole="button"
-                accessibilityLabel="Create tag"
-              >
-                <Text style={styles.plusText}>+</Text>
-              </Pressable>
-
-              <FlatList
-                data={tags}
-                horizontal
-                keyExtractor={(item) => item.name}
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.tagsContainer}
-                renderItem={({ item: tag }) => {
-                  const isSelected = selectedTags.includes(tag.name);
-                  return (
-                    <Pressable
-                      onPress={() => setSelectedTags(prev => prev.includes(tag.name) ? prev.filter(t => t !== tag.name) : [...prev, tag.name])}
-                      style={[styles.tagButton, {
-                        backgroundColor: isSelected ? tag.color || theme.colors.primary : 'transparent',
-                        borderColor: tag.color || theme.colors.primary,
-                      }]}
-                    >
-                      <Text style={[styles.tagText, { color: isSelected ? '#fff' : theme.colors.textLight }]}>
-                        {tag.name}
-                      </Text>
-                    </Pressable>
-                  );
-                }}
-              />
-            </View>
-
-            <CreateTagModal
-              visible={modalVisible}
-              onClose={() => setModalVisible(false)}
-              onCreated={handleTagCreated}
-            />
-          </>
+          <ContactFormFields
+            values={form}
+            onChange={handleChange}
+            contactRows={contactRows}
+            onContactRowsChange={setContactRows}
+            selectedTags={selectedTags}
+            onToggleTag={toggleTag}
+            onTagCreated={handleTagCreated}
+            firstNameRequired
+          />
         )}
       </ScrollView>
     </ScreenWrapper>
@@ -467,267 +312,75 @@ const AddContactScreen = () => {
 };
 
 const styles = StyleSheet.create({
-  manualContactRow: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    width: '100%',
-    paddingVertical: wp(2),
-    marginBottom: wp(2),
-  },
-
-  manualContactButton: {
-    alignSelf: 'center',
-    width: '150%',
-  },
-  manualContactButtonText: {
-    fontSize: wp(5),  
-    fontWeight: '500',
-  },
-  
-  header: {
+  tabs: {
     flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: wp(5),
-    paddingVertical: wp(4),
-    backgroundColor: theme.colors.background,
+    marginHorizontal: screenPadding,
     borderBottomWidth: 1,
     borderBottomColor: theme.colors.border,
   },
-  headerTitle: {
-    fontSize: wp(4.5),
-    fontWeight: '600',
-    color: theme.colors.text,
-  },
-  backButton: {
-    flexDirection: 'row',
+  tab: {
+    flex: 1,
     alignItems: 'center',
-    minWidth: wp(15),
+    justifyContent: 'flex-end',
+    minHeight: theme.hitTarget,
+    paddingTop: spacing.sm,
   },
-  backButtonText: {
-    fontSize: wp(7),
-    color: theme.colors.primary,
-    marginRight: wp(1),
-    marginTop: -wp(1),
+  tabText: {
+    ...theme.typography.label,
+    color: theme.colors.textLight,
+    textAlign: 'center',
+    paddingHorizontal: spacing.xs,
   },
-  backButtonLabel: {
-    fontSize: wp(4),
-    color: theme.colors.primary,
+  tabTextActive: {
+    color: theme.colors.primaryDark,
+  },
+  tabUnderline: {
+    marginTop: spacing.sm,
+    alignSelf: 'stretch',
+    height: 2,
+    backgroundColor: 'transparent',
+  },
+  tabUnderlineActive: {
+    backgroundColor: theme.colors.primary,
   },
   container: {
     flexGrow: 1,
-    padding: wp(5),
-    gap: wp(4),
+    padding: screenPadding,
+    paddingBottom: spacing.huge,
+    gap: spacing.lg,
     backgroundColor: theme.colors.background,
-  },
-  containerManual: {
-    flexGrow: 1,
-    padding: wp(5),
-    gap: wp(4),
-    backgroundColor: theme.colors.background,
-    paddingBottom: wp(80),
   },
   searchResults: {
-    flex: 1,
-    gap: wp(3),
+    gap: spacing.md,
+  },
+  loading: {
+    paddingVertical: spacing.xxxl,
+    alignItems: 'center',
   },
   userCard: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    padding: wp(4),
+    gap: spacing.md,
+    padding: spacing.lg,
     backgroundColor: theme.colors.backgroundSecondary,
-    borderRadius: wp(3),
+    borderRadius: theme.radius.sm,
     ...theme.shadows.small,
   },
   userName: {
-    fontSize: wp(4),
-    fontWeight: '600',
+    flex: 1,
+    ...theme.typography.bodyStrong,
     color: theme.colors.text,
   },
+  addButton: {
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.lg,
+  },
   statusText: {
-    fontSize: wp(3.5),
+    ...theme.typography.bodySmall,
     color: theme.colors.textLight,
     fontStyle: 'italic',
   },
-  emptyState: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: wp(8),
-  },
-  emptyStateText: {
-    fontSize: wp(4),
-    color: theme.colors.textLight,
-    textAlign: 'center',
-  },
-  birthdayContainer: {
-    gap: wp(2),
-  },
-  label: {
-    fontSize: wp(4),
-    fontWeight: "500",
-    color: theme.colors.text,
-  },
-  birthdayButton: {
-    padding: wp(4),
-    borderRadius: wp(3),
-    backgroundColor: theme.colors.backgroundSecondary,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-  },
-  birthdayButtonSelected: {
-    backgroundColor: theme.colors.primary + '10',
-    borderColor: theme.colors.primary,
-  },
-  birthdayButtonText: {
-    fontSize: wp(4),
-    color: theme.colors.textLight,
-  },
-  birthdayButtonTextSelected: {
-    color: theme.colors.primary,
-  },
-  datePickerContainer: {
-    backgroundColor: theme.colors.backgroundSecondary,
-    borderRadius: wp(3),
-    padding: wp(4),
-    marginBottom: wp(4),
-  },
-  datePickerButtons: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    gap: wp(3),
-    marginTop: wp(4),
-  },
-  datePickerButton: {
-    flex: 1,
-  },
-  /* Tags */
-  tagsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: wp(2),
-  },
-  plusButton: {
-    backgroundColor: theme.colors.primary,
-    width: wp(8),
-    height: wp(8),
-    borderRadius: wp(4),
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  plusText: {
-    color: '#fff',
-    fontSize: wp(6),
-    lineHeight: wp(8),
-  },
-  tagsContainer: {
-    flexDirection: 'row',
-    gap: wp(2),
-  },
-  tagButton: {
-    paddingHorizontal: wp(3),
-    paddingVertical: wp(1.5),
-    borderRadius: wp(4),
-    borderWidth: 1,
-    backgroundColor: theme.colors.backgroundSecondary,
-    minHeight: wp(8),
-    justifyContent: 'center',
-  },
-  tagText: {
-    fontSize: wp(3.5),
-  },
-
-  rowInputs: {
-    flexDirection: 'row',
-    gap: wp(2),
-    marginBottom: wp(2),
-  },
-  sectionLabel: {
-    fontSize: wp(4),
-    fontWeight: '600',
-    color: theme.colors.text,
-    marginBottom: wp(2),
-  },
-  addContactBtn: {
-    alignSelf: 'center',
-    marginTop: wp(2),
-    paddingVertical: wp(2),
-    paddingHorizontal: wp(4),
-    backgroundColor: theme.colors.backgroundSecondary,
-    borderRadius: wp(3),
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-  },
-  addContactBtnText: {
-    color: theme.colors.primary,
-    fontSize: wp(4),
-    fontWeight: '500',
-  },
-  contactRow: {
-    flexDirection: 'row',
-    gap: wp(2),
-    marginBottom: wp(2),
-  },
-  contactTypeInput: {
-    flex: 1,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    borderRadius: wp(3),
-    padding: wp(4),
-    fontSize: wp(4),
-    color: theme.colors.text,
-  },
-  contactValueInput: {
-    flex: 2,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    borderRadius: wp(3),
-    padding: wp(4),
-    fontSize: wp(4),
-    color: theme.colors.text,
-  },
-  readOnlyInput: {
-    backgroundColor: theme.colors.backgroundSecondary,
-  },
-
-  /* Image */
-  imageContainer: {
-    alignItems: 'center',
-    marginBottom: wp(4),
-  },
-  profileImage: {
-    width: wp(30),
-    height: wp(30),
-    borderRadius: wp(15),
-  },
-  placeholderImage: {
-    width: wp(30),
-    height: wp(30),
-    borderRadius: wp(15),
-    backgroundColor: theme.colors.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  placeholderText: {
-    color: '#fff',
-    fontSize: wp(12),
-    fontWeight: 'bold',
-  },
-  changePhotoText: {
-    marginTop: wp(2),
-    color: theme.colors.primary,
-    fontSize: wp(3.5),
-  },
-  saveButtonHeader: {
-    paddingHorizontal: wp(3),
-    paddingVertical: wp(1),
-  },
-  saveButtonHeaderText: {
-    color: theme.colors.primary,
-    fontSize: wp(4),
-    fontWeight: '600',
-  },
 });
 
-export default AddContactScreen; 
+export default AddContactScreen;

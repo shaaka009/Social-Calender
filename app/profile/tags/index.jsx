@@ -1,10 +1,11 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import React, { useMemo, useState } from "react";
-import { FlatList, Pressable, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { FlatList, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import IconButton from "../../../components/IconButton";
+import ScreenHeader from "../../../components/ScreenHeader";
 import ScreenWrapper from "../../../components/ScreenWrapper";
-import { theme } from "../../../constants/theme";
-import { wp } from "../../../helpers/common";
+import { screenPadding, spacing, theme } from "../../../constants/theme";
 import { useTags } from "../../../helpers/useTags";
 
 const TagsListScreen = () => {
@@ -20,32 +21,29 @@ const TagsListScreen = () => {
 
   return (
     <ScreenWrapper>
-      <View style={styles.headerRow}>
-        <TouchableOpacity
-          style={styles.backButton}
-          onPress={() => router.back()}
-          hitSlop={8}
-          accessibilityRole="button"
-          accessibilityLabel="Go back"
-        >
-          <Ionicons name="chevron-back" size={wp(7)} color={theme.colors.text} />
-        </TouchableOpacity>
-        <Text style={styles.title} accessibilityRole="header">Tags</Text>
-        <TouchableOpacity
-          style={styles.addHeader}
-          onPress={() => router.push("/profile/tags/new")}
-          hitSlop={8}
-          accessibilityRole="button"
-          accessibilityLabel="New tag"
-        >
-          <Ionicons name="add" size={wp(7)} color={theme.colors.primary} />
-        </TouchableOpacity>
-      </View>
+      <ScreenHeader
+        variant="large"
+        title="Tags"
+        onBack={() => router.back()}
+        right={
+          <IconButton
+            name="add"
+            size={28}
+            color={theme.colors.primaryDark}
+            onPress={() => router.push("/profile/tags/new")}
+            accessibilityLabel="New tag"
+          />
+        }
+      />
 
       <TextInput
         style={styles.search}
         placeholder="Search tags..."
-        placeholderTextColor={theme.colors.textLight}
+        placeholderTextColor={theme.colors.placeholder}
+        accessibilityLabel="Search tags"
+        autoCapitalize="none"
+        autoCorrect={false}
+        clearButtonMode="while-editing"
         value={query}
         onChangeText={setQuery}
       />
@@ -70,21 +68,15 @@ const TagsListScreen = () => {
             >
               <View style={styles.rowChipWrap}>
                 <View
-                  style={[
-                    styles.tagChip,
-                    {
-                      backgroundColor: "transparent",
-                      borderColor: item.color || theme.colors.primary,
-                    },
-                  ]}
+                  style={[styles.tagChip, { borderColor: item.color || theme.colors.primary }]}
                   pointerEvents="none"
                 >
                   <Text style={styles.tagChipText} numberOfLines={1}>
-                    {` ${item.name} `}
+                    {item.name}
                   </Text>
                 </View>
               </View>
-              <Ionicons name="chevron-forward" size={wp(5)} color={theme.colors.textLight} />
+              <Ionicons name="chevron-forward" size={20} color={theme.colors.textLight} />
             </Pressable>
           )}
         />
@@ -94,46 +86,28 @@ const TagsListScreen = () => {
 };
 
 const styles = StyleSheet.create({
-  headerRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: wp(4),
-    paddingBottom: wp(2),
-    gap: wp(2),
-  },
-  backButton: {
-    paddingVertical: wp(1),
-    paddingHorizontal: wp(1),
-  },
-  title: {
-    flex: 1,
-    fontSize: wp(8.5),
-    fontWeight: "600",
-    color: theme.colors.text,
-  },
-  addHeader: {
-    padding: wp(1),
-  },
   search: {
-    marginHorizontal: wp(5),
-    marginBottom: wp(3),
+    marginHorizontal: screenPadding,
+    marginBottom: spacing.md,
     backgroundColor: theme.colors.backgroundSecondary,
-    borderRadius: wp(2.5),
-    paddingVertical: wp(2.8),
-    paddingHorizontal: wp(3),
-    fontSize: wp(4),
+    borderRadius: theme.radius.xs,
+    minHeight: theme.hitTarget,
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.md,
+    fontSize: theme.fontSize.md,
     color: theme.colors.text,
   },
   list: {
-    paddingHorizontal: wp(5),
-    paddingBottom: wp(10),
+    paddingHorizontal: screenPadding,
+    paddingBottom: spacing.huge,
   },
   row: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingVertical: wp(2.5),
-    gap: wp(3),
+    minHeight: theme.hitTarget + spacing.sm,
+    paddingVertical: spacing.sm,
+    gap: spacing.md,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: theme.colors.border,
   },
@@ -144,26 +118,27 @@ const styles = StyleSheet.create({
   },
   tagChip: {
     alignSelf: "flex-start",
-    paddingHorizontal: wp(3),
-    paddingVertical: wp(1.5),
-    borderRadius: wp(4),
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs,
+    borderRadius: theme.radius.lg,
     borderWidth: 1,
-    minHeight: wp(8),
+    minHeight: 32,
     justifyContent: "center",
     maxWidth: "100%",
   },
   tagChipText: {
     color: theme.colors.textLight,
-    fontSize: wp(3.5),
+    fontSize: theme.fontSize.sm,
   },
   hint: {
-    paddingHorizontal: wp(5),
+    paddingHorizontal: screenPadding,
+    fontSize: theme.fontSize.md,
     color: theme.colors.textLight,
   },
   empty: {
-    paddingHorizontal: wp(5),
+    paddingVertical: spacing.lg,
     color: theme.colors.textLight,
-    fontSize: wp(4),
+    fontSize: theme.fontSize.md,
   },
 });
 

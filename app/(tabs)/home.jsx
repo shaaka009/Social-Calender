@@ -6,8 +6,7 @@ import HeaderGreeting from "../../components/home/HeaderGreeting";
 import NotificationList from "../../components/home/NotificationList";
 import ScreenState from "../../components/ScreenState";
 import ScreenWrapper from "../../components/ScreenWrapper";
-import { theme } from "../../constants/theme";
-import { wp } from "../../helpers/common";
+import { screenPadding, theme } from "../../constants/theme";
 import useDashboard from "../../helpers/useDashboard";
 import useRefresh from "../../helpers/useRefresh";
 
@@ -47,6 +46,7 @@ const Home = () => {
     <ScreenWrapper>
       <ScrollView
         style={styles.container}
+        contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="interactive"
         refreshControl={
@@ -68,7 +68,9 @@ const Home = () => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    padding: wp(5),
+  },
+  content: {
+    padding: screenPadding,
   },
 });
 

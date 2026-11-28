@@ -1,8 +1,7 @@
 import { Picker } from '@react-native-picker/picker';
 import React, { useEffect, useRef, useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
-import { theme } from '../constants/theme';
-import { wp } from '../helpers/common';
+import { spacing, theme } from '../constants/theme';
 
 const MONTHS = [
   'January',
@@ -130,7 +129,7 @@ export default function MonthDayYearPicker({
           {allowClear && hasValue ? (
             <Pressable
               onPress={handleClear}
-              hitSlop={10}
+              hitSlop={12}
               accessibilityRole="button"
               accessibilityLabel={label ? `Clear ${label}` : 'Clear date'}
             >
@@ -155,7 +154,7 @@ export default function MonthDayYearPicker({
           style={[styles.inputBase, styles.dayInput]}
           value={dayStr}
           placeholder="Day"
-          placeholderTextColor={theme.colors.textLight}
+          placeholderTextColor={theme.colors.placeholder}
           keyboardType="number-pad"
           maxLength={2}
           onChangeText={handleDayChange}
@@ -167,7 +166,7 @@ export default function MonthDayYearPicker({
             style={[styles.inputBase, styles.yearInput]}
             value={yearStr}
             placeholder={yearOptional ? 'Year (optional)' : 'Year'}
-            placeholderTextColor={theme.colors.textLight}
+            placeholderTextColor={theme.colors.placeholder}
             keyboardType="number-pad"
             maxLength={4}
             onChangeText={handleYearChange}
@@ -200,7 +199,7 @@ export default function MonthDayYearPicker({
                 />
               ))}
             </Picker>
-            <TouchableOpacity style={styles.confirmBtn} onPress={handleConfirmMonth} accessibilityRole="button">
+            <TouchableOpacity style={styles.confirmBtn} onPress={handleConfirmMonth} accessibilityRole="button" accessibilityLabel="Done choosing month">
               <Text style={styles.confirmText}>Done</Text>
             </TouchableOpacity>
           </View>
@@ -211,7 +210,7 @@ export default function MonthDayYearPicker({
 }
 
 const styles = StyleSheet.create({
-  container: { gap: wp(2) },
+  container: { gap: spacing.sm },
   labelRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -219,51 +218,51 @@ const styles = StyleSheet.create({
   },
   row: {
     flexDirection: 'row',
-    gap: wp(2),
+    gap: spacing.sm,
     alignItems: 'center',
   },
   label: {
-    fontSize: wp(4),
+    ...theme.typography.body,
     fontWeight: theme.fonts.medium,
     color: theme.colors.text,
   },
   clearText: {
-    fontSize: wp(3.5),
-    color: theme.colors.primary,
+    ...theme.typography.bodySmall,
+    color: theme.colors.primaryDark,
     fontWeight: theme.fonts.medium,
   },
   inputBase: {
     borderWidth: 1,
     borderColor: theme.colors.border,
-    borderRadius: wp(3),
-    paddingVertical: wp(3),
-    paddingHorizontal: wp(4),
-    minWidth: wp(20),
-    minHeight: 44,
+    borderRadius: theme.radius.sm,
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.lg,
+    minWidth: 80,
+    minHeight: theme.hitTarget,
     justifyContent: 'center',
-    fontSize: wp(4),
+    fontSize: theme.fontSize.md,
     color: theme.colors.text,
   },
   inputText: {
     color: theme.colors.text,
-    fontSize: wp(4),
+    fontSize: theme.fontSize.md,
   },
   placeholderText: {
-    color: theme.colors.textLight,
+    color: theme.colors.placeholder,
   },
   monthInput: { flex: 2 },
   dayInput: { flex: 1, textAlign: 'center' },
   yearInput: { flex: 1.5, textAlign: 'center' },
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.35)',
+    backgroundColor: theme.colors.overlay,
     justifyContent: 'center',
     alignItems: 'center',
-    padding: wp(4),
+    padding: spacing.lg,
   },
   wheelContainer: {
     backgroundColor: theme.colors.background,
-    borderRadius: wp(3),
+    borderRadius: theme.radius.sm,
     width: '80%',
     maxWidth: 400,
     overflow: 'hidden',
@@ -274,21 +273,21 @@ const styles = StyleSheet.create({
     color: theme.colors.text,
   },
   pickerItem: {
-    fontSize: Math.round(wp(5)), // RNCPicker expects integer fontSize to avoid precision warnings
+    fontSize: theme.fontSize.xl,
     color: theme.colors.text,
     height: 140,
   },
   confirmBtn: {
-    paddingVertical: wp(3),
-    minHeight: 44,
+    paddingVertical: spacing.md,
+    minHeight: theme.hitTarget,
     alignItems: 'center',
     justifyContent: 'center',
     borderTopWidth: 1,
     borderColor: theme.colors.border,
   },
   confirmText: {
-    fontSize: wp(4),
+    ...theme.typography.body,
     fontWeight: theme.fonts.medium,
-    color: theme.colors.primary,
+    color: theme.colors.primaryDark,
   },
 });

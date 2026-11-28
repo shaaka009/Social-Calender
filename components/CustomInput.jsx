@@ -1,7 +1,6 @@
 import React from "react";
 import { StyleSheet, Text, TextInput, View } from "react-native";
-import { theme } from "../constants/theme";
-import { wp } from "../helpers/common";
+import { spacing, theme } from "../constants/theme";
 
 const CustomInput = ({
   label,
@@ -21,7 +20,7 @@ const CustomInput = ({
       {label && <Text style={styles.label}>{label}</Text>}
       <TextInput
         placeholder={placeholder}
-        placeholderTextColor={theme.colors.textLight}
+        placeholderTextColor={theme.colors.placeholder}
         value={value}
         onChangeText={onChangeText}
         secureTextEntry={secureTextEntry}
@@ -39,32 +38,32 @@ const CustomInput = ({
 
 const styles = StyleSheet.create({
   inputContainer: {
-    gap: wp(2),
+    gap: spacing.sm,
   },
   label: {
-    fontSize: wp(4),
-    fontWeight: "500",
+    ...theme.typography.body,
+    fontWeight: theme.fonts.medium,
     color: theme.colors.text,
   },
   input: {
     borderWidth: 1,
     borderColor: theme.colors.border,
-    borderRadius: wp(3),
-    padding: wp(4),
-    fontSize: wp(4),
+    borderRadius: theme.radius.sm,
+    padding: spacing.lg,
+    fontSize: theme.fontSize.md,
     color: theme.colors.text,
   },
   inputError: {
-    borderColor: theme.colors.error,
+    borderColor: theme.colors.danger,
   },
   errorText: {
-    color: theme.colors.error,
-    fontSize: wp(3.5),
+    ...theme.typography.footnote,
+    color: theme.colors.danger,
   },
   helperText: {
+    ...theme.typography.footnote,
     color: theme.colors.textLight,
-    fontSize: wp(3.5),
   },
 });
 
-export default CustomInput; 
+export default CustomInput;

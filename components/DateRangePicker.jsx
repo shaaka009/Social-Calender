@@ -1,8 +1,9 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Calendar } from 'react-native-calendars';
-import { theme } from '../constants/theme';
-import { wp } from '../helpers/common';
+import { spacing, theme } from '../constants/theme';
+import { formatDate } from '../helpers/common';
+import { formatDateRange } from './events/eventDates';
 
 export default function DateRangePicker({
   label = 'Date',
@@ -44,8 +45,8 @@ export default function DateRangePicker({
       marks[startIso] = {
         startingDay: true,
         endingDay: true,
-        color: theme.colors.primary,
-        textColor: '#fff',
+        color: theme.colors.primaryDark,
+        textColor: theme.colors.onPrimary,
       };
       return marks;
     }
@@ -63,8 +64,8 @@ export default function DateRangePicker({
       const isEnd = currentIso === endIso;
 
       marks[currentIso] = {
-        color: theme.colors.primary,
-        textColor: '#fff',
+        color: theme.colors.primaryDark,
+        textColor: theme.colors.onPrimary,
         startingDay: isStart,
         endingDay: isEnd,
       };
@@ -95,10 +96,8 @@ export default function DateRangePicker({
   const selectedRangeText = useMemo(() => {
     if (!startDate) return 'Select a start and end date';
 
-    const startText = startDate.toLocaleDateString();
-    if (!endDate) return `Start: ${startText}`;
-
-    return `${startText} - ${endDate.toLocaleDateString()}`;
+    if (!endDate) return `Start: ${formatDate(startDate, 'medium')}`;
+    return formatDateRange(startDate, endDate, 'medium');
   }, [startDate, endDate]);
 
   const currentMonth = useMemo(() => startIso || toIsoDate(new Date()), [startIso, toIsoDate]);
@@ -116,15 +115,18 @@ export default function DateRangePicker({
   }, [toIsoDate]);
 
   const calendarTheme = useMemo(() => ({
-    selectedDayBackgroundColor: theme.colors.primary,
-    selectedDayTextColor: '#fff',
-    todayTextColor: theme.colors.primary,
-    arrowColor: theme.colors.primary,
+    selectedDayBackgroundColor: theme.colors.primaryDark,
+    selectedDayTextColor: theme.colors.onPrimary,
+    todayTextColor: theme.colors.primaryDark,
+    arrowColor: theme.colors.primaryDark,
     monthTextColor: theme.colors.text,
     textMonthFontWeight: '600',
+    textMonthFontSize: theme.fontSize.md,
+    textDayFontSize: theme.fontSize.md,
+    textDayHeaderFontSize: theme.fontSize.caption,
     textSectionTitleColor: theme.colors.textLight,
     dayTextColor: theme.colors.text,
-    textDisabledColor: '#c5c5c5',
+    textDisabledColor: theme.colors.placeholder,
     calendarBackground: theme.colors.background,
     // Overdraw period fillers so subpixel column gaps (varies by month width) don't
     // show as white hairlines between adjacent selected days.
@@ -152,7 +154,7 @@ export default function DateRangePicker({
   return (
     <View style={[styles.wrapper, containerStyle]}>
       {label && <Text style={styles.label}>{label}</Text>}
-      <Text style={styles.selectedRangeText}>{selectedRangeText}</Text>
+      <Text style={styles.selectedRangeText} accessibilityLiveRegion="polite">{selectedRangeText}</Text>
       <Text style={styles.helperText}>Tap start date, then tap end date. Tap again to restart.</Text>
       <View style={styles.calendarContainer} onLayout={handleCalendarLayout}>
         <Calendar
@@ -180,26 +182,26 @@ export default function DateRangePicker({
 
 const styles = StyleSheet.create({
   wrapper: {
-    gap: wp(3),
+    gap: spacing.md,
   },
   label: {
-    fontSize: wp(4),
+    fontSize: theme.fontSize.md,
     fontWeight: theme.fonts.medium,
     color: theme.colors.text,
   },
   selectedRangeText: {
-    fontSize: wp(3.6),
+    fontSize: theme.fontSize.sm,
     color: theme.colors.text,
     fontWeight: theme.fonts.medium,
   },
   helperText: {
-    fontSize: wp(3.2),
+    ...theme.typography.caption,
     color: theme.colors.textLight,
   },
   calendarContainer: {
     borderWidth: 1,
     borderColor: theme.colors.border,
-    borderRadius: wp(3),
+    borderRadius: theme.radius.sm,
     overflow: 'hidden',
     backgroundColor: theme.colors.background,
   },

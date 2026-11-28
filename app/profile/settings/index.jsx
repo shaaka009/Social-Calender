@@ -3,10 +3,10 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import React from "react";
 import { Alert, FlatList, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import ScreenHeader from "../../../components/ScreenHeader";
 import ScreenWrapper from "../../../components/ScreenWrapper";
-import { theme } from "../../../constants/theme";
+import { screenPadding, spacing, theme } from "../../../constants/theme";
 import { signOut } from "../../../helpers/api";
-import { wp } from "../../../helpers/common";
 import { useOneShot, useSubmitGuard } from "../../../helpers/useSubmitGuard";
 
 const SETTINGS_OPTIONS = [
@@ -59,26 +59,11 @@ const SettingsScreen = () => {
 
   return (
     <ScreenWrapper>
+      <ScreenHeader variant="large" title="Settings" onBack={() => router.back()} />
       <FlatList
         data={SETTINGS_OPTIONS}
         keyExtractor={(item) => item.key}
         contentContainerStyle={styles.listContent}
-        ListHeaderComponent={
-          <View style={styles.headerBlock}>
-            <View style={styles.titleRow}>
-              <TouchableOpacity
-                style={styles.backButton}
-                onPress={() => router.back()}
-                hitSlop={8}
-                accessibilityRole="button"
-                accessibilityLabel="Back"
-              >
-                <Ionicons name="chevron-back" size={wp(7)} color={theme.colors.text} />
-              </TouchableOpacity>
-              <Text style={styles.title} accessibilityRole="header">Settings</Text>
-            </View>
-          </View>
-        }
         renderItem={({ item }) => (
           <TouchableOpacity
             style={styles.optionRow}
@@ -87,30 +72,31 @@ const SettingsScreen = () => {
             accessibilityLabel={item.label}
           >
             <View style={styles.optionLeft}>
-              <Ionicons name={item.icon} size={wp(5.2)} color={theme.colors.text} />
+              <Ionicons name={item.icon} size={22} color={theme.colors.text} />
               <Text style={styles.optionText}>{item.label}</Text>
             </View>
-            <Ionicons name="chevron-forward" size={wp(5)} color={theme.colors.textLight} />
+            <Ionicons name="chevron-forward" size={20} color={theme.colors.textLight} />
           </TouchableOpacity>
         )}
         ListFooterComponent={
           <View style={styles.footerActions}>
             <TouchableOpacity
-              style={styles.subtleAction}
+              style={styles.footerAction}
               onPress={handleSignOut}
               disabled={isSigningOut}
               accessibilityRole="button"
+              accessibilityState={{ disabled: isSigningOut, busy: isSigningOut }}
             >
-              <Ionicons name="log-out-outline" size={wp(4.8)} color={theme.colors.error} />
+              <Ionicons name="log-out-outline" size={20} color={theme.colors.danger} />
               <Text style={styles.signOutText}>{isSigningOut ? "Signing Out…" : "Sign Out"}</Text>
             </TouchableOpacity>
 
             <TouchableOpacity
-              style={styles.deleteAction}
+              style={styles.footerAction}
               onPress={handleDeleteAccount}
               accessibilityRole="button"
             >
-              <Ionicons name="trash-outline" size={wp(5)} color={theme.colors.error} />
+              <Ionicons name="trash-outline" size={20} color={theme.colors.danger} />
               <Text style={styles.deleteActionText}>Delete Account</Text>
             </TouchableOpacity>
           </View>
@@ -122,72 +108,50 @@ const SettingsScreen = () => {
 
 const styles = StyleSheet.create({
   listContent: {
-    paddingHorizontal: wp(5),
-    paddingTop: wp(3),
-    paddingBottom: wp(8),
-  },
-  headerBlock: {
-    marginBottom: wp(2),
-  },
-  titleRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    marginBottom: wp(3),
-    marginLeft: -wp(2),
-  },
-  backButton: {
-    paddingVertical: wp(1),
-    paddingHorizontal: wp(1),
-    marginRight: wp(1),
-  },
-  title: {
-    fontSize: wp(8.5),
-    fontWeight: "600",
-    color: theme.colors.text,
+    paddingHorizontal: screenPadding,
+    paddingBottom: spacing.xxxl,
   },
   optionRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingVertical: wp(4),
+    minHeight: theme.hitTarget,
+    paddingVertical: spacing.lg,
     borderBottomWidth: 1,
     borderBottomColor: theme.colors.border,
   },
   optionLeft: {
+    flex: 1,
     flexDirection: "row",
     alignItems: "center",
-    gap: wp(3),
+    gap: spacing.md,
   },
   optionText: {
-    fontSize: wp(4.2),
+    flexShrink: 1,
+    fontSize: theme.fontSize.md,
     color: theme.colors.text,
     fontWeight: "500",
   },
   footerActions: {
-    marginTop: wp(6),
-    paddingTop: wp(2),
-    gap: wp(1),
+    marginTop: spacing.xxl,
+    paddingTop: spacing.sm,
+    gap: spacing.xs,
   },
-  subtleAction: {
+  footerAction: {
     flexDirection: "row",
     alignItems: "center",
-    gap: wp(2.5),
-    paddingVertical: wp(3),
+    gap: spacing.sm,
+    minHeight: theme.hitTarget,
+    paddingVertical: spacing.md,
   },
   signOutText: {
-    fontSize: wp(4),
-    color: theme.colors.error,
+    fontSize: theme.fontSize.md,
+    color: theme.colors.danger,
     fontWeight: "500",
   },
-  deleteAction: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: wp(2.5),
-    paddingVertical: wp(3),
-  },
   deleteActionText: {
-    fontSize: wp(4.2),
-    color: theme.colors.error,
+    fontSize: theme.fontSize.md,
+    color: theme.colors.danger,
     fontWeight: "700",
   },
 });

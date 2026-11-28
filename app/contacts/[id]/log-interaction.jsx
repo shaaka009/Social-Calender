@@ -7,13 +7,24 @@ import Toast from 'react-native-root-toast';
 import CustomButton from '../../../components/CustomButton';
 import CustomInput from '../../../components/CustomInput';
 import MonthDayYearPicker from '../../../components/MonthDayYearPicker';
+import ScreenHeader from '../../../components/ScreenHeader';
 import ScreenState from '../../../components/ScreenState';
 import ScreenWrapper from '../../../components/ScreenWrapper';
-import { theme } from '../../../constants/theme';
+import { screenPadding, spacing, theme } from '../../../constants/theme';
 import { ENDPOINTS, apiFetch } from '../../../helpers/api';
-import { todayLocalISO, wp } from '../../../helpers/common';
+import { todayLocalISO } from '../../../helpers/common';
 import useConnection from '../../../helpers/useConnection';
 import { useOneShot, useSubmitGuard } from '../../../helpers/useSubmitGuard';
+
+const INTERACTION_TYPES = [
+  { value: 'call', label: 'Phone Call' },
+  { value: 'meeting', label: 'In-person Meeting' },
+  { value: 'message', label: 'Message/Text' },
+  { value: 'email', label: 'Email' },
+  { value: 'video_call', label: 'Video Call' },
+  { value: 'social', label: 'Social Media' },
+  { value: 'other', label: 'Other' },
+];
 
 const LogInteractionScreen = () => {
   const { id } = useLocalSearchParams();
@@ -29,22 +40,11 @@ const LogInteractionScreen = () => {
   const { isSubmitting, run } = useSubmitGuard();
   const goOnce = useOneShot();
 
-  // Form state
   const [formData, setFormData] = useState({
     date: todayLocalISO(),
-    type: 'call',  // default to call
+    type: 'call',
     notes: '',
   });
-
-  const interactionTypes = [
-    { value: 'call', label: 'Phone Call' },
-    { value: 'meeting', label: 'In-person Meeting' },
-    { value: 'message', label: 'Message/Text' },
-    { value: 'email', label: 'Email' },
-    { value: 'video_call', label: 'Video Call' },
-    { value: 'social', label: 'Social Media' },
-    { value: 'other', label: 'Other' },
-  ];
 
   const handleSave = () => run(async () => {
     try {
@@ -59,8 +59,7 @@ const LogInteractionScreen = () => {
         }),
       });
 
-      // Show success toast
-      Toast.show('Interaction logged successfully', {
+      Toast.show('Interaction logged', {
         duration: Toast.durations.LONG,
         position: Toast.positions.BOTTOM,
         backgroundColor: theme.colors.success,
@@ -100,13 +99,11 @@ const LogInteractionScreen = () => {
     return <ScreenState title="Log Interaction" message="This contact no longer exists." />;
   }
 
+  const fullName = `${person.first_name || ''} ${person.last_name || ''}`.trim();
+
   return (
     <ScreenWrapper>
-      {/* Header */}
-      <View style={styles.header}>
-        <Text style={styles.title}>Log Interaction</Text>
-        <Text style={styles.subtitle}>with {person.first_name} {person.last_name}</Text>
-      </View>
+      <ScreenHeader title="Log Interaction" onBack={() => goOnce(() => router.back())} />
 
       <ScrollView
         style={styles.container}
@@ -114,17 +111,17 @@ const LogInteractionScreen = () => {
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="interactive"
       >
-        {/* Date Picker */}
-        <View style={styles.section}>
-          <MonthDayYearPicker
-            label="Date"
-            value={formData.date}
-            onChange={(v) => v && setFormData((prev) => ({ ...prev, date: v }))}
-          />
-        </View>
+        {fullName ? (
+          <Text style={styles.subtitle} numberOfLines={2}>with {fullName}</Text>
+        ) : null}
 
-        {/* Interaction Type */}
-        <View style={styles.section}>
+        <MonthDayYearPicker
+          label="Date"
+          value={formData.date}
+          onChange={(v) => v && setFormData((prev) => ({ ...prev, date: v }))}
+        />
+
+        <View style={styles.field}>
           <Text style={styles.label}>Type of Interaction</Text>
           <View style={styles.pickerContainer}>
             <Picker
@@ -132,11 +129,12 @@ const LogInteractionScreen = () => {
               onValueChange={(value) => setFormData(prev => ({ ...prev, type: value }))}
               style={styles.picker}
               itemStyle={styles.pickerItem}
+              accessibilityLabel="Type of interaction"
             >
-              {interactionTypes.map(type => (
-                <Picker.Item 
-                  key={type.value} 
-                  label={type.label} 
+              {INTERACTION_TYPES.map(type => (
+                <Picker.Item
+                  key={type.value}
+                  label={type.label}
                   value={type.value}
                   color={theme.colors.text}
                 />
@@ -145,114 +143,70 @@ const LogInteractionScreen = () => {
           </View>
         </View>
 
-        {/* Notes */}
-        <View style={styles.section}>
-          <CustomInput
-            label="Notes"
-            value={formData.notes}
-            onChangeText={(text) => setFormData(prev => ({ ...prev, notes: text }))}
-            placeholder="Add notes about this interaction"
-            multiline
-            numberOfLines={4}
-            style={styles.notesInput}
-          />
-        </View>
+        <CustomInput
+          label="Notes"
+          value={formData.notes}
+          onChangeText={(text) => setFormData(prev => ({ ...prev, notes: text }))}
+          placeholder="Add notes about this interaction"
+          autoCapitalize="sentences"
+          multiline
+          style={styles.notesInput}
+        />
 
-        {/* Action Buttons */}
-        <View style={styles.actions}>
-          <CustomButton
-            title="Cancel"
-            variant="outline"
-            onPress={() => goOnce(() => router.back())}
-            style={styles.button}
-            disabled={isSubmitting}
-          />
-          <CustomButton
-            title={isSubmitting ? "Saving..." : "Save"}
-            onPress={handleSave}
-            style={styles.button}
-            disabled={isSubmitting}
-          />
-        </View>
+        <CustomButton
+          title="Save Interaction"
+          onPress={handleSave}
+          loading={isSubmitting}
+          style={styles.saveButton}
+        />
       </ScrollView>
     </ScreenWrapper>
   );
 };
 
 const styles = StyleSheet.create({
-  header: {
-    padding: wp(5),
-    borderBottomWidth: 1,
-    borderBottomColor: theme.colors.border,
-    alignItems: 'center',
-  },
-  title: {
-    fontSize: wp(5),
-    fontWeight: '600',
-    color: theme.colors.text,
-  },
-  subtitle: {
-    fontSize: wp(4),
-    color: theme.colors.textLight,
-    marginTop: wp(1),
-  },
   container: {
     flex: 1,
   },
   contentContainer: {
-    padding: wp(5),
+    padding: screenPadding,
+    paddingTop: spacing.xs,
+    paddingBottom: spacing.huge,
+    gap: spacing.xxl,
   },
-  section: {
-    marginBottom: wp(6),
+  subtitle: {
+    ...theme.typography.callout,
+    color: theme.colors.textLight,
+    textAlign: 'center',
+  },
+  field: {
+    gap: spacing.sm,
   },
   label: {
-    fontSize: wp(4),
-    color: theme.colors.textLight,
-    marginBottom: wp(2),
-  },
-  dateButton: {
-    marginBottom: wp(3),
+    ...theme.typography.label,
+    color: theme.colors.text,
   },
   pickerContainer: {
     borderWidth: 1,
     borderColor: theme.colors.border,
-    borderRadius: wp(2),
+    borderRadius: theme.radius.sm,
     backgroundColor: theme.colors.backgroundSecondary,
+    overflow: 'hidden',
   },
   picker: {
     color: theme.colors.text,
   },
   pickerItem: {
     color: theme.colors.text,
-    fontSize: Math.round(wp(4)),
+    fontSize: theme.fontSize.md,
   },
   notesInput: {
-    height: wp(40),
+    minHeight: 120,
     textAlignVertical: 'top',
   },
-  actions: {
-    flexDirection: 'row',
-    gap: wp(3),
-    marginTop: wp(4),
-  },
-  button: {
-    flex: 1,
-  },
-  datePickerContainer: {
-    backgroundColor: theme.colors.card,
-    borderRadius: theme.radius.md,
-    padding: wp(4),
-    marginTop: wp(2),
-  },
-  datePickerButtons: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginTop: wp(4),
-  },
-  datePickerButton: {
-    flex: 1,
-    marginHorizontal: wp(2),
+  saveButton: {
+    marginTop: spacing.sm,
   },
 });
 
-export default LogInteractionScreen; 
+export default LogInteractionScreen;

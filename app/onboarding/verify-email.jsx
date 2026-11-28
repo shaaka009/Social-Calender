@@ -6,10 +6,10 @@ import CustomButton from "../../components/CustomButton";
 import CustomInput from "../../components/CustomInput";
 import LoadingState from "../../components/LoadingState";
 import ScreenWrapper from "../../components/ScreenWrapper";
-import { theme } from "../../constants/theme";
+import { screenPadding, spacing, theme } from "../../constants/theme";
 import { ENDPOINTS } from "../../helpers/api";
 import { storeTokens } from "../../helpers/auth";
-import { parseJsonResponse, wp } from "../../helpers/common";
+import { parseJsonResponse } from "../../helpers/common";
 import useLoading from "../../helpers/useLoading";
 import { useOneShot } from "../../helpers/useSubmitGuard";
 
@@ -96,18 +96,18 @@ const VerifyEmail = () => {
 
   return (
     <LoadingState isLoading={isLoading} subtle={true}>
-      <ScreenWrapper bg="white">
+      <ScreenWrapper>
         <View style={styles.container}>
           <View style={styles.content}>
-            <Text style={styles.title}>Verify Your Email</Text>
+            <Text style={styles.title} accessibilityRole="header">Verify Your Email</Text>
             <Text style={styles.description}>
-              We sent a 6-digit verification code to your login email. Enter it below to continue.
+              We sent a 6-digit verification code to your sign-in email. Enter it below to continue.
             </Text>
 
             <View style={styles.form}>
               <CustomInput
-                label="Login Email"
-                placeholder="Login Email"
+                label="Sign-in Email"
+                placeholder="Sign-in Email"
                 value={email}
                 editable={false}
                 autoCapitalize="none"
@@ -123,8 +123,8 @@ const VerifyEmail = () => {
                 autoComplete="one-time-code"
               />
 
-              {error ? <Text style={styles.errorText}>{error}</Text> : null}
-              {info ? <Text style={styles.infoText}>{info}</Text> : null}
+              {error ? <Text style={styles.errorText} accessibilityLiveRegion="polite">{error}</Text> : null}
+              {info ? <Text style={styles.infoText} accessibilityLiveRegion="polite">{info}</Text> : null}
 
               <CustomButton
                 title="Verify Code"
@@ -134,16 +134,20 @@ const VerifyEmail = () => {
               />
               <CustomButton
                 title="Resend Code"
+                variant="outline"
                 onPress={handleResend}
-                style={styles.secondaryButton}
-                textStyle={styles.secondaryButtonText}
                 disabled={isLoading}
               />
             </View>
           </View>
 
           <View style={styles.bottomContainer}>
-            <TouchableOpacity onPress={() => goOnce(() => router.replace("/(auth)/signin"))} disabled={isLoading}>
+            <TouchableOpacity
+              style={styles.linkButton}
+              onPress={() => goOnce(() => router.replace("/(auth)/signin"))}
+              disabled={isLoading}
+              accessibilityRole="link"
+            >
               <Text style={styles.linkText}>Back to Sign In</Text>
             </TouchableOpacity>
           </View>
@@ -157,54 +161,52 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     justifyContent: "space-between",
-    padding: wp(5),
+    padding: screenPadding,
   },
   content: {
     flex: 1,
     justifyContent: "center",
   },
   title: {
-    fontSize: wp(8),
+    fontSize: theme.fontSize.largeTitle,
+    lineHeight: 38,
     fontWeight: "bold",
     color: theme.colors.text,
-    marginBottom: wp(2),
+    marginBottom: spacing.sm,
   },
   description: {
-    fontSize: wp(4),
+    ...theme.typography.body,
     color: theme.colors.textLight,
-    marginBottom: wp(8),
-    lineHeight: wp(6),
+    marginBottom: spacing.xxxl,
   },
   form: {
-    gap: wp(4),
+    gap: spacing.lg,
   },
   button: {
-    marginTop: wp(2),
-  },
-  secondaryButton: {
-    backgroundColor: "transparent",
-    borderWidth: 1,
-    borderColor: theme.colors.primary,
-  },
-  secondaryButtonText: {
-    color: theme.colors.primary,
+    marginTop: spacing.sm,
   },
   bottomContainer: {
     alignItems: "center",
-    paddingVertical: wp(5),
+    paddingVertical: spacing.lg,
+  },
+  linkButton: {
+    minHeight: theme.hitTarget,
+    justifyContent: "center",
+    paddingHorizontal: spacing.sm,
   },
   linkText: {
-    color: theme.colors.primary,
-    fontSize: wp(4),
+    color: theme.colors.primaryDark,
+    fontSize: theme.fontSize.md,
+    fontWeight: "500",
   },
   errorText: {
-    color: theme.colors.error,
-    fontSize: wp(3.5),
+    ...theme.typography.bodySmall,
+    color: theme.colors.danger,
     textAlign: "center",
   },
   infoText: {
-    color: theme.colors.success || theme.colors.primary,
-    fontSize: wp(3.5),
+    ...theme.typography.bodySmall,
+    color: theme.colors.success,
     textAlign: "center",
   },
 });

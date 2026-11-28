@@ -3,25 +3,24 @@ import { useRouter } from "expo-router";
 import React from "react";
 import { FlatList, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import ScreenWrapper from "../../../components/ScreenWrapper";
-import { theme } from "../../../constants/theme";
-import { wp } from "../../../helpers/common";
+import { screenPadding, spacing, theme } from "../../../constants/theme";
 
 const ACCOUNT_OPTIONS = [
   {
     key: "change_account_email",
-    label: "Change Account Email",
+    label: "Change sign-in email",
     icon: "mail-outline",
     route: "/profile/change-login-email",
   },
   {
     key: "change_password",
-    label: "Change Password",
+    label: "Change password",
     icon: "key-outline",
     route: "/profile/settings/change-password",
   },
   {
     key: "delete_account",
-    label: "Delete Account",
+    label: "Delete account",
     icon: "trash-outline",
     route: "/profile/settings/delete-account",
     destructive: true,
@@ -38,7 +37,7 @@ const AccountSettingsScreen = () => {
         keyExtractor={(item) => item.key}
         contentContainerStyle={styles.container}
         renderItem={({ item }) => {
-          const color = item.destructive ? theme.colors.error : theme.colors.text;
+          const color = item.destructive ? theme.colors.danger : theme.colors.text;
           return (
             <TouchableOpacity
               style={styles.optionRow}
@@ -47,10 +46,10 @@ const AccountSettingsScreen = () => {
               accessibilityLabel={item.label}
             >
               <View style={styles.optionLeft}>
-                <Ionicons name={item.icon} size={wp(5.2)} color={color} />
+                <Ionicons name={item.icon} size={22} color={color} />
                 <Text style={[styles.optionText, { color }]}>{item.label}</Text>
               </View>
-              <Ionicons name="chevron-forward" size={wp(5)} color={theme.colors.textLight} />
+              <Ionicons name="chevron-forward" size={20} color={theme.colors.textLight} />
             </TouchableOpacity>
           );
         }}
@@ -61,24 +60,27 @@ const AccountSettingsScreen = () => {
 
 const styles = StyleSheet.create({
   container: {
-    padding: wp(5),
-    paddingBottom: wp(8),
+    padding: screenPadding,
+    paddingBottom: spacing.xxxl,
   },
   optionRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingVertical: wp(4),
+    minHeight: theme.hitTarget,
+    paddingVertical: spacing.lg,
     borderBottomWidth: 1,
     borderBottomColor: theme.colors.border,
   },
   optionLeft: {
+    flex: 1,
     flexDirection: "row",
     alignItems: "center",
-    gap: wp(3),
+    gap: spacing.md,
   },
   optionText: {
-    fontSize: wp(4.2),
+    flexShrink: 1,
+    fontSize: theme.fontSize.md,
     color: theme.colors.text,
     fontWeight: "500",
   },

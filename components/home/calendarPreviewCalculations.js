@@ -274,11 +274,8 @@ export const buildMultiDayPillsByDate = (calendarEvents, { getEventColor, getEve
 
     const maxConcurrentOnAnyDate = getMaxConcurrencyForComponent(componentIndexes);
 
-    const tierPool = maxConcurrentOnAnyDate >= 3
-      ? ['large', 'middle', 'small']
-      : maxConcurrentOnAnyDate === 2
-        ? ['large', 'middle']
-        : ['large'];
+    // Two stacked pills max so titles stay readable; the rest show as "+N" on the day.
+    const tierPool = maxConcurrentOnAnyDate >= 2 ? ['large', 'middle'] : ['large'];
 
     let unassignedRanges = [...sortedRanges];
     tierPool.forEach((tier) => {

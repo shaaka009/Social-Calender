@@ -4,25 +4,29 @@ import { Image } from 'expo-image';
 import * as Location from 'expo-location';
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useMemo, useState } from 'react';
-import { FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Linking, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import MapView, { Marker } from 'react-native-maps';
 import CustomButton from '../../../components/CustomButton';
+import EmptyState from '../../../components/EmptyState';
+import IconButton from '../../../components/IconButton';
+import ScreenHeader from '../../../components/ScreenHeader';
 import ScreenState from '../../../components/ScreenState';
 import ScreenWrapper from '../../../components/ScreenWrapper';
-import { theme } from '../../../constants/theme';
+import { screenPadding, spacing, theme } from '../../../constants/theme';
 import { ENDPOINTS, apiFetch } from '../../../helpers/api';
 import { getPersonAvatarColors, getPersonInitials } from '../../../helpers/avatar';
-import { daysSinceLocal, formatDateForDisplay, parseDateLocal, wp } from '../../../helpers/common';
+import { readableTextOn } from '../../../helpers/color';
+import { daysSinceLocal, formatDate } from '../../../helpers/common';
 import { canShowMap } from '../../../helpers/maps';
 import useConnection from '../../../helpers/useConnection';
 import useRefresh from '../../../helpers/useRefresh';
 import { useTags } from '../../../helpers/useTags';
 
-function formatInteractionDate(dateStr) {
-  if (!dateStr) return '—';
-  const parsedDate = parseDateLocal(dateStr);
-  return parsedDate ? parsedDate.toLocaleDateString() : '—';
-}
+const AVATAR_SIZE = 104;
+
+const openLink = (url) => {
+  Linking.openURL(url).catch(() => {});
+};
 
 const ContactProfileScreen = () => {
   const { id } = useLocalSearchParams();
@@ -74,18 +78,16 @@ const ContactProfileScreen = () => {
         value: contact.nickname ? `${legal} (${contact.nickname})` : legal || '—',
       },
       { id: 'org', label: 'Organization', value: contact.effective_organization || p.organization },
-      { id: 'email', label: 'Email', value: p.email },
-      { id: 'phone', label: 'Phone', value: p.phone },
-      { id: 'birthday', label: 'Birthday', value: p.birthday ? formatDateForDisplay(p.birthday) : '' },
+      { id: 'email', label: 'Email', value: p.email, url: p.email ? `mailto:${p.email}` : null },
+      {
+        id: 'phone',
+        label: 'Phone',
+        value: p.phone,
+        url: p.phone ? `tel:${p.phone.replace(/[^\d+]/g, '')}` : null,
+      },
+      { id: 'birthday', label: 'Birthday', value: p.birthday ? formatDate(p.birthday, 'long') : '' },
     ];
     return rows.filter((row) => row.id === 'name' || Boolean(row.value));
-  }, [contact]);
-
-  const lastContactSummary = useMemo(() => {
-    if (!contact) return null;
-    return contact.last_contact_date
-      ? formatInteractionDate(contact.last_contact_date)
-      : 'No interactions logged';
   }, [contact]);
 
   useEffect(() => {
@@ -136,56 +138,54 @@ const ContactProfileScreen = () => {
     router.push(`/contacts/${id}/log-interaction`);
   };
 
+  const renderTab = (index, label) => {
+    const selected = selectedIndex === index;
+    return (
+      <Pressable
+        style={styles.headingTab}
+        onPress={() => setSelectedIndex(index)}
+        accessibilityRole="tab"
+        accessibilityState={{ selected }}
+      >
+        <Text style={[styles.headingTabText, selected && styles.headingTabTextActive]}>{label}</Text>
+        <View style={[styles.headingTabUnderline, selected && styles.headingTabUnderlineActive]} />
+      </Pressable>
+    );
+  };
+
   return (
     <ScreenWrapper>
+      <ScreenHeader
+        title="Contact"
+        right={
+          <IconButton
+            name="pencil"
+            size={22}
+            onPress={() => router.push(`/contacts/${id}/edit`)}
+            accessibilityLabel="Edit contact"
+          />
+        }
+      />
       <ScrollView
         contentContainerStyle={styles.container}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="interactive"
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
       >
-        <View style={styles.titleContainer}>
-          <View style={styles.titleRowLeft}>
-            <TouchableOpacity
-              onPress={() => router.back()}
-              style={styles.actionButton}
-              hitSlop={8}
-              accessibilityRole="button"
-              accessibilityLabel="Go back"
-            >
-              <Ionicons name="chevron-back" size={wp(6)} color={theme.colors.text} />
-            </TouchableOpacity>
-            <Text style={styles.screenTitle} numberOfLines={1}>
-              Contact
-            </Text>
-          </View>
-          <View style={styles.titleActions}>
-            <TouchableOpacity
-              style={styles.actionButton}
-              onPress={() => router.push(`/contacts/${id}/edit`)}
-              hitSlop={8}
-              accessibilityRole="button"
-              accessibilityLabel="Edit contact"
-            >
-              <Ionicons name="pencil" size={wp(6)} color={theme.colors.text} />
-            </TouchableOpacity>
-          </View>
-        </View>
-
         <View style={styles.profileHeaderRow}>
-          <View style={styles.imageContainer}>
-            {person.profile_picture_url ? (
-              <Image
-                source={{ uri: person.profile_picture_url }}
-                style={styles.profileImage}
-                contentFit="cover"
-              />
-            ) : (
-              <View style={[styles.placeholderImage, { backgroundColor: avatarColors.bg }]}>
-                <Text style={[styles.placeholderText, { color: avatarColors.fg }]}>{initials}</Text>
-              </View>
-            )}
-          </View>
+          {person.profile_picture_url ? (
+            <Image
+              source={{ uri: person.profile_picture_url }}
+              style={styles.avatar}
+              contentFit="cover"
+            />
+          ) : (
+            <View style={[styles.avatar, styles.placeholderAvatar, { backgroundColor: avatarColors.bg }]}>
+              <Text style={[styles.placeholderText, { color: avatarColors.fg }]} maxFontSizeMultiplier={1.3}>
+                {initials}
+              </Text>
+            </View>
+          )}
           <View style={styles.nameContainer}>
             <Text style={styles.nameValue} numberOfLines={2}>
               {displayName}
@@ -197,51 +197,36 @@ const ContactProfileScreen = () => {
             ) : null}
             <View style={styles.statsSection}>
               <View style={styles.statCard}>
-                <Text style={styles.statValue}>
-                  {isInteractionsLoading ? '...' : interactions.length}
+                <Text style={styles.statValue} maxFontSizeMultiplier={1.3}>
+                  {isInteractionsLoading ? '…' : interactions.length}
                 </Text>
-                <Text style={styles.statLabel}>Interactions</Text>
+                <Text style={styles.statLabel} numberOfLines={1} maxFontSizeMultiplier={1.3}>
+                  Interactions
+                </Text>
               </View>
               <View style={styles.statCard}>
-                <Text style={styles.statValue}>{contact.tags?.length ?? 0}</Text>
-                <Text style={styles.statLabel}>Tags</Text>
+                <Text style={styles.statValue} maxFontSizeMultiplier={1.3}>
+                  {contact.tags?.length ?? 0}
+                </Text>
+                <Text style={styles.statLabel} numberOfLines={1} maxFontSizeMultiplier={1.3}>
+                  Tags
+                </Text>
               </View>
               <View style={styles.statCard}>
-                <Text style={styles.statValue}>
+                <Text style={styles.statValue} maxFontSizeMultiplier={1.3}>
                   {daysSinceContact !== null ? daysSinceContact : '—'}
                 </Text>
-                <Text style={styles.statLabel}>Days since</Text>
+                <Text style={styles.statLabel} numberOfLines={1} maxFontSizeMultiplier={1.3}>
+                  Days since
+                </Text>
               </View>
             </View>
           </View>
         </View>
 
-        <View style={styles.segmentContainer}>
-          <View style={styles.headingTabs}>
-            <Pressable
-              style={styles.headingTab}
-              onPress={() => setSelectedIndex(0)}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: selectedIndex === 0 }}
-            >
-              <Text style={[styles.headingTabText, selectedIndex === 0 && styles.headingTabTextActive]}>
-                Info
-              </Text>
-              <View style={[styles.headingTabUnderline, selectedIndex === 0 && styles.headingTabUnderlineActive]} />
-            </Pressable>
-
-            <Pressable
-              style={styles.headingTab}
-              onPress={() => setSelectedIndex(1)}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: selectedIndex === 1 }}
-            >
-              <Text style={[styles.headingTabText, selectedIndex === 1 && styles.headingTabTextActive]}>
-                Interactions
-              </Text>
-              <View style={[styles.headingTabUnderline, selectedIndex === 1 && styles.headingTabUnderlineActive]} />
-            </Pressable>
-          </View>
+        <View style={styles.headingTabs} accessibilityRole="tablist">
+          {renderTab(0, 'Info')}
+          {renderTab(1, 'Interactions')}
         </View>
 
         {selectedIndex === 0 ? (
@@ -251,11 +236,14 @@ const ContactProfileScreen = () => {
                 <>
                   <Text style={styles.subSectionTitle}>Tags</Text>
                   <View style={styles.tagContainer}>
-                    {contact.tags.map((tag) => (
-                      <View key={tag} style={[styles.tag, { backgroundColor: tagColor(tag) }]}>
-                        <Text style={styles.tagTextWhite}>{tag}</Text>
-                      </View>
-                    ))}
+                    {contact.tags.map((tag) => {
+                      const color = tagColor(tag);
+                      return (
+                        <View key={tag} style={[styles.tag, { backgroundColor: color }]}>
+                          <Text style={[styles.tagText, { color: readableTextOn(color) }]}>{tag}</Text>
+                        </View>
+                      );
+                    })}
                   </View>
                 </>
               ) : null}
@@ -264,22 +252,34 @@ const ContactProfileScreen = () => {
               {detailsHidden ? (
                 <Text style={styles.detailsHiddenText}>{detailsHiddenMessage}</Text>
               ) : null}
-              <FlatList
-                data={contactInfoItems}
-                keyExtractor={(item) => item.id}
-                scrollEnabled={false}
-                contentContainerStyle={styles.contactList}
-                renderItem={({ item }) => (
-                  <View style={styles.flatInfoRow}>
+              <View>
+                {contactInfoItems.map((item) => (
+                  <View key={item.id} style={styles.infoRow}>
                     <Text style={styles.label}>{item.label}</Text>
-                    <Text style={styles.flatValue}>{item.value}</Text>
+                    {item.url ? (
+                      <Pressable
+                        onPress={() => openLink(item.url)}
+                        hitSlop={{ top: 6, bottom: 6 }}
+                        accessibilityRole="link"
+                        accessibilityLabel={`${item.label}, ${item.value}`}
+                        style={({ pressed }) => pressed && styles.pressed}
+                      >
+                        <Text style={[styles.infoValue, styles.linkValue]} numberOfLines={1}>
+                          {item.value}
+                        </Text>
+                      </Pressable>
+                    ) : (
+                      <Text style={styles.infoValue} numberOfLines={item.id === 'birthday' ? 1 : 2}>
+                        {item.value}
+                      </Text>
+                    )}
                   </View>
-                )}
-              />
+                ))}
+              </View>
 
               <View style={styles.lastContactCard}>
                 <View style={styles.lastContactIconWrap}>
-                  <Ionicons name="calendar-outline" size={wp(5.2)} color={theme.colors.primary} />
+                  <Ionicons name="calendar-outline" size={20} color={theme.colors.primary} />
                 </View>
                 <View style={styles.lastContactCopy}>
                   <Text style={styles.lastContactLabel}>Last contact</Text>
@@ -289,23 +289,25 @@ const ContactProfileScreen = () => {
                       !contact.last_contact_date && styles.lastContactValueMuted,
                     ]}
                   >
-                    {lastContactSummary}
+                    {contact.last_contact_date
+                      ? formatDate(contact.last_contact_date, 'medium')
+                      : 'No interactions logged'}
                   </Text>
                 </View>
               </View>
 
               {person.location ? (
-                <View style={styles.flatInfoRow}>
+                <View style={styles.infoRow}>
                   <Text style={styles.subSectionTitle}>Location</Text>
-                  <Text style={styles.flatValue}>{person.location}</Text>
+                  <Text style={styles.infoValue}>{person.location}</Text>
                 </View>
               ) : null}
 
               {(contact.notes || person.notes) ? (
-                <>
-                  <Text style={[styles.subSectionTitle, styles.notesHeading]}>Notes</Text>
+                <View style={styles.infoRow}>
+                  <Text style={styles.subSectionTitle}>Notes</Text>
                   <Text style={styles.notesText}>{contact.notes || person.notes}</Text>
-                </>
+                </View>
               ) : null}
             </View>
 
@@ -323,12 +325,7 @@ const ContactProfileScreen = () => {
                 </MapView>
               ) : (
                 <View style={styles.mapFallback}>
-                  <Ionicons
-                    name="map-outline"
-                    size={wp(10)}
-                    color={theme.colors.primary}
-                    style={styles.mapFallbackIcon}
-                  />
+                  <Ionicons name="map-outline" size={40} color={theme.colors.primary} />
                   <Text style={styles.mapFallbackTitle}>
                     {!person.location
                       ? 'No location added'
@@ -350,54 +347,55 @@ const ContactProfileScreen = () => {
             </View>
           </View>
         ) : (
-          <View>
-            <View style={styles.infoSection}>
-              <View style={styles.interactionsHeaderRow}>
-                <Text style={styles.subSectionTitle}>Recent interactions</Text>
-                <CustomButton
-                  title="Log interaction"
-                  variant="outline"
-                  onPress={handleLogInteraction}
-                  style={styles.quickActionButton}
-                  icon="add-circle-outline"
-                />
-              </View>
-
-              {interactions.length > 0 ? (
-                interactions.map((interaction) => (
-                  <View key={interaction.id} style={styles.interactionCard}>
-                    <View style={styles.interactionHeader}>
-                      <Text style={styles.interactionType}>
-                        {interaction.type_display}
-                        {interaction.is_mirrored && (
-                          <Text style={styles.loggedBy}> (logged by {person.first_name})</Text>
-                        )}
-                      </Text>
-                      <Text style={styles.interactionDate}>
-                        {formatInteractionDate(interaction.date)}
-                      </Text>
-                    </View>
-                    {interaction.notes ? (
-                      <Text style={styles.interactionNotes}>{interaction.notes}</Text>
-                    ) : null}
-                  </View>
-                ))
-              ) : (
-                <Text style={styles.emptyText}>No interactions logged yet</Text>
-              )}
+          <View style={styles.infoSection}>
+            <View style={styles.interactionsHeaderRow}>
+              <Text style={[styles.subSectionTitle, styles.flexShrink]}>Recent interactions</Text>
+              <CustomButton
+                title="Log interaction"
+                variant="outline"
+                onPress={handleLogInteraction}
+                style={styles.quickActionButton}
+                icon="add-circle-outline"
+              />
             </View>
+
+            {interactions.length > 0 ? (
+              interactions.map((interaction) => (
+                <View key={interaction.id} style={styles.interactionCard}>
+                  <View style={styles.interactionHeader}>
+                    <Text style={styles.interactionType}>
+                      {interaction.type_display}
+                      {interaction.is_mirrored && (
+                        <Text style={styles.loggedBy}> (logged by {person.first_name})</Text>
+                      )}
+                    </Text>
+                    <Text style={styles.interactionDate}>
+                      {formatDate(interaction.date, 'medium') || '—'}
+                    </Text>
+                  </View>
+                  {interaction.notes ? (
+                    <Text style={styles.interactionNotes}>{interaction.notes}</Text>
+                  ) : null}
+                </View>
+              ))
+            ) : (
+              <EmptyState
+                icon="chatbubbles-outline"
+                title="No interactions yet"
+                message={`Log calls, meetups, and messages with ${person.first_name || 'this contact'} to keep track.`}
+              />
+            )}
           </View>
         )}
 
         <CustomButton
           title="Delete Contact"
           variant="text"
+          icon="trash-outline"
           onPress={() => router.push(`/contacts/${id}/delete`)}
           style={styles.deleteButton}
-          textStyle={{ color: theme.colors.danger }}
+          textStyle={styles.deleteText}
         />
-
-        <View style={{ height: wp(10) }} />
       </ScrollView>
     </ScreenWrapper>
   );
@@ -405,196 +403,141 @@ const ContactProfileScreen = () => {
 
 const styles = StyleSheet.create({
   container: {
-    paddingVertical: wp(5),
-    paddingBottom: wp(30),
-  },
-  titleContainer: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: wp(4),
-    paddingHorizontal: wp(5),
-  },
-  titleRowLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flex: 1,
-    gap: wp(0.5),
-    marginRight: wp(2),
-  },
-  screenTitle: {
-    fontSize: wp(9),
-    fontWeight: '600',
-    color: theme.colors.text,
-    flexShrink: 1,
-  },
-  titleActions: {
-    flexDirection: 'row',
-  },
-  actionButton: {
-    paddingHorizontal: wp(3),
-    paddingVertical: wp(2),
-    borderRadius: wp(2),
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: 'transparent',
+    paddingTop: spacing.sm,
+    paddingBottom: spacing.huge,
   },
   profileHeaderRow: {
-    marginHorizontal: wp(5),
-    marginBottom: wp(3),
+    marginHorizontal: screenPadding,
+    marginBottom: spacing.md,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: wp(3),
+    gap: spacing.lg,
   },
-  imageContainer: {
-    width: wp(30),
-    alignItems: 'center',
-    justifyContent: 'center',
+  avatar: {
+    width: AVATAR_SIZE,
+    height: AVATAR_SIZE,
+    borderRadius: AVATAR_SIZE / 2,
   },
-  profileImage: {
-    width: wp(28),
-    height: wp(28),
-    borderRadius: wp(14),
-  },
-  placeholderImage: {
-    width: wp(28),
-    height: wp(28),
-    borderRadius: wp(14),
+  placeholderAvatar: {
     alignItems: 'center',
     justifyContent: 'center',
   },
   placeholderText: {
-    fontSize: wp(12),
+    fontSize: theme.fontSize.display,
     fontWeight: '700',
   },
   nameContainer: {
     flex: 1,
-    justifyContent: 'space-between',
-    gap: wp(1),
-    left: wp(2),
-    top: wp(0.5),
+    minWidth: 0,
+    gap: spacing.xs,
   },
   nameValue: {
-    fontSize: wp(6),
-    color: theme.colors.text,
-    fontWeight: '700',
+    ...theme.typography.title,
+    color: theme.colors.textDark,
+    flexShrink: 1,
   },
   nameSubtitle: {
-    fontSize: wp(3.2),
-    color: theme.colors.textSecondary,
+    ...theme.typography.footnote,
     fontWeight: '500',
-    marginTop: -wp(0.5),
+    color: theme.colors.textSecondary,
   },
   statsSection: {
     flexDirection: 'row',
-    gap: wp(2),
-    left: -wp(1.5),
-    marginTop: wp(1),
+    gap: spacing.sm,
+    marginTop: spacing.xs,
   },
   statCard: {
-    backgroundColor: theme.colors.card,
-    borderRadius: wp(3),
-    paddingVertical: wp(2),
-    paddingHorizontal: wp(1.5),
     flex: 1,
-    alignItems: 'flex-start',
-    justifyContent: 'center',
-    gap: wp(0.5),
+    minWidth: 0,
+    backgroundColor: theme.colors.card,
+    borderRadius: theme.radius.sm,
+    paddingVertical: spacing.xs,
+    gap: spacing.xxs,
   },
   statValue: {
-    fontSize: wp(4.5),
-    left: wp(0.5),
+    fontSize: theme.fontSize.lg,
     fontWeight: '700',
     color: theme.colors.textSecondary,
   },
   statLabel: {
-    fontSize: wp(2.3),
-    color: theme.colors.textSecondary,
+    ...theme.typography.caption,
     fontWeight: '500',
-    textAlign: 'left',
-    left: wp(0.5),
-  },
-  segmentContainer: {
-    paddingTop: wp(2),
-    marginBottom: wp(2),
+    color: theme.colors.textSecondary,
   },
   headingTabs: {
-    marginHorizontal: wp(5),
+    marginHorizontal: screenPadding,
+    marginTop: spacing.sm,
+    marginBottom: spacing.sm,
     flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-around',
-    gap: wp(2),
+    gap: spacing.sm,
   },
   headingTab: {
     flex: 1,
     alignItems: 'center',
-    paddingBottom: wp(1.5),
+    justifyContent: 'flex-end',
+    minHeight: theme.hitTarget,
   },
   headingTabText: {
-    fontSize: wp(4.2),
-    fontWeight: '600',
+    ...theme.typography.bodyStrong,
     color: theme.colors.textLight,
   },
   headingTabTextActive: {
-    color: theme.colors.primary,
+    color: theme.colors.primaryDark,
   },
   headingTabUnderline: {
-    marginTop: wp(1.5),
-    width: '100%',
+    marginTop: spacing.sm,
+    alignSelf: 'stretch',
     height: 2,
     backgroundColor: 'transparent',
-    borderRadius: 999,
+    borderRadius: 1,
   },
   headingTabUnderlineActive: {
     backgroundColor: theme.colors.primary,
   },
   infoSection: {
     backgroundColor: theme.colors.card,
-    borderRadius: wp(3),
-    paddingVertical: wp(4),
-    gap: wp(3),
-    marginHorizontal: wp(5),
+    borderRadius: theme.radius.sm,
+    paddingVertical: spacing.lg,
+    gap: spacing.md,
+    marginHorizontal: screenPadding,
   },
-  contactList: {
-    gap: 0,
+  flexShrink: {
+    flexShrink: 1,
   },
   lastContactCard: {
-    marginTop: wp(2),
+    marginTop: spacing.sm,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: wp(2.5),
-    paddingVertical: wp(2.8),
-    paddingHorizontal: wp(3),
-    borderRadius: wp(2.5),
+    gap: spacing.md,
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.md,
+    borderRadius: theme.radius.xs,
     backgroundColor: theme.colors.primaryLight,
-    borderLeftWidth: wp(0.6),
+    borderLeftWidth: 3,
     borderLeftColor: theme.colors.primary,
   },
   lastContactIconWrap: {
-    width: wp(10),
-    height: wp(10),
-    borderRadius: wp(5),
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     backgroundColor: theme.colors.background,
     alignItems: 'center',
     justifyContent: 'center',
   },
   lastContactCopy: {
     flex: 1,
-    gap: wp(0.4),
+    gap: spacing.xxs,
   },
   lastContactLabel: {
-    fontSize: wp(3),
-    lineHeight: wp(3.4),
-    color: theme.colors.textSecondary,
+    ...theme.typography.caption,
     fontWeight: '600',
+    color: theme.colors.textSecondary,
     textTransform: 'uppercase',
     letterSpacing: 0.4,
   },
   lastContactValue: {
-    fontSize: wp(3.6),
-    lineHeight: wp(4.2),
+    ...theme.typography.bodyStrong,
     color: theme.colors.text,
-    fontWeight: '600',
   },
   lastContactValueMuted: {
     color: theme.colors.textLight,
@@ -602,66 +545,57 @@ const styles = StyleSheet.create({
     fontStyle: 'italic',
   },
   subSectionTitle: {
-    fontSize: wp(4.6),
+    ...theme.typography.subheading,
     color: theme.colors.text,
-    fontWeight: '600',
-  },
-  notesHeading: {
-    marginTop: wp(1),
   },
   detailsHiddenText: {
-    fontSize: wp(3.2),
+    ...theme.typography.footnote,
     color: theme.colors.textLight,
     fontStyle: 'italic',
   },
-  flatInfoRow: {
-    flexDirection: 'column',
-    alignItems: 'flex-start',
-    justifyContent: 'flex-start',
-    gap: wp(0.6),
-    paddingVertical: wp(1.4),
+  infoRow: {
+    gap: spacing.xxs,
+    paddingVertical: spacing.xs,
   },
   label: {
-    fontSize: wp(3),
-    lineHeight: wp(3.4),
+    ...theme.typography.caption,
+    fontWeight: '500',
     color: theme.colors.textSecondary,
-    fontWeight: '500',
   },
-  flatValue: {
-    fontSize: wp(2.8),
-    lineHeight: wp(3.4),
+  infoValue: {
+    ...theme.typography.body,
     color: theme.colors.text,
-    fontWeight: '500',
-    textAlign: 'left',
     flexShrink: 1,
-    maxWidth: '100%',
+  },
+  linkValue: {
+    color: theme.colors.primaryDark,
+  },
+  pressed: {
+    opacity: 0.6,
   },
   tagContainer: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: wp(2),
+    gap: spacing.sm,
   },
   tag: {
-    paddingHorizontal: wp(3),
-    paddingVertical: wp(1.5),
-    borderRadius: wp(4),
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs,
+    borderRadius: theme.radius.lg,
   },
-  tagTextWhite: {
-    color: '#fff',
-    fontSize: wp(3.5),
+  tagText: {
+    ...theme.typography.bodySmall,
   },
   notesText: {
-    fontSize: wp(2.8),
-    lineHeight: wp(4),
+    ...theme.typography.callout,
     color: theme.colors.text,
-    fontWeight: '500',
   },
   mapContainer: {
-    marginTop: wp(2),
-    marginHorizontal: wp(5),
-    borderRadius: wp(3),
+    marginTop: spacing.sm,
+    marginHorizontal: screenPadding,
+    borderRadius: theme.radius.sm,
     overflow: 'hidden',
-    height: wp(60),
+    height: 240,
     borderWidth: 1,
     borderColor: theme.colors.border,
     backgroundColor: theme.colors.card,
@@ -673,78 +607,69 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: wp(6),
-  },
-  mapFallbackIcon: {
-    marginBottom: wp(2),
+    paddingHorizontal: spacing.xxl,
+    gap: spacing.xs,
   },
   mapFallbackTitle: {
-    fontSize: wp(4.3),
-    fontWeight: '600',
+    ...theme.typography.bodyStrong,
     color: theme.colors.text,
-    marginBottom: wp(1),
     textAlign: 'center',
+    marginTop: spacing.xs,
   },
   mapFallbackSubtitle: {
-    fontSize: wp(3.6),
+    ...theme.typography.bodySmall,
     color: theme.colors.textSecondary,
     textAlign: 'center',
-    lineHeight: wp(5),
   },
   quickActionButton: {
-    minWidth: wp(28),
-    paddingVertical: wp(1.5),
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.md,
   },
   interactionsHeaderRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    gap: wp(2),
+    flexWrap: 'wrap',
+    gap: spacing.sm,
   },
   interactionCard: {
     backgroundColor: theme.colors.backgroundSecondary,
-    borderRadius: wp(2),
-    padding: wp(3),
-    marginTop: wp(1),
+    borderRadius: theme.radius.xs,
+    padding: spacing.md,
+    gap: spacing.xs,
   },
   interactionHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: wp(1),
+    alignItems: 'flex-start',
+    gap: spacing.sm,
   },
   interactionType: {
-    fontSize: wp(3.8),
-    fontWeight: '500',
-    color: theme.colors.text,
     flex: 1,
-    marginRight: wp(2),
+    ...theme.typography.callout,
+    fontWeight: '600',
+    color: theme.colors.text,
   },
   interactionDate: {
-    fontSize: wp(3.5),
+    ...theme.typography.footnote,
     color: theme.colors.textLight,
   },
   interactionNotes: {
-    fontSize: wp(3.5),
+    ...theme.typography.bodySmall,
     color: theme.colors.text,
-    marginTop: wp(1),
-  },
-  emptyText: {
-    fontSize: wp(4),
-    color: theme.colors.textLight,
-    fontStyle: 'italic',
-    textAlign: 'center',
-    paddingVertical: wp(3),
   },
   loggedBy: {
-    fontSize: wp(3),
+    ...theme.typography.footnote,
     color: theme.colors.textLight,
     fontStyle: 'italic',
   },
   deleteButton: {
     alignSelf: 'center',
-    marginTop: wp(6),
-    minWidth: wp(50),
+    marginTop: spacing.xxl,
+    paddingHorizontal: spacing.xxl,
+  },
+  deleteText: {
+    color: theme.colors.danger,
   },
 });
 

@@ -1,14 +1,17 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import React from 'react';
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import CustomButton from '../../../components/CustomButton';
+import { formatDateRange } from '../../../components/events/eventDates';
 import useEventDetail, { isVirtualEventId } from '../../../components/events/useEventDetail';
+import HeaderTextButton from '../../../components/HeaderTextButton';
+import ScreenHeader from '../../../components/ScreenHeader';
 import ScreenState from '../../../components/ScreenState';
 import ScreenWrapper from '../../../components/ScreenWrapper';
 import { EVENT_TYPES } from '../../../constants/eventTypes';
-import { theme } from '../../../constants/theme';
-import { parseDateLocal, wp } from '../../../helpers/common';
+import { screenPadding, spacing, theme } from '../../../constants/theme';
+import { readableTextOn } from '../../../helpers/color';
 import useContacts from '../../../helpers/useContacts';
 
 const personName = (person) => (
@@ -48,52 +51,17 @@ const EventDetailsScreen = () => {
   const people = Array.isArray(event.people) ? event.people.filter((p) => p?.id != null) : [];
   const showPersonRow = Boolean(event.person) && !people.some((p) => p.id === event.person.id);
   const displayNameFor = (person) => connectionByPersonId[person.id]?.nickname || personName(person);
-
-  // Format start/end dates into a nice string respecting birthday (no year) logic
-  const formatDate = (ev) => {
-    if (!ev.start_date) return '—';
-    const start = parseDateLocal(ev.start_date);
-    const end = ev.end_date ? parseDateLocal(ev.end_date) : null;
-
-    const optsFull = { year: 'numeric', month: 'short', day: 'numeric' };
-    const optsNoYear = { month: 'short', day: 'numeric' };
-
-    // Birthday with no year (encoded as 0000-…)
-    const isNoYear = Boolean(start?.noYear) || String(ev.start_date || '').startsWith('0000-');
-
-    const format = (d) => d.toLocaleDateString(undefined, isNoYear ? optsNoYear : optsFull);
-
-    if (end && end.getTime() !== start.getTime()) {
-      return `${format(start)} – ${format(end)}`;
-    }
-    return format(start);
-  };
+  const eventType = EVENT_TYPES.find((t) => t.value === event.type);
+  const dateText = event.start_date ? formatDateRange(event.start_date, event.end_date, 'long') : '—';
 
   return (
     <ScreenWrapper>
-      {/* Header */}
-      <View style={styles.header}>
-        <TouchableOpacity
-          onPress={() => router.back()}
-          style={styles.backBtn}
-          accessibilityRole="button"
-          accessibilityLabel="Go back"
-          hitSlop={8}
-        >
-          <Text style={styles.backText}>← Back</Text>
-        </TouchableOpacity>
-        <Text style={styles.title}>Event Details</Text>
-        {!isImmutable ? (
-          <CustomButton
-            title="Edit"
-            variant="text"
-            onPress={() => router.push(`/events/${eventId}/edit`)}
-            style={styles.backBtn}
-          />
-        ) : (
-          <View style={styles.backBtn} />
-        )}
-      </View>
+      <ScreenHeader
+        title="Event Details"
+        right={!isImmutable ? (
+          <HeaderTextButton title="Edit" onPress={() => router.push(`/events/${eventId}/edit`)} />
+        ) : null}
+      />
 
       <ScrollView
         style={styles.container}
@@ -101,32 +69,15 @@ const EventDetailsScreen = () => {
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="interactive"
       >
-        {/* Event Title */}
-        <Text style={styles.eventTitle}>{event.title}</Text>
-        {/* Event Type Badge */}
-        <View style={[
-          styles.badge,
-          { backgroundColor: theme.colors.primary + '20' }
-        ]}>
-          <View style={styles.badgeContent}>
-            <Ionicons 
-              name={EVENT_TYPES.find(t=>t.value===event.type)?.icon || 'calendar-outline'} 
-              size={wp(4.5)} 
-              color={theme.colors.primary}
-            />
-            <Text style={[
-              styles.badgeText,
-              { color: theme.colors.primary }
-            ]}>
-              {EVENT_TYPES.find(t=>t.value===event.type)?.label || 'Event'}
-            </Text>
-          </View>
+        <Text style={styles.eventTitle} accessibilityRole="header">{event.title}</Text>
+        <View style={styles.badge}>
+          <Ionicons name={eventType?.icon || 'calendar-outline'} size={18} color={theme.colors.primaryDark} />
+          <Text style={styles.badgeText}>{eventType?.label || 'Event'}</Text>
         </View>
 
-        {/* Basic Info */}
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Event Information</Text>
-          <InfoRow label="Date(s)" value={formatDate(event)} />
+          <Text style={styles.sectionTitle} accessibilityRole="header">Event Information</Text>
+          <InfoRow label="Date(s)" value={dateText} />
           {showPersonRow && (
             <InfoRow
               label="Associated Contact"
@@ -140,13 +91,12 @@ const EventDetailsScreen = () => {
           )}
         </View>
 
-        {/* Notes */}
-        {event.notes && (
+        {event.notes ? (
           <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Notes</Text>
+            <Text style={styles.sectionTitle} accessibilityRole="header">Notes</Text>
             <Text style={styles.notes}>{event.notes}</Text>
           </View>
-        )}
+        ) : null}
 
         {isImmutable ? (
           <View style={styles.section}>
@@ -156,53 +106,60 @@ const EventDetailsScreen = () => {
           </View>
         ) : null}
 
-        {/* People */}
         {people.length ? (
           <View style={styles.section}>
-            <Text style={styles.sectionTitle}>People</Text>
-            <View style={styles.peopleContainer}>
+            <Text style={styles.sectionTitle} accessibilityRole="header">People</Text>
+            <View style={styles.chipContainer}>
               {people.map((p) => {
                 const connId = connectionByPersonId[p.id]?.id;
-                const ChipComponent = connId ? TouchableOpacity : View;
                 const name = displayNameFor(p);
+                if (!connId) {
+                  return (
+                    <View key={p.id} style={styles.personChip}>
+                      <Text style={styles.personChipText}>{name}</Text>
+                    </View>
+                  );
+                }
                 return (
-                  <ChipComponent
+                  <Pressable
                     key={p.id}
-                    style={styles.personChip}
-                    onPress={connId ? () => router.push(`/contacts/${connId}`) : undefined}
-                    accessibilityRole={connId ? 'button' : undefined}
-                    accessibilityLabel={connId ? `View ${name}` : undefined}
+                    style={({ pressed }) => [styles.personChip, pressed && styles.pressed]}
+                    onPress={() => router.push(`/contacts/${connId}`)}
+                    hitSlop={4}
+                    accessibilityRole="button"
+                    accessibilityLabel={`View ${name}`}
                   >
                     <Text style={styles.personChipText}>{name}</Text>
-                  </ChipComponent>
+                  </Pressable>
                 );
               })}
             </View>
           </View>
         ) : null}
 
-        {/* Tags */}
         {event.tags?.length ? (
           <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Tags</Text>
-            <View style={styles.tagContainer}>
-              {event.tags.map((tag) => (
-                <View key={tag.id} style={[styles.tag, { backgroundColor: tag.color || theme.colors.primary }] }>
-                  <Text style={styles.tagTextWhite}>{tag.name}</Text>
-                </View>
-              ))}
+            <Text style={styles.sectionTitle} accessibilityRole="header">Tags</Text>
+            <View style={styles.chipContainer}>
+              {event.tags.map((tag) => {
+                const tagColor = tag.color || theme.colors.primary;
+                return (
+                  <View key={tag.id} style={[styles.tag, { backgroundColor: tagColor }]}>
+                    <Text style={[styles.tagText, { color: readableTextOn(tagColor) }]}>{tag.name}</Text>
+                  </View>
+                );
+              })}
             </View>
           </View>
         ) : null}
 
-        {/* Delete Button */}
         {!isImmutable ? (
           <CustomButton
             title="Delete Event"
             variant="text"
             onPress={() => router.push(`/events/${eventId}/delete`)}
             style={styles.deleteButton}
-            textStyle={{ color: theme.colors.danger }}
+            textStyle={styles.deleteText}
           />
         ) : null}
       </ScrollView>
@@ -211,138 +168,128 @@ const EventDetailsScreen = () => {
 };
 
 const InfoRow = ({ label, value, onPress }) => {
-  const Row = onPress ? TouchableOpacity : View;
-  return (
-    <Row
-      style={styles.infoRow}
-      onPress={onPress}
-      accessibilityRole={onPress ? 'button' : undefined}
-    >
+  const content = (
+    <>
       <Text style={styles.label}>{label}</Text>
       <Text style={[styles.value, onPress && styles.valueLink]}>{value}</Text>
-    </Row>
+    </>
+  );
+  if (!onPress) {
+    return <View style={styles.infoRow} accessible accessibilityLabel={`${label}: ${value}`}>{content}</View>;
+  }
+  return (
+    <Pressable
+      style={({ pressed }) => [styles.infoRow, pressed && styles.pressed]}
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`${label}: ${value}`}
+    >
+      {content}
+    </Pressable>
   );
 };
 
 const styles = StyleSheet.create({
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    padding: wp(4),
-    borderBottomWidth: 1,
-    borderBottomColor: theme.colors.border,
-  },
-  title: {
-    fontSize: wp(5),
-    fontWeight: '600',
-    color: theme.colors.text,
-  },
-  backBtn: {
-    width: wp(20),
-  },
-  backText: {
-    color: theme.colors.primary,
-    fontSize: wp(4),
-  },
   container: {
     flex: 1,
   },
   contentContainer: {
-    padding: wp(5),
-    gap: wp(6),
+    padding: screenPadding,
+    paddingBottom: spacing.huge,
+    gap: spacing.xxl,
+  },
+  eventTitle: {
+    ...theme.typography.title,
+    color: theme.colors.text,
+    textAlign: 'center',
+    marginTop: spacing.md,
   },
   badge: {
     alignSelf: 'flex-start',
-    paddingHorizontal: wp(4),
-    paddingVertical: wp(2),
-    borderRadius: wp(4),
-  },
-  badgeContent: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: wp(2),
+    gap: spacing.sm,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.sm,
+    borderRadius: theme.radius.lg,
+    backgroundColor: theme.colors.primaryLight,
   },
   badgeText: {
-    fontSize: wp(4),
-    fontWeight: '500',
+    fontSize: theme.fontSize.md,
+    fontWeight: theme.fonts.medium,
+    color: theme.colors.primaryDark,
   },
   section: {
-    gap: wp(3),
+    gap: spacing.md,
   },
   sectionTitle: {
-    fontSize: wp(4.5),
-    fontWeight: '600',
+    ...theme.typography.subheading,
     color: theme.colors.text,
-    marginBottom: wp(1),
   },
   infoRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingVertical: wp(2),
+    alignItems: 'flex-start',
+    gap: spacing.lg,
+    minHeight: theme.hitTarget,
+    paddingVertical: spacing.md,
     borderBottomWidth: 1,
     borderBottomColor: theme.colors.border,
   },
   label: {
-    fontSize: wp(4),
+    ...theme.typography.body,
     color: theme.colors.textLight,
   },
   value: {
-    fontSize: wp(4),
+    ...theme.typography.body,
+    flex: 1,
+    flexShrink: 1,
+    textAlign: 'right',
     color: theme.colors.text,
-    fontWeight: '500',
+    fontWeight: theme.fonts.medium,
   },
   valueLink: {
-    color: theme.colors.primary,
+    color: theme.colors.primaryDark,
   },
   notes: {
-    fontSize: wp(4),
+    ...theme.typography.body,
     color: theme.colors.text,
-    lineHeight: wp(6),
+  },
+  pressed: {
+    opacity: 0.6,
   },
   deleteButton: {
     alignSelf: 'center',
-    marginTop: wp(6),
-    minWidth: wp(50),
+    marginTop: spacing.xxl,
+    minWidth: 200,
   },
-  eventTitle: {
-    fontSize: wp(6),
-    fontWeight: '700',
-    color: theme.colors.text,
-    textAlign: 'center',
-    marginTop: wp(3),
+  deleteText: {
+    color: theme.colors.danger,
   },
-  tagContainer: {
+  chipContainer: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: wp(2),
+    gap: spacing.sm,
   },
   tag: {
-    backgroundColor: theme.colors.primary,
-    paddingHorizontal: wp(3),
-    paddingVertical: wp(1.5),
-    borderRadius: wp(4),
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    borderRadius: theme.radius.lg,
   },
-  tagTextWhite: {
-    color: '#fff',
-    fontSize: wp(3.5),
-  },
-  peopleContainer: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: wp(2),
+  tagText: {
+    fontSize: theme.fontSize.sm,
   },
   personChip: {
+    minHeight: 36,
+    justifyContent: 'center',
     backgroundColor: theme.colors.backgroundSecondary,
     borderColor: theme.colors.primary,
     borderWidth: 1,
-    paddingHorizontal: wp(3),
-    paddingVertical: wp(1.5),
-    borderRadius: wp(4),
+    paddingHorizontal: spacing.md,
+    borderRadius: theme.radius.lg,
   },
   personChipText: {
-    fontSize: wp(3.5),
+    fontSize: theme.fontSize.sm,
     color: theme.colors.text,
   },
 });

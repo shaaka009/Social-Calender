@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Tabs } from "expo-router";
-import { theme } from '../../constants/theme';
+import { spacing, theme } from '../../constants/theme';
 
 export default function TabsLayout() {
   return (
@@ -11,10 +11,12 @@ export default function TabsLayout() {
           backgroundColor: theme.colors.background,
           borderTopColor: theme.colors.border,
         },
-        tabBarActiveTintColor: theme.colors.primary,
+        tabBarActiveTintColor: theme.colors.primaryDark,
         tabBarInactiveTintColor: theme.colors.textLight,
         tabBarLabelStyle: {
-          marginTop: 4,
+          marginTop: spacing.xs,
+          fontSize: theme.fontSize.xs,
+          fontWeight: theme.fonts.medium,
         },
       }}
     >

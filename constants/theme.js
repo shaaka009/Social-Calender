@@ -1,26 +1,53 @@
+// Fixed point sizes (not screen-width scaled) so text respects the OS
+// text-size setting and looks the same on every phone.
+const fontSize = {
+  xs: 11,
+  caption: 12,
+  footnote: 13,
+  sm: 14,
+  callout: 15,
+  md: 16,
+  lg: 18,
+  xl: 20,
+  xxl: 24,
+  title: 28,
+  largeTitle: 32,
+  display: 48,
+};
+
 export const theme = {
   colors: {
-    primary: '#ca60ca',//'#b97bd1', //'#8e1ef6',
+    // Brand accent for icons, borders, highlights, and large text.
+    primary: '#ca60ca',
+    // Use behind white text and for small primary-colored text on white
+    // (~5.3:1 contrast; `primary` is only ~3.5:1).
+    primaryDark: '#a8439f',
     primaryLight: '#f8d8f8',
-    primaryDark: '#00AC62',
+    onPrimary: '#FFFFFF',
     dark: '#3E3E3E',
     darkLight: '#E1E1E1',
     gray: '#e3e3e3',
     text: '#494949',
-    textLight: '#7C7C7C',
+    textLight: '#6B6B6B',
+    textSecondary: '#6B6B6B',
     textDark: '#1D1D1D',
-    rose: '#ef4444',
-    roseLight: '#f87171',
+    placeholder: '#8A8A8A',
     border: '#E1E1E1',
-    error: '#ef4444',
-    success: '#28a745',
-    warning: '#f59e0b',
+    danger: '#d92d20',
+    error: '#d92d20',
+    rose: '#d92d20',
+    roseLight: '#f87171',
+    dangerLight: '#fee4e2',
+    success: '#1f8a3e',
+    warning: '#b54708',
     background: '#FFFFFF',
     backgroundSecondary: '#F8F9FA',
     card: '#FFFFFF',
-    textSecondary: '#7C7C7C',
-    danger: '#dc3545',
+    overlay: 'rgba(0,0,0,0.4)',
   },
+  fontSize,
+  // Minimum touch target (Apple HIG / Material).
+  hitTarget: 44,
   fonts: {
     medium: '500',
     semibold: '600',
@@ -48,12 +75,12 @@ export const theme = {
       color: '#494949',
     },
     focused: {
-      borderColor: '#00C26F',
+      borderColor: '#ca60ca',
       backgroundColor: '#FFFFFF',
       color: '#494949',
     },
     error: {
-      borderColor: '#ef4444',
+      borderColor: '#d92d20',
       backgroundColor: '#FFFFFF',
       color: '#494949',
     },
@@ -62,44 +89,22 @@ export const theme = {
       backgroundColor: '#F8F9FA',
       color: '#7C7C7C',
     },
-    placeholder: '#7C7C7C',
+    placeholder: '#8A8A8A',
   },
+  // Text style presets. Spread into StyleSheet entries:
+  //   title: { ...theme.typography.title, color: theme.colors.text }
   typography: {
-    h1: {
-      fontSize: 32,
-      fontWeight: '700',
-      lineHeight: 40,
-    },
-    h2: {
-      fontSize: 28,
-      fontWeight: '600',
-      lineHeight: 36,
-    },
-    h3: {
-      fontSize: 24,
-      fontWeight: '600',
-      lineHeight: 32,
-    },
-    h4: {
-      fontSize: 20,
-      fontWeight: '600',
-      lineHeight: 28,
-    },
-    body: {
-      fontSize: 16,
-      fontWeight: '400',
-      lineHeight: 24,
-    },
-    bodySmall: {
-      fontSize: 14,
-      fontWeight: '400',
-      lineHeight: 20,
-    },
-    caption: {
-      fontSize: 12,
-      fontWeight: '400',
-      lineHeight: 16,
-    },
+    largeTitle: { fontSize: fontSize.title, fontWeight: '700', lineHeight: 34 },
+    title: { fontSize: fontSize.xxl, fontWeight: '700', lineHeight: 30 },
+    heading: { fontSize: fontSize.xl, fontWeight: '600', lineHeight: 26 },
+    subheading: { fontSize: fontSize.lg, fontWeight: '600', lineHeight: 24 },
+    body: { fontSize: fontSize.md, fontWeight: '400', lineHeight: 22 },
+    bodyStrong: { fontSize: fontSize.md, fontWeight: '600', lineHeight: 22 },
+    callout: { fontSize: fontSize.callout, fontWeight: '400', lineHeight: 20 },
+    label: { fontSize: fontSize.sm, fontWeight: '600', lineHeight: 18 },
+    bodySmall: { fontSize: fontSize.sm, fontWeight: '400', lineHeight: 20 },
+    footnote: { fontSize: fontSize.footnote, fontWeight: '400', lineHeight: 18 },
+    caption: { fontSize: fontSize.caption, fontWeight: '400', lineHeight: 16 },
   },
   shadows: {
     small: {
@@ -136,15 +141,22 @@ export const theme = {
 };
 
 export const spacing = {
+  xxs: 2,
   xs: 4,
   sm: 8,
-  md: 16,
-  lg: 24,
-  xl: 32,
-  xxl: 48,
+  md: 12,
+  lg: 16,
+  xl: 20,
+  xxl: 24,
+  xxxl: 32,
+  huge: 48,
 };
+
+// Screen edge padding used by headers and scroll content.
+export const screenPadding = spacing.xl;
 
 export default {
   theme,
   spacing,
+  screenPadding,
 };

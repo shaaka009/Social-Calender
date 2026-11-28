@@ -4,8 +4,10 @@ import React, { useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Calendar } from 'react-native-calendars';
 import { EVENT_TYPES } from '../../constants/eventTypes';
-import { theme } from '../../constants/theme';
-import { parseDateLocal, wp } from '../../helpers/common';
+import { screenPadding, spacing, theme } from '../../constants/theme';
+import { readableTextOn } from '../../helpers/color';
+import { formatDate, parseDateLocal } from '../../helpers/common';
+import IconButton from '../IconButton';
 import useTodayISO from '../events/useTodayISO';
 import {
   buildEventsByDate,
@@ -16,10 +18,20 @@ import {
   toIsoDate,
 } from './calendarPreviewCalculations';
 
-const RANGE_COLOR = '#E7DDFF';
+const RANGE_COLOR = theme.colors.primaryLight;
 const PILL_BORDER_WIDTH = 1.2;
 const DOT_SIZE = 6;
-const DOT_GAP = wp(0.7);
+// Dense calendar chrome: allow some Dynamic Type growth without breaking the grid.
+const CHROME_FONT_SCALE = 1.2;
+const DAY_CELL_HEIGHT = 44;
+const DAY_CIRCLE_SIZE = 26;
+// Each pill tier adds a band below the day number tall enough for one 11pt title.
+const PILL_BAND = 16;
+const PILL_RADIUS = { small: theme.radius.xs, middle: theme.radius.sm };
+const isMultiDay = (event) => {
+  const range = getEventRange(event);
+  return Boolean(range) && range.startDate !== range.endDate;
+};
 const SUBDUED_TAG_COLOR_MAP = {
   '#ff8c00': '#ffe8cc', // orange
   '#ff4d4f': '#ffd8d9', // red
@@ -36,7 +48,7 @@ const getEventColor = (event) => {
     return SUBDUED_TAG_COLOR_MAP[normalizedTagColor] || RANGE_COLOR;
   }
   if (event?.type === 'birthday') {
-    return '#ffd7d7';
+    return theme.colors.dangerLight;
   }
   return RANGE_COLOR;
 };
@@ -51,47 +63,55 @@ const getEventBorderColor = (event) => {
   return theme.colors.primary;
 };
 
-const EventPreview = ({ event, onPress }) => (
-  <Pressable style={styles.eventPreview} onPress={onPress}>
-    <View style={styles.eventIcon}>
-      <Ionicons 
-        name={EVENT_TYPES.find(t => t.value === event.type)?.icon || 'calendar-outline'}
-        size={wp(7)} 
-        color={theme.colors.primary}
-      />
-      {event.person && (
-        <View style={[
-          styles.eventBadge,
-          { backgroundColor: event.type === 'birthday' ? theme.colors.rose : theme.colors.primary }
-        ]}>
-          <Ionicons name="person" size={wp(2.5)} color="#fff" />
-        </View>
-      )}
-    </View>
-    <View style={styles.eventInfo}>
-      <Text style={styles.eventTitle} numberOfLines={1}>{event.title}</Text>
-      <View style={styles.eventDetails}>
+const EventPreview = ({ event, onPress }) => {
+  const personName = event.person
+    ? `${event.person.first_name || ''} ${event.person.last_name || ''}`.trim()
+    : '';
+  return (
+    <Pressable
+      style={({ pressed }) => [styles.eventPreview, pressed && styles.pressed]}
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={[event.title, personName].filter(Boolean).join(', ')}
+    >
+      <View style={styles.eventIcon}>
+        <Ionicons
+          name={EVENT_TYPES.find(t => t.value === event.type)?.icon || 'calendar-outline'}
+          size={28}
+          color={theme.colors.primary}
+        />
         {event.person && (
-          <Text style={styles.eventPerson} numberOfLines={1}>
-            {`${event.person.first_name || ''} ${event.person.last_name || ''}`.trim()}
-          </Text>
-        )}
-        {event.tags && event.tags.length > 0 && (
-          <View style={styles.tagContainer}>
-            {event.tags.map(tag => (
-              <View 
-                key={tag.id} 
-                style={[styles.tag, { backgroundColor: tag.color + '40' }]}
-              >
-                <Text style={[styles.tagText, { color: tag.color }]}>{tag.name}</Text>
-              </View>
-            ))}
+          <View style={[
+            styles.eventBadge,
+            { backgroundColor: event.type === 'birthday' ? theme.colors.danger : theme.colors.primaryDark }
+          ]}>
+            <Ionicons name="person" size={12} color={theme.colors.onPrimary} />
           </View>
         )}
       </View>
-    </View>
-  </Pressable>
-);
+      <View style={styles.eventInfo}>
+        <Text style={styles.eventTitle} numberOfLines={2}>{event.title}</Text>
+        <View style={styles.eventDetails}>
+          {personName ? (
+            <Text style={styles.eventPerson} numberOfLines={1}>{personName}</Text>
+          ) : null}
+          {event.tags && event.tags.length > 0 && (
+            <View style={styles.tagContainer}>
+              {event.tags.map(tag => {
+                const tagColor = tag.color || theme.colors.primary;
+                return (
+                  <View key={tag.id} style={[styles.tag, { backgroundColor: tagColor }]}>
+                    <Text style={[styles.tagText, { color: readableTextOn(tagColor) }]}>{tag.name}</Text>
+                  </View>
+                );
+              })}
+            </View>
+          )}
+        </View>
+      </View>
+    </Pressable>
+  );
+};
 
 const CalendarPreview = ({ events = [] }) => {
   const [selectedDate, setSelectedDate] = useState(null);
@@ -188,10 +208,12 @@ const CalendarPreview = ({ events = [] }) => {
     if (!date) return null;
 
     const dateString = date.dateString;
-    const hasEvents = Boolean(eventsByDate[dateString]);
+    const dayEvents = eventsByDate[dateString] || [];
+    const hasEvents = dayEvents.length > 0;
     const isDisabled = state === 'disabled';
     const dayPills = multiDayPillsByDate[dateString] || [];
     const hasRange = dayPills.length > 0;
+    const hiddenPillCount = Math.max(0, dayEvents.filter(isMultiDay).length - dayPills.length);
     const hasPillStartTitle = dayPills.some((pill) => pill.isStart && Boolean(pill.title));
     const weekDayIndex = parseDateLocal(dateString)?.getDay() ?? 0;
     const overlayZIndex = 100 - weekDayIndex;
@@ -200,18 +222,10 @@ const CalendarPreview = ({ events = [] }) => {
     const daysRemainingInWeek = 7 - dayOfWeekUtc;
     const isSelected = Boolean(marking?.selected);
     const isToday = dateString === todayIsoDate;
-    // Sit the single-day dot just under the lowest pill tier on this day.
-    const lowestPillBottom = dayPills.reduce((deepest, pill) => {
-      const pillBottom = pill.tier === 'large'
-        ? -wp(5.8)
-        : pill.tier === 'middle'
-          ? -wp(2.6)
-          : wp(0.6);
-      return Math.min(deepest, pillBottom);
-    }, Number.POSITIVE_INFINITY);
-    const singleDayDotBottom = hasRange && Number.isFinite(lowestPillBottom)
-      ? lowestPillBottom - DOT_SIZE - DOT_GAP
-      : wp(0.5);
+    const eventCountLabel = hasEvents
+      ? `${dayEvents.length} event${dayEvents.length === 1 ? '' : 's'}`
+      : 'no events';
+    const a11yLabel = `${formatDate(dateString, 'long')}${isToday ? ', today' : ''}, ${eventCountLabel}`;
 
     return (
       <View
@@ -226,37 +240,32 @@ const CalendarPreview = ({ events = [] }) => {
             disabled={!hasEvents}
             onPress={() => handleCalendarDayPress(date)}
             style={styles.customDayPressable}
+            accessibilityRole="button"
+            accessibilityLabel={a11yLabel}
+            accessibilityState={{ disabled: !hasEvents, selected: isSelected }}
           >
             {dayPills.map((pill) => {
+              const tier = pill.tier === 'small' ? 'small' : 'middle';
               const visibleTitleDays = Math.max(1, Math.min(pill.duration, daysRemainingInWeek));
               const isLastColumn = daysRemainingInWeek === 1;
               const pillColor = pill.color || RANGE_COLOR;
               const pillBorderColor = pill.borderColor || theme.colors.primary;
-              const tierHeightStyle = pill.tier === 'large'
-                ? styles.customStaticDemoBlockLargeHeight
-                : pill.tier === 'middle'
-                  ? styles.customStaticDemoBlockHalfBottom
-                  : styles.customStaticDemoBlockSmallHeight;
-              const radius = pill.tier === 'small' ? wp(2.5) : pill.tier === 'middle' ? wp(2.8) : wp(3);
+              const radius = PILL_RADIUS[tier];
               const innerRadius = Math.max(0, radius - PILL_BORDER_WIDTH);
 
               return (
                 <View
                   key={`${pill.eventId}-${pill.tier}`}
                   style={[
-                    styles.customStaticDemoBlock,
-                    tierHeightStyle,
+                    styles.pillBlock,
+                    tier === 'small' ? styles.pillBlockSmall : styles.pillBlockMiddle,
                     // Tiny overdraw only — same idea as the working DateRangePicker fillers.
-                    !pill.isStart && styles.customMultiDayPillOverlapLeft,
+                    !pill.isStart && styles.pillOverlapLeft,
                     // Don't overdraw past the calendar's right edge on Saturday.
-                    !pill.isEnd && !isLastColumn && styles.customMultiDayPillOverlapRight,
-                    isLastColumn && !pill.isEnd && styles.customMultiDayPillWeekEndInset,
-                    pill.tier === 'large' && pill.isStart && styles.customStaticDemoBlockInsetStartLarge,
-                    pill.tier === 'large' && pill.isEnd && styles.customStaticDemoBlockInsetEndLarge,
-                    pill.tier === 'middle' && pill.isStart && styles.customStaticDemoBlockInsetStart,
-                    pill.tier === 'middle' && pill.isEnd && styles.customStaticDemoBlockInsetEnd,
-                    pill.tier === 'small' && pill.isStart && styles.customStaticDemoBlockInsetStartWide,
-                    pill.tier === 'small' && pill.isEnd && styles.customStaticDemoBlockInsetEndWide,
+                    !pill.isEnd && !isLastColumn && styles.pillOverlapRight,
+                    isLastColumn && !pill.isEnd && styles.pillWeekEndInset,
+                    pill.isStart && (tier === 'small' ? styles.pillInsetStartSmall : styles.pillInsetStartMiddle),
+                    pill.isEnd && (tier === 'small' ? styles.pillInsetEndSmall : styles.pillInsetEndMiddle),
                   ]}
                 >
                   {/*
@@ -266,7 +275,7 @@ const CalendarPreview = ({ events = [] }) => {
                   */}
                   <View
                     style={[
-                      styles.customMultiDayPillChrome,
+                      styles.pillChrome,
                       { backgroundColor: pillBorderColor },
                       pill.isStart && {
                         paddingLeft: PILL_BORDER_WIDTH,
@@ -282,7 +291,7 @@ const CalendarPreview = ({ events = [] }) => {
                   >
                     <View
                       style={[
-                        styles.customMultiDayPillFill,
+                        styles.pillFill,
                         { backgroundColor: pillColor },
                         pill.isStart && {
                           borderTopLeftRadius: innerRadius,
@@ -300,22 +309,19 @@ const CalendarPreview = ({ events = [] }) => {
                     <View
                       pointerEvents="none"
                       style={[
-                        styles.customMultiDayPillTitleWrap,
+                        styles.pillTitleWrap,
                         // Last column: pin left+right inside the cell so ellipsis can't spill out.
                         isLastColumn || visibleTitleDays <= 1
-                          ? styles.customMultiDayPillTitleWrapContained
+                          ? styles.pillTitleWrapContained
                           : { width: `${Math.max(90, visibleTitleDays * 100 - 6)}%` },
                       ]}
                     >
                       <Text
                         numberOfLines={1}
                         ellipsizeMode="tail"
-                        style={[
-                          styles.customMultiDayPillTitle,
-                          pill.tier === 'large' && styles.customMultiDayPillTitleLarge,
-                          pill.tier === 'middle' && styles.customMultiDayPillTitleMiddle,
-                          pill.tier === 'small' && styles.customMultiDayPillTitleSmall,
-                        ]}
+                        maxFontSizeMultiplier={CHROME_FONT_SCALE}
+                        importantForAccessibility="no"
+                        style={styles.pillTitle}
                       >
                         {pill.title}
                       </Text>
@@ -324,35 +330,38 @@ const CalendarPreview = ({ events = [] }) => {
                 </View>
               );
             })}
-            <View style={styles.customDayForeground}>
-              <View
+            <View
+              style={[
+                styles.customDayNumberCircle,
+                isSelected && !hasRange && styles.customSelectedDay,
+                isSelected && !hasRange && marking?.selectedColor ? { backgroundColor: marking.selectedColor } : null,
+              ]}
+            >
+              <Text
+                maxFontSizeMultiplier={CHROME_FONT_SCALE}
                 style={[
-                  styles.customDayNumberCircle,
-                  isSelected && !hasRange && styles.customSelectedDay,
-                  isSelected && !hasRange && marking?.selectedColor ? { backgroundColor: marking.selectedColor } : null,
+                  styles.customDayText,
+                  isDisabled && styles.customDayTextDisabled,
+                  isToday && styles.customDayTextToday,
                 ]}
               >
-                <Text
-                  style={[
-                    styles.customDayText,
-                    isDisabled && styles.customDayTextDisabled,
-                    hasRange && styles.customDayTextInRange,
-                    isToday && styles.customDayTextToday,
-                  ]}
-                >
-                  {date.day}
-                </Text>
-              </View>
+                {date.day}
+              </Text>
             </View>
-            {marking?.marked && (
+            {hiddenPillCount > 0 ? (
+              <Text style={styles.moreText} maxFontSizeMultiplier={CHROME_FONT_SCALE} importantForAccessibility="no">
+                +{hiddenPillCount}
+              </Text>
+            ) : marking?.marked ? (
               <View
                 pointerEvents="none"
                 style={[
                   styles.customDayDot,
-                  { bottom: singleDayDotBottom, backgroundColor: marking?.dotColor || theme.colors.primary },
+                  hasRange ? styles.customDayDotCorner : styles.customDayDotBelow,
+                  { backgroundColor: marking?.dotColor || theme.colors.primary },
                 ]}
               />
-            )}
+            ) : null}
           </Pressable>
         </View>
       </View>
@@ -361,7 +370,7 @@ const CalendarPreview = ({ events = [] }) => {
 
   return (
     <View style={styles.container}>
-      <Text style={styles.title}>Calendar</Text>
+      <Text style={styles.title} accessibilityRole="header">Calendar</Text>
       <View style={styles.calendarWrapper}>
           <Calendar
             style={styles.calendar}
@@ -369,13 +378,14 @@ const CalendarPreview = ({ events = [] }) => {
               backgroundColor: 'transparent',
               calendarBackground: 'transparent',
               textSectionTitleColor: theme.colors.text,
-              selectedDayBackgroundColor: theme.colors.primary,
-              selectedDayTextColor: '#ffffff',
-              todayTextColor: theme.colors.primary,
+              selectedDayBackgroundColor: theme.colors.primaryDark,
+              selectedDayTextColor: theme.colors.onPrimary,
+              todayTextColor: theme.colors.primaryDark,
+              arrowColor: theme.colors.primaryDark,
               dayTextColor: theme.colors.text,
               textDisabledColor: theme.colors.textLight,
               dotColor: theme.colors.primary,
-              selectedDotColor: '#ffffff',
+              selectedDotColor: theme.colors.onPrimary,
               monthTextColor: theme.colors.text,
               indicatorColor: theme.colors.primary,
               // Make dots more prominent
@@ -386,9 +396,9 @@ const CalendarPreview = ({ events = [] }) => {
                 marginTop: 2,
               },
               // Improve day text styling
-              textDayFontSize: wp(3.5),
-              textMonthFontSize: wp(4),
-              textDayHeaderFontSize: wp(3.5),
+              textDayFontSize: theme.fontSize.sm,
+              textMonthFontSize: theme.fontSize.md,
+              textDayHeaderFontSize: theme.fontSize.sm,
               // Add font weights
               textDayFontWeight: '400',
               textMonthFontWeight: '600',
@@ -441,17 +451,14 @@ const CalendarPreview = ({ events = [] }) => {
           <Pressable style={styles.modalContent} onPress={() => {}} accessible={false}>
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle} accessibilityRole="header">
-                Events on {parseDateLocal(selectedDate)?.toLocaleDateString() ?? ''}
+                Events on {formatDate(selectedDate, 'long')}
               </Text>
-              <Pressable
+              <IconButton
+                name="close"
                 onPress={closeEventModal}
-                style={styles.modalCloseButton}
-                hitSlop={8}
-                accessibilityRole="button"
                 accessibilityLabel="Close"
-              >
-                <Ionicons name="close" size={wp(6)} color={theme.colors.textLight} />
-              </Pressable>
+                color={theme.colors.textLight}
+              />
             </View>
             <ScrollView style={styles.eventList}>
               {selectedDate && eventsByDate[selectedDate]?.map(event => (
@@ -475,34 +482,34 @@ const CalendarPreview = ({ events = [] }) => {
 const styles = StyleSheet.create({
   container: {
     backgroundColor: theme.colors.primaryLight,
-    borderRadius: wp(4),
-    paddingVertical: wp(3),
-    paddingHorizontal: wp(2),
-    marginBottom: wp(5),
+    borderRadius: theme.radius.lg,
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.sm,
+    marginBottom: spacing.xl,
     ...theme.shadows.small,
   },
   title: {
-    fontSize: wp(5),
-    fontWeight: '600',
+    ...theme.typography.heading,
     color: theme.colors.text,
-    marginBottom: wp(3),
+    marginBottom: spacing.md,
+    marginHorizontal: spacing.xs,
   },
   calendarWrapper: {
-    borderRadius: wp(4),
+    borderRadius: theme.radius.lg,
     overflow: 'hidden',
     backgroundColor: theme.colors.background,
   },
   calendar: {
-    borderRadius: wp(4),
+    borderRadius: theme.radius.lg,
   },
-  // Uniform extra room below the grid so last-row pills/dots do not get clipped.
+  // Extra room below the grid so last-row pills/dots do not get clipped.
   calendarBottomSpacer: {
-    height: wp(8),
+    height: spacing.sm,
   },
   customDayFrame: {
     width: '100%',
     alignSelf: 'stretch',
-    paddingBottom: wp(2),
+    paddingBottom: PILL_BAND + spacing.xxs,
     overflow: 'visible',
   },
   customDayFrameWithOverlayLabel: {
@@ -515,37 +522,54 @@ const styles = StyleSheet.create({
     overflow: 'visible',
   },
   customDayPressable: {
-    minHeight: wp(12),
+    height: DAY_CELL_HEIGHT,
     width: '100%',
     alignSelf: 'stretch',
     alignItems: 'center',
-    justifyContent: 'center',
+    justifyContent: 'flex-start',
+    paddingTop: spacing.xxs,
     position: 'relative',
     overflow: 'visible',
   },
-  customDayForeground: {
+  customDayNumberCircle: {
+    width: DAY_CIRCLE_SIZE,
+    height: DAY_CIRCLE_SIZE,
+    borderRadius: DAY_CIRCLE_SIZE / 2,
     alignItems: 'center',
     justifyContent: 'center',
     zIndex: 2,
   },
-  customDayNumberCircle: {
-    width: wp(8),
-    height: wp(8),
-    borderRadius: wp(4),
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   // Outer shell: positioning only (no radius / no borders) so neighbors are not clipped.
-  customStaticDemoBlock: {
+  pillBlock: {
     position: 'absolute',
     left: 0,
     right: 0,
-    top: 0,
-    bottom: 0,
     overflow: 'visible',
   },
+  // Inner pill: wraps the lower half of the day number plus one title band.
+  pillBlockSmall: {
+    top: spacing.sm,
+    bottom: DAY_CELL_HEIGHT - (spacing.xxs + DAY_CIRCLE_SIZE + PILL_BAND),
+  },
+  // Outer pill: one more title band below the inner pill.
+  pillBlockMiddle: {
+    top: spacing.xs,
+    bottom: DAY_CELL_HEIGHT - (spacing.xxs + DAY_CIRCLE_SIZE + 2 * PILL_BAND),
+  },
+  pillInsetStartSmall: {
+    left: 6,
+  },
+  pillInsetEndSmall: {
+    right: 6,
+  },
+  pillInsetStartMiddle: {
+    left: spacing.xxs,
+  },
+  pillInsetEndMiddle: {
+    right: spacing.xxs,
+  },
   // Border drawn via padding + background (not borderWidth) so start pills stay open on the right.
-  customMultiDayPillChrome: {
+  pillChrome: {
     ...StyleSheet.absoluteFillObject,
     paddingTop: PILL_BORDER_WIDTH,
     paddingBottom: PILL_BORDER_WIDTH,
@@ -553,171 +577,145 @@ const styles = StyleSheet.create({
     paddingRight: 0,
     overflow: 'hidden',
   },
-  customMultiDayPillFill: {
+  pillFill: {
     flex: 1,
   },
   // Match the working DateRangePicker filler overdraw (≈2–3px).
-  customMultiDayPillOverlapLeft: {
+  pillOverlapLeft: {
     left: -2,
   },
-  customMultiDayPillOverlapRight: {
+  pillOverlapRight: {
     right: -2,
   },
   // Keep week-ending segments inside the calendar instead of painting past Saturday.
-  customMultiDayPillWeekEndInset: {
-    right: wp(0.5),
+  pillWeekEndInset: {
+    right: spacing.xxs,
   },
-  customMultiDayPillTitleWrap: {
+  pillTitleWrap: {
     position: 'absolute',
-    left: wp(2),
-    bottom: PILL_BORDER_WIDTH + wp(0.6),
+    left: spacing.sm,
+    bottom: PILL_BORDER_WIDTH + 1,
     zIndex: 5,
     // Hidden so ellipsis works; wrap itself may still extend past this cell.
     overflow: 'hidden',
   },
-  customMultiDayPillTitleWrapContained: {
-    right: wp(2),
+  pillTitleWrapContained: {
+    right: spacing.xs,
   },
-  customMultiDayPillTitle: {
+  pillTitle: {
+    fontSize: theme.fontSize.xs,
     color: theme.colors.text,
-    fontWeight: '500',
+    fontWeight: theme.fonts.medium,
     includeFontPadding: false,
-  },
-  customMultiDayPillTitleLarge: {
-    fontSize: wp(1.9),
-  },
-  customMultiDayPillTitleMiddle: {
-    fontSize: wp(1.9),
-  },
-  customMultiDayPillTitleSmall: {
-    fontSize: wp(1.9),
-  },
-  // Bottom / large pill layer.
-  customStaticDemoBlockLargeHeight: {
-    bottom: -wp(5.8),
-    top: wp(1.5),
-  },
-  customStaticDemoBlockInsetStartLarge: {
-    left: wp(0.5),
-  },
-  customStaticDemoBlockInsetEndLarge: {
-    right: wp(0.5),
-  },
-  // Middle / medium pill layer.
-  customStaticDemoBlockHalfBottom: {
-    bottom: -wp(2.6),
-    top: wp(2.5),
-  },
-  customStaticDemoBlockInsetStart: {
-    left: wp(1.2),
-  },
-  customStaticDemoBlockInsetEnd: {
-    right: wp(1.2),
-  },
-  // Top / smallest pill layer.
-  customStaticDemoBlockSmallHeight: {
-    top: wp(3),
-    bottom: wp(0.6),
-  },
-  customStaticDemoBlockInsetStartWide: {
-    left: wp(2),
-  },
-  customStaticDemoBlockInsetEndWide: {
-    right: wp(2),
   },
   customSelectedDay: {
     backgroundColor: theme.colors.primary + '40',
   },
   customDayText: {
-    fontSize: wp(3.5),
+    fontSize: theme.fontSize.sm,
     color: theme.colors.text,
     fontWeight: '400',
   },
   customDayTextToday: {
-    color: '#ff66ff',
-    fontWeight: '600',
+    color: theme.colors.primaryDark,
+    fontWeight: theme.fonts.bold,
   },
   customDayTextDisabled: {
     color: theme.colors.textLight,
-  },
-  customDayTextInRange: {
-    color: theme.colors.text,
   },
   customDayDot: {
     position: 'absolute',
     width: DOT_SIZE,
     height: DOT_SIZE,
     borderRadius: DOT_SIZE / 2,
+    zIndex: 3,
+  },
+  customDayDotBelow: {
+    top: spacing.xxs + DAY_CIRCLE_SIZE + spacing.xs,
     left: '50%',
     marginLeft: -(DOT_SIZE / 2),
-    zIndex: 1,
+  },
+  customDayDotCorner: {
+    top: spacing.xs,
+    right: spacing.xs,
+  },
+  moreText: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    zIndex: 3,
+    fontSize: theme.fontSize.xs,
+    fontWeight: theme.fonts.semibold,
+    color: theme.colors.textLight,
   },
   emptyText: {
     textAlign: 'center',
     color: theme.colors.textLight,
-    fontSize: wp(4),
+    ...theme.typography.bodySmall,
     fontStyle: 'italic',
-    marginTop: wp(3),
+    marginTop: spacing.md,
   },
   // Modal styles
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    backgroundColor: theme.colors.overlay,
     justifyContent: 'center',
     alignItems: 'center',
-    padding: wp(5),
+    padding: screenPadding,
   },
   modalContent: {
     backgroundColor: theme.colors.background,
-    borderRadius: wp(4),
+    borderRadius: theme.radius.lg,
     width: '100%',
     maxHeight: '80%',
     ...theme.shadows.medium,
   },
   modalHeader: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    padding: wp(4),
+    gap: spacing.sm,
+    paddingLeft: spacing.lg,
+    paddingRight: spacing.xs,
+    paddingVertical: spacing.xs,
     borderBottomWidth: 1,
     borderBottomColor: theme.colors.border,
   },
   modalTitle: {
-    fontSize: wp(4.5),
-    fontWeight: '600',
+    ...theme.typography.subheading,
+    flex: 1,
     color: theme.colors.text,
   },
-  modalCloseButton: {
-    padding: wp(2),
-  },
   eventList: {
-    padding: wp(4),
+    padding: spacing.lg,
+  },
+  pressed: {
+    opacity: 0.6,
   },
   // Event preview styles
   eventPreview: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: wp(3),
+    padding: spacing.md,
     backgroundColor: theme.colors.backgroundSecondary,
-    borderRadius: wp(3),
-    marginBottom: wp(2),
+    borderRadius: theme.radius.sm,
+    marginBottom: spacing.sm,
     ...theme.shadows.small,
   },
   eventIcon: {
-    width: wp(12),
-    height: wp(12),
+    width: 48,
+    height: 48,
     justifyContent: 'center',
     alignItems: 'center',
-    marginRight: wp(3),
+    marginRight: spacing.md,
     position: 'relative',
   },
   eventBadge: {
     position: 'absolute',
-    bottom: -wp(1),
-    right: -wp(1),
-    width: wp(5),
-    height: wp(5),
-    borderRadius: wp(2.5),
+    bottom: -spacing.xs,
+    right: -spacing.xs,
+    width: 20,
+    height: 20,
+    borderRadius: 10,
     justifyContent: 'center',
     alignItems: 'center',
     borderWidth: 1,
@@ -727,32 +725,32 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   eventTitle: {
-    fontSize: wp(4),
-    fontWeight: '500',
+    fontSize: theme.fontSize.md,
+    fontWeight: theme.fonts.medium,
     color: theme.colors.text,
-    marginBottom: wp(1),
+    marginBottom: spacing.xs,
   },
   eventPerson: {
-    fontSize: wp(3.5),
+    fontSize: theme.fontSize.sm,
     color: theme.colors.textLight,
   },
   eventDetails: {
     flexDirection: 'column',
-    gap: wp(1),
+    gap: spacing.xs,
   },
   tagContainer: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: wp(1),
+    gap: spacing.xs,
   },
   tag: {
-    paddingHorizontal: wp(2),
-    paddingVertical: wp(0.5),
-    borderRadius: wp(2),
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xxs,
+    borderRadius: theme.radius.xs,
   },
   tagText: {
-    fontSize: wp(3),
-    fontWeight: '500',
+    fontSize: theme.fontSize.caption,
+    fontWeight: theme.fonts.medium,
   },
 });
 

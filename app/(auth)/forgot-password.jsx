@@ -13,9 +13,8 @@ import CustomButton from "../../components/CustomButton";
 import CustomInput from "../../components/CustomInput";
 import LoadingState from "../../components/LoadingState";
 import ScreenWrapper from "../../components/ScreenWrapper";
-import { theme } from "../../constants/theme";
+import { screenPadding, spacing, theme } from "../../constants/theme";
 import { ENDPOINTS } from "../../helpers/api";
-import { wp } from "../../helpers/common";
 import useLoading from "../../helpers/useLoading";
 
 const backToSignIn = () => {
@@ -157,12 +156,12 @@ const ForgotPassword = () => {
 
   if (success) {
     return (
-      <ScreenWrapper bg="white">
+      <ScreenWrapper>
         <View style={styles.container}>
           <View style={styles.content}>
-            <Text style={styles.title}>Check Your Email</Text>
+            <Text style={styles.title} accessibilityRole="header">Check Your Email</Text>
             <Text style={styles.description}>
-              We&apos;ve sent password reset instructions to your email address.
+              We&apos;ve sent password reset instructions to your sign-in email.
               Please check your inbox and follow the link to reset your password.
             </Text>
             {devEmailNote ? (
@@ -175,6 +174,7 @@ const ForgotPassword = () => {
                   pressed && styles.linkContainerPressed,
                 ]}
                 onPress={() => handleLinkPress(resetLink)}
+                accessibilityRole="link"
               >
                 <Text style={styles.linkLabel}>Open in app (development, tap anywhere in this box):</Text>
                 {/* Do not use selectable here — it captures touches and blocks the Pressable on iOS/Android. */}
@@ -194,27 +194,28 @@ const ForgotPassword = () => {
 
   return (
     <LoadingState isLoading={isLoading} subtle={true}>
-      <ScreenWrapper bg="white">
+      <ScreenWrapper>
         <View style={styles.container}>
           <View style={styles.content}>
-            <Text style={styles.title}>Reset Password</Text>
+            <Text style={styles.title} accessibilityRole="header">Reset Password</Text>
             <Text style={styles.description}>
-              Enter your email address and we&apos;ll send you instructions to reset your password
+              Enter your sign-in email and we&apos;ll send you instructions to reset your password
             </Text>
 
             <View style={styles.form}>
               <CustomInput
-                label="Email"
-                placeholder="Email"
+                label="Sign-in Email"
+                placeholder="you@example.com"
                 value={email}
                 onChangeText={setEmail}
                 autoCapitalize="none"
+                autoCorrect={false}
                 keyboardType="email-address"
                 textContentType="username"
                 autoComplete="email"
               />
 
-              {error ? <Text style={styles.errorText}>{error}</Text> : null}
+              {error ? <Text style={styles.errorText} accessibilityLiveRegion="polite">{error}</Text> : null}
 
               <CustomButton
                 title="Send Reset Link"
@@ -242,59 +243,60 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     justifyContent: "space-between",
-    padding: wp(5),
+    padding: screenPadding,
   },
   content: {
     flex: 1,
     justifyContent: "center",
   },
   title: {
-    fontSize: wp(8),
+    fontSize: theme.fontSize.largeTitle,
+    lineHeight: 38,
     fontWeight: "bold",
     color: theme.colors.text,
-    marginBottom: wp(2),
+    marginBottom: spacing.sm,
   },
   description: {
-    fontSize: wp(4),
+    ...theme.typography.body,
     color: theme.colors.textLight,
-    marginBottom: wp(8),
+    marginBottom: spacing.xxxl,
   },
   form: {
-    gap: wp(4),
+    gap: spacing.lg,
   },
   button: {
-    marginTop: wp(2),
+    marginTop: spacing.sm,
   },
   bottomContainer: {
     alignItems: "center",
-    paddingVertical: wp(5),
+    paddingVertical: spacing.lg,
   },
   errorText: {
-    color: theme.colors.error,
-    fontSize: wp(3.5),
+    ...theme.typography.bodySmall,
+    color: theme.colors.danger,
     textAlign: "center",
   },
   devNote: {
     color: theme.colors.warning,
-    marginBottom: wp(2),
+    marginBottom: spacing.sm,
   },
   linkContainer: {
     backgroundColor: theme.colors.backgroundSecondary,
-    padding: wp(4),
-    borderRadius: wp(2),
-    marginBottom: wp(4),
+    padding: spacing.lg,
+    borderRadius: theme.radius.xs,
+    marginBottom: spacing.lg,
   },
   linkContainerPressed: {
     opacity: 0.85,
   },
   linkLabel: {
-    fontSize: wp(3.5),
+    ...theme.typography.bodySmall,
     color: theme.colors.textLight,
-    marginBottom: wp(2),
+    marginBottom: spacing.sm,
   },
   resetLink: {
-    fontSize: wp(3.5),
-    color: theme.colors.primary,
+    ...theme.typography.bodySmall,
+    color: theme.colors.primaryDark,
   },
   clickable: {
     textDecorationLine: 'underline',

@@ -2,23 +2,39 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { theme } from '../../constants/theme';
+import { screenPadding, spacing, theme } from '../../constants/theme';
 import { getPersonAvatarColors, getPersonInitials } from '../../helpers/avatar';
-import { daysSinceLocal, wp } from '../../helpers/common';
+import { daysSinceLocal } from '../../helpers/common';
+
+const AVATAR_SIZE = 40;
+
+const statusIcon = (days) => {
+  if (days < 30) return { name: 'circle', color: theme.colors.success };
+  if (days < 182) return { name: 'triangle', color: theme.colors.warning };
+  return { name: 'square', color: theme.colors.danger };
+};
 
 const ContactCard = ({ contact, onPress }) => {
   const person = contact.target || {};
   const daysSinceContact = daysSinceLocal(contact.last_contact_date);
   const avatarColors = getPersonAvatarColors(person);
   const initials = getPersonInitials(person);
+  const name = contact.nickname || `${person.first_name || ''} ${person.last_name || ''}`.trim();
+  const organization = contact.effective_organization || person.organization;
+  const status = daysSinceContact !== null ? statusIcon(daysSinceContact) : null;
+  const statusText = daysSinceContact === 0
+    ? 'Contacted today'
+    : daysSinceContact === 1
+      ? 'Contacted yesterday'
+      : `${daysSinceContact} days since last contact`;
 
   return (
-    <TouchableOpacity 
+    <TouchableOpacity
       style={styles.container}
       onPress={() => onPress(contact)}
       accessibilityRole="button"
     >
-      <View style={[styles.avatarContainer, !person.profile_picture_url && { backgroundColor: avatarColors.bg }]}>
+      <View style={[styles.avatar, !person.profile_picture_url && { backgroundColor: avatarColors.bg }]}>
         {person.profile_picture_url ? (
           <Image
             source={{ uri: person.profile_picture_url }}
@@ -26,43 +42,28 @@ const ContactCard = ({ contact, onPress }) => {
             contentFit="cover"
           />
         ) : (
-          <Text style={[styles.avatarText, { color: avatarColors.fg }]}>
+          <Text style={[styles.avatarText, { color: avatarColors.fg }]} maxFontSizeMultiplier={1.3}>
             {initials}
           </Text>
         )}
       </View>
-      
+
       <View style={styles.details}>
         <View style={styles.nameOrg}>
-          <Text style={styles.name}>
-            {contact.nickname || `${person.first_name} ${person.last_name}`.trim()}
+          <Text style={styles.name} numberOfLines={1}>
+            {name}
           </Text>
-
-          {/* Organization */}
-          {(contact.effective_organization || person.organization) && (
-            <Text style={styles.orgText}>
-              {contact.effective_organization || person.organization}
+          {organization ? (
+            <Text style={styles.orgText} numberOfLines={1}>
+              {organization}
             </Text>
-          )}
+          ) : null}
         </View>
-        
-        {daysSinceContact !== null && (
+
+        {status && (
           <View style={styles.statusRow}>
-            {(() => {
-              const size = 12;
-              if (daysSinceContact < 30) {
-                return <MaterialCommunityIcons name="circle" size={size} color={theme.colors.success} style={styles.statusIcon} />;
-              }
-              if (daysSinceContact < 182) { // ~6 months
-                return <MaterialCommunityIcons name="triangle" size={size} color={theme.colors.warning} style={styles.statusIcon} />;
-              }
-              return <MaterialCommunityIcons name="square" size={size} color={theme.colors.rose} style={styles.statusIcon} />;
-            })()}
-            <Text style={styles.infoText}>
-              {daysSinceContact === 0 ? "Contacted today" :
-               daysSinceContact === 1 ? "Contacted yesterday" :
-               `${daysSinceContact} days since last contact`}
-            </Text>
+            <MaterialCommunityIcons name={status.name} size={12} color={status.color} />
+            <Text style={styles.infoText} numberOfLines={1}>{statusText}</Text>
           </View>
         )}
       </View>
@@ -73,66 +74,60 @@ const ContactCard = ({ contact, onPress }) => {
 const styles = StyleSheet.create({
   container: {
     flexDirection: 'row',
-    paddingVertical: wp(3),
-    paddingHorizontal: wp(5),
-    backgroundColor: theme.colors.backgroundSecondary,
     alignItems: 'center',
+    gap: spacing.md,
+    paddingVertical: spacing.md,
+    paddingHorizontal: screenPadding,
+    backgroundColor: theme.colors.backgroundSecondary,
     borderBottomWidth: 1,
     borderBottomColor: theme.colors.border,
   },
-  avatarContainer: {
-    width: wp(10),
-    height: wp(10),
-    borderRadius: wp(5),
-    backgroundColor: 'transparent',
+  avatar: {
+    width: AVATAR_SIZE,
+    height: AVATAR_SIZE,
+    borderRadius: AVATAR_SIZE / 2,
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: wp(3),
+    overflow: 'hidden',
   },
   avatarText: {
-    color: '#fff',
-    fontSize: wp(4),
+    fontSize: theme.fontSize.md,
     fontWeight: '600',
   },
   avatarImage: {
     width: '100%',
     height: '100%',
-    borderRadius: wp(5),
   },
   details: {
     flex: 1,
+    minWidth: 0,
+    gap: spacing.xxs,
   },
   nameOrg: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: wp(2),
+    alignItems: 'baseline',
+    gap: spacing.sm,
   },
   name: {
-    fontSize: wp(4.5),
-    fontWeight: '600',
+    flexShrink: 1,
+    ...theme.typography.subheading,
     color: theme.colors.text,
-    marginBottom: wp(0.5),
   },
   orgText: {
-    fontSize: wp(3.2),
+    flexShrink: 2,
+    ...theme.typography.caption,
     color: theme.colors.textLight,
-    marginTop: wp(0.2),
   },
   infoText: {
-    fontSize: wp(3.2),
+    flexShrink: 1,
+    ...theme.typography.caption,
     color: theme.colors.textLight,
   },
   statusRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: wp(0.5),
-  },
-  statusIcon: {
-    marginRight: wp(1),
-  },
-  warningText: {
-    color: theme.colors.warning,
+    gap: spacing.xs,
   },
 });
 
-export default ContactCard; 
+export default ContactCard;

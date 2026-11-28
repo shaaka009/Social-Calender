@@ -3,19 +3,23 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Animated, FlatList, Modal, PanResponder, Pressable, RefreshControl, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Animated, FlatList, Modal, PanResponder, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import Toast from 'react-native-root-toast';
-import CustomButton from '../../components/CustomButton';
+import EmptyState from '../../components/EmptyState';
+import { formatEventListDate } from '../../components/events/eventDates';
 import EventCard from '../../components/events/EventCard';
 import useTodayISO from '../../components/events/useTodayISO';
 import { eventDetailKey } from '../../components/events/useEventDetail';
+import HeaderTextButton from '../../components/HeaderTextButton';
+import ScreenHeader from '../../components/ScreenHeader';
 import ScreenWrapper from '../../components/ScreenWrapper';
 import AnimatedTagFilterChip from '../../components/tags/AnimatedTagFilterChip';
 import CreateTagModal from '../../components/tags/CreateTagModal';
 import TagEditModal from '../../components/tags/TagEditModal';
-import { theme } from '../../constants/theme';
+import { screenPadding, spacing, theme } from '../../constants/theme';
 import { ENDPOINTS, apiFetch } from '../../helpers/api';
-import { parseDateLocal, wp } from '../../helpers/common';
+import { readableTextOn } from '../../helpers/color';
+import { parseDateLocal } from '../../helpers/common';
 import { tagStripStyles } from '../../helpers/tagStripStyles';
 import useRefresh from '../../helpers/useRefresh';
 import { useSubmitGuard } from '../../helpers/useSubmitGuard';
@@ -34,15 +38,6 @@ const getEndOfWeek = (date) => {
   return new Date(start.getFullYear(), start.getMonth(), start.getDate() + (6 - day));
 };
 const getEndOfMonth = (date) => new Date(date.getFullYear(), date.getMonth() + 1, 0);
-const formatMonthDay = (date) => date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-const formatMonthDayRange = (event) => {
-  const start = getStart(event);
-  const end = getEnd(event);
-  if (start.toDateString() === end.toDateString()) {
-    return formatMonthDay(start);
-  }
-  return `${formatMonthDay(start)} - ${formatMonthDay(end)}`;
-};
 
 const Events = () => {
   const queryClient = useQueryClient();
@@ -440,7 +435,7 @@ const Events = () => {
           {
             duration: Toast.durations.LONG,
             position: Toast.positions.BOTTOM,
-            backgroundColor: theme.colors.warning || '#f59e0b',
+            backgroundColor: theme.colors.warning,
           }
         );
       } else {
@@ -504,119 +499,78 @@ const Events = () => {
   const renderEmptyState = (pageIndex) => {
     if (isLoading) {
       return (
-        <View style={styles.emptyState}>
+        <View style={styles.loadingState}>
           <ActivityIndicator color={theme.colors.primary} accessibilityLabel="Loading events" />
         </View>
       );
     }
     if (eventsError && !eventsData) {
       return (
-        <View style={styles.emptyState}>
-          <Text style={styles.emptyText}>Couldn&apos;t load events</Text>
-          <Text style={styles.emptySubtext}>
-            {eventsError.message || 'Something went wrong. Please try again.'}
-          </Text>
-          <CustomButton
-            title="Try again"
-            variant="outline"
-            onPress={() => refetchEvents()}
-            style={styles.emptyButton}
-          />
-        </View>
+        <EmptyState
+          icon="cloud-offline-outline"
+          title="Couldn't load events"
+          message={eventsError.message || 'Something went wrong. Please try again.'}
+          actionLabel="Try again"
+          actionVariant="outline"
+          onAction={() => refetchEvents()}
+        />
       );
     }
     if (selectedTags.length > 0) {
       return (
-        <View style={styles.emptyState}>
-          <Text style={styles.emptyText}>No events match these tags</Text>
-          <CustomButton
-            title="Clear filters"
-            variant="outline"
-            onPress={clearTagFilters}
-            style={styles.emptyButton}
-          />
-        </View>
+        <EmptyState
+          icon="pricetags-outline"
+          title="No events match these tags"
+          actionLabel="Clear filters"
+          actionVariant="outline"
+          onAction={clearTagFilters}
+        />
       );
     }
     if (pageIndex === 1) {
       return (
-        <View style={styles.emptyState}>
-          <Text style={styles.emptyText}>No past events</Text>
-          <Text style={styles.emptySubtext}>Events you&apos;ve had will show up here</Text>
-        </View>
+        <EmptyState
+          icon="time-outline"
+          title="No past events"
+          message="Events you've had will show up here"
+        />
       );
     }
     return (
-      <View style={styles.emptyState}>
-        <Text style={styles.emptyText}>No upcoming events</Text>
-        <Text style={styles.emptySubtext}>
-          {events.length === 0
-            ? 'Add your first event to start tracking important dates'
-            : 'Add an event to see it here'}
-        </Text>
-        <CustomButton
-          title="Add event"
-          icon="add"
-          onPress={() => router.push('/events/new')}
-          style={styles.emptyButton}
-        />
-      </View>
+      <EmptyState
+        icon="calendar-outline"
+        title="No upcoming events"
+        message={events.length === 0
+          ? 'Add your first event to start tracking important dates'
+          : 'Add an event to see it here'}
+        actionLabel="Add event"
+        onAction={() => router.push('/events/new')}
+      />
     );
   };
 
   return (
     <ScreenWrapper>
       <View style={styles.container}>
-        {/* Header */}
-        <View style={styles.titleContainer}>
-        <Text style={styles.title}>Events</Text>
-        <View style={styles.titleActions}>
-          {isSelectionMode ? (
+        <ScreenHeader
+          variant="large"
+          title="Events"
+          showBack={false}
+          right={isSelectionMode ? (
             <>
-              <TouchableOpacity
-                style={styles.selectionActionButton}
-                onPress={handleExitSelectionMode}
-                disabled={isBulkDeleting}
-                accessibilityRole="button"
-                accessibilityLabel="Cancel selection"
-                hitSlop={8}
-              >
-                <Text style={styles.selectionActionText}>Cancel</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[
-                  styles.selectionDeleteButton,
-                  (selectedCount === 0 || isBulkDeleting) && styles.selectionDeleteButtonDisabled,
-                ]}
+              <HeaderTextButton title="Cancel" onPress={handleExitSelectionMode} disabled={isBulkDeleting} />
+              <HeaderTextButton
+                title={`Delete (${selectedCount})`}
+                destructive
                 onPress={openBulkDeleteModal}
-                disabled={selectedCount === 0 || isBulkDeleting}
-                accessibilityRole="button"
-                accessibilityLabel={`Delete ${selectedCount} selected event${selectedCount === 1 ? '' : 's'}`}
-                accessibilityState={{ disabled: selectedCount === 0 || isBulkDeleting }}
-              >
-                <Ionicons name="trash-outline" size={wp(5)} color="#fff" />
-                <Text style={styles.selectionDeleteText}>
-                  {isBulkDeleting ? 'Deleting...' : `Delete (${selectedCount})`}
-                </Text>
-              </TouchableOpacity>
+                disabled={selectedCount === 0}
+                loading={isBulkDeleting}
+              />
             </>
           ) : (
-            <TouchableOpacity
-              style={styles.actionButton}
-              onPress={handleEnterSelectionMode}
-              accessibilityRole="button"
-              accessibilityLabel="Select events to delete"
-              hitSlop={8}
-            >
-              <Ionicons
-                name="trash-outline"
-                size={wp(7)}
-                color={theme.colors.text}
-              />
-            </TouchableOpacity>
+            <HeaderTextButton title="Select" onPress={handleEnterSelectionMode} />
           )}
-        </View>
-      </View>
+        />
 
       {/* Event type selector */}
       <View style={styles.segmentContainer}>
@@ -647,11 +601,10 @@ const Events = () => {
         <Pressable
           style={styles.plusButton}
           onPress={() => setModalVisible(true)}
-          hitSlop={8}
           accessibilityRole="button"
           accessibilityLabel="Create tag"
         >
-          <Ionicons name="add" size={wp(5)} color="#fff" />
+          <Ionicons name="add" size={24} color={theme.colors.onPrimary} />
         </Pressable>
 
         <View style={styles.tagScroll}>
@@ -671,12 +624,14 @@ const Events = () => {
               removeClippedSubviews
               renderItem={({ item: tag }) => {
                 const isSelected = selectedTags.includes(tag.name);
+                const tagColor = tag.color || theme.colors.primary;
                 return (
                   <AnimatedTagFilterChip
                     label={tag.name}
-                    borderColor={tag.color || theme.colors.primary}
-                    backgroundColor={isSelected ? tag.color || theme.colors.primary : 'transparent'}
-                    textColor={isSelected ? '#fff' : theme.colors.textLight}
+                    selected={isSelected}
+                    borderColor={tagColor}
+                    backgroundColor={isSelected ? tagColor : 'transparent'}
+                    textColor={isSelected ? readableTextOn(tagColor) : theme.colors.textLight}
                     onPress={() => toggleTag(tag.name)}
                     onLongPress={() => {
                       setTagEditTarget(tag);
@@ -691,7 +646,7 @@ const Events = () => {
           {/* right-edge fade */}
           {tags.length > 0 && (
             <LinearGradient
-              colors={["rgba(255, 255, 255, 0)", "rgba(255, 255, 255, 1)"]}
+              colors={[`${theme.colors.background}00`, theme.colors.background]}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 0 }}
               style={styles.tagFade}
@@ -774,7 +729,7 @@ const Events = () => {
             accessibilityRole="button"
             accessibilityLabel="Add event"
           >
-            <Ionicons name="add" size={wp(8)} color="#fff" />
+            <Ionicons name="add" size={32} color={theme.colors.onPrimary} />
           </Pressable>
         </View>
       )}
@@ -790,7 +745,7 @@ const Events = () => {
       >
         <View style={styles.modalBackdrop}>
           <View style={styles.modalContent}>
-            <Text style={styles.modalTitle}>Delete Selected Events</Text>
+            <Text style={styles.modalTitle} accessibilityRole="header">Delete Selected Events</Text>
             <Text style={styles.bulkDeleteMessage}>
               {isBulkDeleting
                 ? `Deleting ${modalTargetCount} event${modalTargetCount === 1 ? '' : 's'}...`
@@ -804,7 +759,7 @@ const Events = () => {
                       {event.display_title || event.title}
                     </Text>
                     <Text style={styles.bulkDeleteListItemDate} numberOfLines={1}>
-                      {formatMonthDayRange(event)}
+                      {formatEventListDate(event)}
                     </Text>
                   </View>
                 ))}
@@ -817,19 +772,23 @@ const Events = () => {
             )}
             <View style={styles.modalActions}>
               <Pressable
-                style={styles.modalBtn}
+                style={({ pressed }) => [styles.modalBtn, pressed && styles.pressed]}
                 onPress={() => {
                   setBulkDeleteModalVisible(false);
                   setBulkDeleteTargetIds([]);
                 }}
                 disabled={isBulkDeleting}
+                accessibilityRole="button"
+                accessibilityState={{ disabled: isBulkDeleting }}
               >
                 <Text style={styles.cancelText}>Cancel</Text>
               </Pressable>
               <Pressable
-                style={styles.modalBtn}
+                style={({ pressed }) => [styles.modalBtn, pressed && styles.pressed]}
                 onPress={handleBulkDelete}
                 disabled={isBulkDeleting}
+                accessibilityRole="button"
+                accessibilityState={{ disabled: isBulkDeleting, busy: isBulkDeleting }}
               >
                 <Text style={styles.deleteText}>{isBulkDeleting ? 'Deleting...' : 'Delete'}</Text>
               </Pressable>
@@ -843,129 +802,71 @@ const Events = () => {
 
 const styles = StyleSheet.create({
   ...tagStripStyles,
-  titleContainer: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    minHeight: wp(12),
-    marginBottom: wp(4),
-    paddingHorizontal: wp(5),
-  },
-  title: {
-    fontSize: wp(9),
-    fontWeight: '600',
-    color: theme.colors.text,
-  },
-  titleActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: wp(1.5),
-  },
-  actionButton: {
-    height: wp(10),
-    paddingHorizontal: wp(3),
-    borderRadius: wp(2),
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: 'transparent',
-  },
-  selectionActionButton: {
-    height: wp(10),
-    paddingHorizontal: wp(2),
-    justifyContent: 'center',
-  },
-  selectionActionText: {
-    color: theme.colors.primary,
-    fontSize: wp(4),
-    fontWeight: '600',
-  },
-  selectionDeleteButton: {
-    height: wp(10),
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: wp(1.5),
-    backgroundColor: theme.colors.error,
-    borderRadius: wp(4),
-    paddingHorizontal: wp(3),
-  },
-  selectionDeleteButtonDisabled: {
-    opacity: 0.5,
-  },
-  selectionDeleteText: {
-    color: '#fff',
-    fontSize: wp(3.5),
-    fontWeight: '600',
+  container: {
+    flex: 1,
+    paddingTop: spacing.md,
   },
   segmentContainer: {
-    paddingTop: wp(2),
+    paddingTop: spacing.xs,
   },
   headingTabs: {
-    marginHorizontal: wp(5),
+    marginHorizontal: screenPadding,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-around',
-    gap: wp(2),
+    gap: spacing.sm,
   },
   headingTab: {
     flex: 1,
     alignItems: 'center',
-    paddingBottom: wp(1.5),
+    justifyContent: 'flex-end',
+    minHeight: theme.hitTarget,
   },
   headingTabText: {
-    fontSize: wp(4.2),
-    fontWeight: '600',
+    fontSize: theme.fontSize.md,
+    fontWeight: theme.fonts.semibold,
     color: theme.colors.textLight,
   },
   headingTabTextActive: {
-    color: theme.colors.primary,
+    color: theme.colors.primaryDark,
   },
   headingTabUnderline: {
-    marginTop: wp(1.5),
+    marginTop: spacing.sm,
     width: '100%',
     height: 2,
     backgroundColor: 'transparent',
-    borderRadius: 999,
+    borderRadius: 1,
   },
   headingTabUnderlineActive: {
     backgroundColor: theme.colors.primary,
   },
-  container: {
-    flex: 1,
-    paddingTop: wp(5),
-  },
   listContent: {
-    paddingBottom: wp(28),
+    paddingBottom: 112,
   },
   addEventFabContainer: {
     position: 'absolute',
     left: 0,
     right: 0,
-    bottom: wp(3),
+    bottom: spacing.md,
     alignItems: 'center',
     pointerEvents: 'box-none',
   },
   addEventFab: {
-    width: wp(14),
-    height: wp(14),
-    borderRadius: wp(7),
+    width: 56,
+    height: 56,
+    borderRadius: 28,
     backgroundColor: theme.colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
-    elevation: 6,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.28,
-    shadowRadius: 5,
+    ...theme.shadows.large,
   },
   sectionDivider: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: wp(2),
-    paddingHorizontal: wp(5),
-    paddingTop: wp(4),
-    paddingBottom: wp(2),
+    gap: spacing.sm,
+    paddingHorizontal: screenPadding,
+    paddingTop: spacing.lg,
+    paddingBottom: spacing.sm,
     backgroundColor: theme.colors.background,
   },
   sectionDividerLine: {
@@ -974,8 +875,8 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.border,
   },
   sectionDividerText: {
-    fontSize: wp(3.2),
-    fontWeight: '700',
+    fontSize: theme.fontSize.caption,
+    fontWeight: theme.fonts.bold,
     color: theme.colors.textLight,
     textTransform: 'uppercase',
     letterSpacing: 0.4,
@@ -994,100 +895,89 @@ const styles = StyleSheet.create({
   pagerPage: {
     flex: 1,
   },
-  emptyState: {
+  loadingState: {
     alignItems: 'center',
-    justifyContent: 'flex-start',
-    paddingTop: wp(3),
-    paddingHorizontal: wp(5),
+    paddingTop: spacing.xxxl,
   },
-  emptyText: {
-    fontSize: wp(4.5),
-    fontWeight: '600',
-    color: theme.colors.text,
-    marginBottom: wp(2),
-  },
-  emptySubtext: {
-    fontSize: wp(4),
-    color: theme.colors.textLight,
-    textAlign: 'center',
-    marginBottom: wp(4),
-  },
-  emptyButton: {
-    minWidth: wp(40),
+  pressed: {
+    opacity: 0.6,
   },
 
   /* Modal */
   modalBackdrop: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.4)',
+    backgroundColor: theme.colors.overlay,
     justifyContent: 'center',
     alignItems: 'center',
+    padding: spacing.xxl,
   },
   modalContent: {
-    backgroundColor: '#fff',
-    borderRadius: wp(3),
-    padding: wp(5),
-    width: '80%',
+    backgroundColor: theme.colors.background,
+    borderRadius: theme.radius.md,
+    padding: spacing.xl,
+    width: '100%',
+    maxWidth: 420,
   },
   modalTitle: {
-    fontSize: wp(5),
-    fontWeight: '600',
-    marginBottom: wp(3),
+    ...theme.typography.heading,
+    marginBottom: spacing.md,
     color: theme.colors.text,
   },
   modalActions: {
     flexDirection: 'row',
     justifyContent: 'flex-end',
-    gap: wp(3),
+    gap: spacing.xs,
   },
   modalBtn: {
-    paddingHorizontal: wp(3),
-    paddingVertical: wp(1),
+    minHeight: theme.hitTarget,
+    minWidth: theme.hitTarget,
+    paddingHorizontal: spacing.md,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   cancelText: {
     color: theme.colors.text,
-    fontSize: wp(4),
+    fontSize: theme.fontSize.md,
   },
   deleteText: {
-    color: theme.colors.error,
-    fontSize: wp(4),
-    fontWeight: '700',
+    color: theme.colors.danger,
+    fontSize: theme.fontSize.md,
+    fontWeight: theme.fonts.bold,
   },
   bulkDeleteMessage: {
+    ...theme.typography.callout,
     color: theme.colors.text,
-    fontSize: wp(3.8),
-    lineHeight: wp(5.5),
-    marginBottom: wp(3),
+    marginBottom: spacing.md,
   },
   bulkDeleteList: {
     backgroundColor: theme.colors.backgroundSecondary,
-    borderRadius: wp(2.5),
-    paddingHorizontal: wp(3),
-    paddingVertical: wp(2.5),
-    marginBottom: wp(3),
-    gap: wp(1),
+    borderRadius: theme.radius.xs,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    marginBottom: spacing.md,
+    gap: spacing.xs,
   },
   bulkDeleteListItemRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: wp(2),
+    gap: spacing.sm,
   },
   bulkDeleteListItemTitle: {
     flex: 1,
     minWidth: 0,
     color: theme.colors.text,
-    fontSize: wp(3.4),
+    fontSize: theme.fontSize.footnote,
   },
   bulkDeleteListItemDate: {
     color: theme.colors.textLight,
-    fontSize: wp(3.2),
+    fontSize: theme.fontSize.caption,
     textAlign: 'right',
   },
   bulkDeleteListMore: {
     color: theme.colors.textLight,
-    fontSize: wp(3.3),
+    fontSize: theme.fontSize.footnote,
     fontStyle: 'italic',
-    marginTop: wp(0.5),
+    marginTop: spacing.xxs,
   },
 });
 

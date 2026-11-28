@@ -4,22 +4,24 @@ import { router, useLocalSearchParams } from "expo-router";
 import React from "react";
 import {
   Alert,
+  ScrollView,
   StyleSheet,
   Text,
   View,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import CustomButton from "../../components/CustomButton";
 import LoadingState from "../../components/LoadingState";
 import ScreenWrapper from "../../components/ScreenWrapper";
-import { theme } from "../../constants/theme";
+import { screenPadding, spacing, theme } from "../../constants/theme";
 import { ENDPOINTS, apiFetch } from "../../helpers/api";
-import { wp } from "../../helpers/common";
 import useLoading from "../../helpers/useLoading";
 import { useOneShot } from "../../helpers/useSubmitGuard";
 
 const OnboardingStep3 = () => {
   const { isLoading, withLoading } = useLoading();
   const goOnce = useOneShot();
+  const insets = useSafeAreaInsets();
   const params = useLocalSearchParams();
   const profilePicture = Array.isArray(params.profile_picture)
     ? params.profile_picture[0]
@@ -137,16 +139,18 @@ const OnboardingStep3 = () => {
 
   return (
     <LoadingState isLoading={isLoading} subtle={true}>
-      <ScreenWrapper bg="white">
+      <ScreenWrapper>
         <View style={styles.container}>
-          <View style={styles.content}>
+          <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
             <Image
               source={require("../../assets/images/logo.svg")}
               style={styles.logo}
               contentFit="contain"
+              accessible={false}
             />
-            
-            <Text style={styles.title}>You&apos;re All Set!</Text>
+
+            <Text style={styles.stepText}>Step 3 of 3</Text>
+            <Text style={styles.title} accessibilityRole="header">You&apos;re All Set!</Text>
             <Text style={styles.description}>
               Welcome to your social calendar. Here&apos;s what you can do:
             </Text>
@@ -154,7 +158,7 @@ const OnboardingStep3 = () => {
             <View style={styles.featureList}>
               <View style={styles.featureItem}>
                 <View style={styles.featureIconContainer}>
-                  <Ionicons name="calendar-outline" size={wp(8)} color={theme.colors.primary} />
+                  <Ionicons name="calendar-outline" size={32} color={theme.colors.primary} />
                 </View>
                 <View style={styles.featureContent}>
                   <Text style={styles.featureTitle}>Track Events</Text>
@@ -166,7 +170,7 @@ const OnboardingStep3 = () => {
 
               <View style={styles.featureItem}>
                 <View style={styles.featureIconContainer}>
-                  <Ionicons name="people-outline" size={wp(8)} color={theme.colors.primary} />
+                  <Ionicons name="people-outline" size={32} color={theme.colors.primary} />
                 </View>
                 <View style={styles.featureContent}>
                   <Text style={styles.featureTitle}>Manage Contacts</Text>
@@ -178,7 +182,7 @@ const OnboardingStep3 = () => {
 
               <View style={styles.featureItem}>
                 <View style={styles.featureIconContainer}>
-                  <Ionicons name="time-outline" size={wp(8)} color={theme.colors.primary} />
+                  <Ionicons name="time-outline" size={32} color={theme.colors.primary} />
                 </View>
                 <View style={styles.featureContent}>
                   <Text style={styles.featureTitle}>Stay in Touch</Text>
@@ -190,7 +194,7 @@ const OnboardingStep3 = () => {
 
               <View style={styles.featureItem}>
                 <View style={styles.featureIconContainer}>
-                  <Ionicons name="stats-chart-outline" size={wp(8)} color={theme.colors.primary} />
+                  <Ionicons name="stats-chart-outline" size={32} color={theme.colors.primary} />
                 </View>
                 <View style={styles.featureContent}>
                   <Text style={styles.featureTitle}>Stay Organized</Text>
@@ -200,13 +204,12 @@ const OnboardingStep3 = () => {
                 </View>
               </View>
             </View>
-          </View>
+          </ScrollView>
 
-          <View style={styles.bottomContainer}>
+          <View style={[styles.bottomContainer, { paddingBottom: Math.max(insets.bottom, spacing.xl) }]}>
             <CustomButton
               title="Get Started"
               onPress={handleGetStarted}
-              style={styles.button}
               disabled={isLoading}
             />
           </View>
@@ -221,64 +224,62 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   content: {
-    flex: 1,
-    padding: wp(5),
-    paddingTop: wp(8),
+    flexGrow: 1,
+    padding: screenPadding,
+    paddingTop: spacing.xxxl,
   },
   logo: {
-    width: wp(30),
-    height: wp(20),
+    width: 118,
+    height: 78,
     alignSelf: "center",
-    marginBottom: wp(4),
+    marginBottom: spacing.lg,
+  },
+  stepText: {
+    ...theme.typography.label,
+    color: theme.colors.primaryDark,
+    marginBottom: spacing.xs,
+    textAlign: "center",
   },
   title: {
-    fontSize: wp(7),
-    fontWeight: "bold",
+    ...theme.typography.largeTitle,
     color: theme.colors.text,
-    marginBottom: wp(2),
+    marginBottom: spacing.sm,
     textAlign: "center",
   },
   description: {
-    fontSize: wp(4),
+    ...theme.typography.body,
     color: theme.colors.textLight,
-    marginBottom: wp(6),
+    marginBottom: spacing.xxl,
     textAlign: "center",
-    lineHeight: wp(6),
   },
   featureList: {
-    gap: wp(4),
+    gap: spacing.lg,
   },
   featureItem: {
     flexDirection: "row",
     alignItems: "flex-start",
-    gap: wp(3),
+    gap: spacing.md,
   },
   featureIconContainer: {
-    width: wp(10),
+    width: 40,
     alignItems: 'center',
   },
   featureContent: {
     flex: 1,
   },
   featureTitle: {
-    fontSize: wp(4.5),
-    fontWeight: "600",
+    ...theme.typography.subheading,
     color: theme.colors.text,
-    marginBottom: wp(1),
+    marginBottom: spacing.xxs,
   },
   featureDescription: {
-    fontSize: wp(3.5),
+    ...theme.typography.bodySmall,
     color: theme.colors.textLight,
-    lineHeight: wp(5),
   },
   bottomContainer: {
-    padding: wp(5),
-    bottom: wp(8),
-  },
-  button: {
-    width: "100%",
+    paddingHorizontal: screenPadding,
+    paddingTop: spacing.md,
   },
 });
 
 export default OnboardingStep3;
-

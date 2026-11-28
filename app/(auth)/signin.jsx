@@ -11,10 +11,10 @@ import CustomButton from "../../components/CustomButton";
 import CustomInput from "../../components/CustomInput";
 import LoadingState from "../../components/LoadingState";
 import ScreenWrapper from "../../components/ScreenWrapper";
-import { theme } from "../../constants/theme";
+import { screenPadding, spacing, theme } from "../../constants/theme";
 import { ENDPOINTS } from "../../helpers/api";
 import { storeTokens } from "../../helpers/auth";
-import { parseJsonResponse, wp } from "../../helpers/common";
+import { parseJsonResponse } from "../../helpers/common";
 import useLoading from "../../helpers/useLoading";
 import { useOneShot } from "../../helpers/useSubmitGuard";
 
@@ -80,18 +80,18 @@ const SignIn = () => {
 
   return (
     <LoadingState isLoading={isLoading} subtle={true}>
-      <ScreenWrapper bg="white">
+      <ScreenWrapper>
         <View style={styles.container}>
           <View style={styles.content}>
-            <Text style={styles.title}>Welcome Back</Text>
+            <Text style={styles.title} accessibilityRole="header">Welcome Back</Text>
             <Text style={styles.description}>
               Sign in to continue managing your calendar
             </Text>
 
             <View style={styles.form}>
               <CustomInput
-                label="Login Email"
-                placeholder="Login Email"
+                label="Sign-in Email"
+                placeholder="you@example.com"
                 value={email}
                 onChangeText={setEmail}
                 autoCapitalize="none"
@@ -111,14 +111,15 @@ const SignIn = () => {
                 autoComplete="current-password"
               />
 
-              <TouchableOpacity 
+              <TouchableOpacity
                 onPress={() => router.push("/(auth)/forgot-password")}
                 style={styles.forgotPasswordContainer}
+                accessibilityRole="link"
               >
                 <Text style={styles.forgotPasswordText}>Forgot Password?</Text>
               </TouchableOpacity>
 
-              {error ? <Text style={styles.errorText}>{error}</Text> : null}
+              {error ? <Text style={styles.errorText} accessibilityLiveRegion="polite">{error}</Text> : null}
 
               <CustomButton
                 title="Sign In"
@@ -130,7 +131,11 @@ const SignIn = () => {
           </View>
 
           <View style={styles.bottomContainer}>
-            <TouchableOpacity onPress={() => router.replace("/onboarding/signup")} accessibilityRole="link">
+            <TouchableOpacity
+              style={styles.linkButton}
+              onPress={() => router.replace("/onboarding/signup")}
+              accessibilityRole="link"
+            >
               <Text style={styles.linkText}>
                 Don&apos;t have an account? Sign Up
               </Text>
@@ -146,48 +151,59 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     justifyContent: "space-between",
-    padding: wp(5),
+    padding: screenPadding,
   },
   content: {
     flex: 1,
     justifyContent: "center",
   },
   title: {
-    fontSize: wp(8),
+    fontSize: theme.fontSize.largeTitle,
+    lineHeight: 38,
     fontWeight: "bold",
     color: theme.colors.text,
-    marginBottom: wp(2),
+    marginBottom: spacing.sm,
   },
   description: {
-    fontSize: wp(4),
+    ...theme.typography.body,
     color: theme.colors.textLight,
-    marginBottom: wp(8),
+    marginBottom: spacing.xxxl,
   },
   form: {
-    gap: wp(4),
+    gap: spacing.lg,
   },
   button: {
-    marginTop: wp(2),
+    marginTop: spacing.sm,
   },
   bottomContainer: {
     alignItems: "center",
-    paddingVertical: wp(5),
+    paddingVertical: spacing.lg,
+  },
+  linkButton: {
+    minHeight: theme.hitTarget,
+    justifyContent: "center",
+    paddingHorizontal: spacing.sm,
   },
   linkText: {
-    color: theme.colors.primary,
-    fontSize: wp(4),
+    color: theme.colors.primaryDark,
+    fontSize: theme.fontSize.md,
+    fontWeight: "500",
   },
   errorText: {
-    color: theme.colors.error,
-    fontSize: wp(3.5),
+    ...theme.typography.bodySmall,
+    color: theme.colors.danger,
     textAlign: "center",
   },
   forgotPasswordContainer: {
     alignSelf: 'flex-end',
+    minHeight: theme.hitTarget,
+    justifyContent: "center",
+    marginVertical: -spacing.sm,
   },
   forgotPasswordText: {
-    color: theme.colors.primary,
-    fontSize: wp(3.5),
+    color: theme.colors.primaryDark,
+    fontSize: theme.fontSize.sm,
+    fontWeight: "500",
   },
 });
 

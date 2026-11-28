@@ -1,8 +1,11 @@
-import { theme } from '../constants/theme';
-import { wp } from './common';
+import { spacing, theme } from '../constants/theme';
 
 /** Top inset for chip scale animation; + uses the same offset so it stays aligned with chips. */
-const TAG_STRIP_TOP_INSET = wp(1);
+const TAG_STRIP_TOP_INSET = spacing.xs;
+const PLUS_SIZE = theme.hitTarget;
+// Chips (36pt, see AnimatedTagFilterChip) are shorter than +; this centers them on it.
+const CHIP_HEIGHT = 36;
+const CHIP_CENTERING = (PLUS_SIZE - CHIP_HEIGHT) / 2;
 
 /**
  * Tag filter strip (Contacts / Events tabs).
@@ -16,11 +19,11 @@ export const tagStripStyles = {
   tagStrip: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    marginTop: wp(1),
-    marginBottom: wp(2),
+    marginTop: spacing.xs,
+    marginBottom: spacing.sm,
     // Whole strip: changing these moves + and chip list together.
-    paddingLeft: wp(5),
-    paddingRight: wp(3.5),
+    paddingLeft: spacing.xl,
+    paddingRight: spacing.lg,
   },
   tagScroll: {
     flex: 1,
@@ -30,46 +33,46 @@ export const tagStripStyles = {
   },
   chipRow: {
     flexDirection: 'row',
-    gap: wp(2),
+    gap: spacing.sm,
     alignItems: 'center',
-    marginBottom: wp(2),
-    paddingLeft: wp(5),
-    paddingRight: wp(5),
-    paddingTop: TAG_STRIP_TOP_INSET,
+    marginBottom: spacing.sm,
+    paddingLeft: spacing.xl,
+    paddingRight: spacing.xl,
+    paddingTop: TAG_STRIP_TOP_INSET + CHIP_CENTERING,
+    paddingBottom: CHIP_CENTERING,
   },
   tagFade: {
     position: 'absolute',
     right: 0,
     top: 0,
     bottom: 0,
-    width: wp(12),
+    width: spacing.huge,
   },
   plusButton: {
     backgroundColor: theme.colors.primary,
-    minWidth: wp(8),
-    minHeight: wp(8),
-    width: wp(8),
-    height: wp(8),
-    borderRadius: wp(4),
+    minWidth: PLUS_SIZE,
+    minHeight: PLUS_SIZE,
+    width: PLUS_SIZE,
+    height: PLUS_SIZE,
+    borderRadius: PLUS_SIZE / 2,
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: TAG_STRIP_TOP_INSET,
   },
   ghostTag: {
-    paddingHorizontal: wp(3),
-    paddingVertical: wp(1.5),
-    borderRadius: wp(4),
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs,
+    borderRadius: CHIP_HEIGHT / 2,
     backgroundColor: 'transparent',
     borderWidth: 1,
     borderColor: theme.colors.border,
     borderStyle: 'dashed',
-    minHeight: wp(8),
+    minHeight: CHIP_HEIGHT,
     justifyContent: 'center',
-    opacity: 0.5,
   },
   ghostTagText: {
+    ...theme.typography.bodySmall,
     color: theme.colors.textLight,
-    fontSize: wp(3.5),
     fontStyle: 'italic',
   },
 };

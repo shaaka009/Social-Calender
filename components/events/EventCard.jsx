@@ -3,9 +3,10 @@ import { router } from 'expo-router';
 import React from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { EVENT_TYPES } from '../../constants/eventTypes';
-import { theme } from '../../constants/theme';
+import { screenPadding, spacing, theme } from '../../constants/theme';
 import { getPersonAvatarColors, getPersonInitials } from '../../helpers/avatar';
-import { parseDateLocal, wp } from '../../helpers/common';
+import { parseDateLocal } from '../../helpers/common';
+import { formatEventListDate } from './eventDates';
 
 const getStart = (event) => (
   parseDateLocal(event?.start_date || event?.date) || new Date(0)
@@ -15,21 +16,12 @@ const getEnd = (event) => (
   (event?.end_date ? parseDateLocal(event.end_date) : null) || getStart(event)
 );
 
-const isSameDay = (d1, d2) => d1.toDateString() === d2.toDateString();
 const getStartOfDay = (date) => new Date(date.getFullYear(), date.getMonth(), date.getDate());
 const isDateInRangeInclusive = (date, start, end) => {
   const normalizedDate = getStartOfDay(date);
   const normalizedStart = getStartOfDay(start);
   const normalizedEnd = getStartOfDay(end);
   return normalizedDate >= normalizedStart && normalizedDate <= normalizedEnd;
-};
-
-const formatRange = (event) => {
-  const start = getStart(event);
-  const end = getEnd(event);
-  return isSameDay(start, end)
-    ? start.toLocaleDateString()
-    : `${start.toLocaleDateString()} - ${end.toLocaleDateString()}`;
 };
 
 const getPrimaryPerson = (event) => {
@@ -128,7 +120,7 @@ const EventCard = React.memo(({
 
     return {
       isToday: isDateInRangeInclusive(today, start, end),
-      formattedRange: formatRange(event),
+      formattedRange: formatEventListDate(event),
       iconName: EVENT_ICON_BY_TYPE[event.type] || 'calendar-outline',
       displayTitle: getEventCardTitle(event),
       birthdayName: preferredBirthdayName,
@@ -155,8 +147,19 @@ const EventCard = React.memo(({
     router.push(`/events/${event.id}`);
   }, [event, isSelectionDisabled, isSelectionMode, onSelectionDisabledPress, onToggleSelect]);
 
+  const a11yLabel = `${displayTitle}, ${formattedRange}${isToday ? ', today' : ''}`;
+  const a11yProps = isSelectionMode
+    ? {
+      accessibilityRole: 'checkbox',
+      accessibilityState: { checked: isSelected, disabled: isSelectionDisabled },
+      accessibilityHint: isSelectionDisabled ? 'This event can\'t be deleted' : undefined,
+    }
+    : { accessibilityRole: 'button' };
+
   return (
     <Pressable
+      accessibilityLabel={a11yLabel}
+      {...a11yProps}
       style={({ pressed }) => [
         styles.eventCard,
         isToday && styles.eventCardToday,
@@ -170,13 +173,13 @@ const EventCard = React.memo(({
         {!isPersonGeneratedEvent ? (
           <View style={styles.textContent}>
             {event?.type === 'birthday' && birthdayAgeLabel ? (
-              <Text style={styles.eventTitle} numberOfLines={1}>
+              <Text style={styles.eventTitle} numberOfLines={2}>
                 <Text>{`${birthdayName}'s `}</Text>
                 <Text style={styles.birthdayAgeText}>{birthdayAgeLabel}</Text>
                 <Text> birthday!</Text>
               </Text>
             ) : (
-              <Text style={styles.eventTitle} numberOfLines={1}>{displayTitle}</Text>
+              <Text style={styles.eventTitle} numberOfLines={2}>{displayTitle}</Text>
             )}
             <Text style={styles.eventDate}>{formattedRange}</Text>
             {visiblePeople.length > 0 && (
@@ -296,13 +299,13 @@ const EventCard = React.memo(({
             ) : null}
             <View style={styles.textContent}>
               {event?.type === 'birthday' && birthdayAgeLabel ? (
-                <Text style={styles.eventTitle} numberOfLines={1}>
+                <Text style={styles.eventTitle} numberOfLines={2}>
                   <Text>{`${birthdayName}'s `}</Text>
                   <Text style={styles.birthdayAgeText}>{birthdayAgeLabel}</Text>
                   <Text> birthday!</Text>
                 </Text>
               ) : (
-                <Text style={styles.eventTitle} numberOfLines={1}>{displayTitle}</Text>
+                <Text style={styles.eventTitle} numberOfLines={2}>{displayTitle}</Text>
               )}
               <Text style={styles.eventDate}>{formattedRange}</Text>
               {event.notes && (
@@ -324,7 +327,7 @@ const EventCard = React.memo(({
                   ? 'checkbox'
                   : 'square-outline'
             }
-            size={wp(7.2)}
+            size={28}
             color={
               isSelectionDisabled
                 ? theme.colors.textLight
@@ -336,7 +339,7 @@ const EventCard = React.memo(({
         ) : (
           <Ionicons
             name={iconName}
-            size={wp(7.5)}
+            size={28}
             color={theme.colors.primary}
           />
         )}
@@ -349,9 +352,9 @@ const styles = StyleSheet.create({
   eventCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    minHeight: wp(14),
-    paddingVertical: wp(3),
-    paddingHorizontal: wp(5),
+    minHeight: 56,
+    paddingVertical: spacing.md,
+    paddingHorizontal: screenPadding,
     backgroundColor: theme.colors.backgroundSecondary,
     borderBottomWidth: 1,
     borderBottomColor: theme.colors.border,
@@ -377,11 +380,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   peopleRail: {
-    width: wp(12),
-    minWidth: wp(12),
+    width: 48,
+    minWidth: 48,
     flexDirection: 'row',
     alignItems: 'center',
-    marginRight: wp(2.2),
+    marginRight: spacing.sm,
   },
   textContent: {
     flex: 1,
@@ -390,67 +393,68 @@ const styles = StyleSheet.create({
   peopleRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: wp(0.8),
+    marginBottom: spacing.xs,
   },
   eventTitle: {
-    fontSize: wp(3.7),
-    fontWeight: '600',
+    fontSize: theme.fontSize.sm,
+    lineHeight: 18,
+    fontWeight: theme.fonts.semibold,
     color: theme.colors.text,
-    marginBottom: wp(0.7),
+    marginBottom: spacing.xxs,
   },
   birthdayAgeText: {
-    color: 'green',
-    fontWeight: '700',
+    color: theme.colors.success,
+    fontWeight: theme.fonts.bold,
   },
   iconContainer: {
-    marginLeft: wp(2),
+    marginLeft: spacing.sm,
     alignItems: 'center',
     justifyContent: 'center',
   },
   eventDate: {
-    fontSize: wp(3.2),
+    ...theme.typography.caption,
     color: theme.colors.textLight,
-    marginBottom: wp(0.8),
+    marginBottom: spacing.xs,
   },
   personAvatarWrap: {
-    borderRadius: wp(4.2),
+    borderRadius: 18,
     borderWidth: 1.5,
     borderColor: theme.colors.backgroundSecondary,
   },
   personAvatarOverlap: {
-    marginLeft: -wp(1.6),
+    marginLeft: -6,
   },
   personAvatarOverlapExtraTight: {
-    marginLeft: -wp(2.7),
+    marginLeft: -10,
   },
   personAvatar: {
-    width: wp(8.4),
-    height: wp(8.4),
-    borderRadius: wp(4.2),
+    width: 32,
+    height: 32,
+    borderRadius: 16,
   },
   personAvatarSmall: {
-    width: wp(6.6),
-    height: wp(6.6),
-    borderRadius: wp(3.3),
+    width: 26,
+    height: 26,
+    borderRadius: 13,
   },
   personAvatarBirthdayLarge: {
-    width: wp(9.4),
-    height: wp(9.4),
-    borderRadius: wp(4.7),
+    width: 36,
+    height: 36,
+    borderRadius: 18,
   },
   personAvatarPlaceholder: {
     alignItems: 'center',
     justifyContent: 'center',
   },
   personAvatarInitials: {
-    fontSize: wp(2.8),
-    fontWeight: '700',
+    fontSize: theme.fontSize.xs,
+    fontWeight: theme.fonts.bold,
   },
   personAvatarInitialsSmall: {
-    fontSize: wp(2.3),
+    fontSize: theme.fontSize.xs,
   },
   personAvatarInitialsBirthdayLarge: {
-    fontSize: wp(4),
+    fontSize: theme.fontSize.md,
   },
   personCountBadge: {
     backgroundColor: theme.colors.border,
@@ -458,18 +462,18 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   personCountText: {
-    fontSize: wp(2.5),
+    fontSize: theme.fontSize.xs,
     color: theme.colors.textLight,
-    fontWeight: '700',
+    fontWeight: theme.fonts.bold,
   },
   personCountTextSmall: {
-    fontSize: wp(2.1),
+    fontSize: theme.fontSize.xs,
   },
   personCountTextBirthdayLarge: {
-    fontSize: wp(2.9),
+    fontSize: theme.fontSize.caption,
   },
   eventNotes: {
-    fontSize: wp(3.2),
+    ...theme.typography.caption,
     color: theme.colors.textLight,
   },
 });

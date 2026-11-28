@@ -1,19 +1,22 @@
 import { useNavigation } from "@react-navigation/native";
-import { Ionicons } from "@expo/vector-icons";
 import { Image } from "expo-image";
 import * as ImagePicker from "expo-image-picker";
 import { useRouter } from "expo-router";
 import React, { useEffect, useLayoutEffect, useState } from "react";
-import { Alert, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Alert, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import ContactMethodsEditor, { contactPayloadFrom, contactRowsFrom } from "../../components/ContactMethodsEditor";
 import CustomInput from "../../components/CustomInput";
+import HeaderTextButton from "../../components/HeaderTextButton";
 import MonthDayYearPicker from '../../components/MonthDayYearPicker';
+import ScreenHeader from "../../components/ScreenHeader";
 import ScreenState from "../../components/ScreenState";
 import ScreenWrapper from "../../components/ScreenWrapper";
-import { theme } from "../../constants/theme";
+import { screenPadding, spacing, theme } from "../../constants/theme";
 import { getPersonAvatarColors, getPersonInitials } from "../../helpers/avatar";
-import { wp } from "../../helpers/common";
 import useProfile, { useUpdateProfileMutation } from "../../helpers/useProfile";
 import { useOneShot, useSubmitGuard } from "../../helpers/useSubmitGuard";
+
+const AVATAR_SIZE = 118;
 
 const EditProfileScreen = () => {
   const router = useRouter();
@@ -46,26 +49,8 @@ const EditProfileScreen = () => {
     last_name: form.last_name,
   });
 
-  // Contact rows table
-  const [contactRows, setContactRows] = useState([
-    { type: "Phone", value: "" },
-  ]);
+  const [contactRows, setContactRows] = useState(() => contactRowsFrom("", []));
   const [showContactEmailInfo, setShowContactEmailInfo] = useState(false);
-  const allContactRows = React.useMemo(() => (
-    [
-      {
-        key: "contact_email",
-        type: "Contact Email",
-        value: form.contact_email || "",
-        isContactEmail: true,
-      },
-      ...contactRows.map((row, idx) => ({
-        ...row,
-        key: `contact_${idx}`,
-        contactRowIndex: idx,
-      })),
-    ]
-  ), [form.contact_email, contactRows]);
 
   useEffect(() => {
     if (data) {
@@ -77,11 +62,7 @@ const EditProfileScreen = () => {
         location: data.location || "",
         contact_email: data.contact_email || "",
       });
-
-      setContactRows([
-        { type: "Phone", value: data.phone || "" },
-        ...(Array.isArray(data.extra_contacts) ? data.extra_contacts : []),
-      ]);
+      setContactRows(contactRowsFrom(data.phone, data.extra_contacts));
     }
   }, [data]);
 
@@ -112,17 +93,7 @@ const EditProfileScreen = () => {
   };
 
   const handleSave = () => run(async () => {
-    // build payload from form and contactRows
-    const payload = { ...form };
-    contactRows.forEach(({ type, value }) => {
-      const key = type.trim().toLowerCase();
-      if (!value.trim()) return;
-      if (key === "phone") payload.phone = value.trim();
-      else {
-        if (!payload.extra_contacts) payload.extra_contacts = [];
-        payload.extra_contacts.push({ type: type.trim(), value: value.trim() });
-      }
-    });
+    const payload = { ...form, ...contactPayloadFrom(contactRows) };
 
     const hasLocalImage =
       typeof form.profile_picture === "string" &&
@@ -180,36 +151,23 @@ const EditProfileScreen = () => {
 
   return (
     <ScreenWrapper bg={theme.colors.background}>
-      {/* Header */}
-      <View style={styles.header}>
-        <Pressable
-          style={styles.backButton}
-          onPress={() => goOnce(() => router.back())}
-          disabled={isSubmitting}
-          hitSlop={8}
-          accessibilityRole="button"
-          accessibilityLabel="Back"
-        >
-          <Text style={styles.backButtonText}>←</Text>
-          <Text style={styles.backButtonLabel}>Back</Text>
-        </Pressable>
-        <Text style={styles.headerTitle}>Edit Profile</Text>
-        <Pressable
-          style={[styles.saveButtonHeader, isSubmitting && styles.saveButtonHeaderDisabled]}
-          onPress={handleSave}
-          disabled={isSubmitting}
-        >
-          <Text style={styles.saveButtonHeaderText}>{isSubmitting ? "Saving…" : "Save"}</Text>
-        </Pressable>
-      </View>
+      <ScreenHeader
+        title="Edit Profile"
+        onBack={isSubmitting ? () => {} : () => goOnce(() => router.back())}
+        right={<HeaderTextButton title="Save" onPress={handleSave} loading={isSubmitting} />}
+      />
 
       <ScrollView
         contentContainerStyle={styles.container}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="interactive"
       >
-
-        <Pressable onPress={handleImagePick} style={styles.imageContainer}>
+        <Pressable
+          onPress={handleImagePick}
+          style={styles.imageContainer}
+          accessibilityRole="button"
+          accessibilityLabel="Change profile photo"
+        >
           {form.profile_picture ? (
             <Image
               source={{ uri: form.profile_picture }}
@@ -218,7 +176,12 @@ const EditProfileScreen = () => {
             />
           ) : (
             <View style={[styles.placeholderImage, { backgroundColor: avatarColors.bg }]}>
-              <Text style={[styles.placeholderText, { color: avatarColors.fg }]}>
+              <Text
+                style={[styles.placeholderText, { color: avatarColors.fg }]}
+                maxFontSizeMultiplier={1.3}
+                adjustsFontSizeToFit
+                numberOfLines={1}
+              >
                 {initials}
               </Text>
             </View>
@@ -226,107 +189,62 @@ const EditProfileScreen = () => {
           <Text style={styles.changePhotoText}>Change Photo</Text>
         </Pressable>
 
-        {/* Name Row */}
         <View style={styles.rowInputs}>
-          <View style={{ flex: 1, marginRight: wp(2) }}>
+          <View style={styles.flex}>
             <CustomInput
               label="First Name"
               value={form.first_name}
               onChangeText={(v)=>handleChange("first_name", v)}
+              autoCapitalize="words"
+              textContentType="givenName"
+              autoComplete="name-given"
             />
           </View>
-          <View style={{ flex: 1 }}>
+          <View style={styles.flex}>
             <CustomInput
               label="Last Name"
               value={form.last_name}
               onChangeText={(v)=>handleChange("last_name", v)}
+              autoCapitalize="words"
+              textContentType="familyName"
+              autoComplete="name-family"
             />
           </View>
         </View>
 
-        {/* Contact Information */}
-        <Text style={styles.sectionTitle}>Contact Information</Text>
-        {allContactRows.map((row) => (
-          <View key={row.key} style={styles.contactRow}>
-            <TextInput
-              style={[
-                styles.contactTypeInput,
-                row.isContactEmail && styles.contactEmailHeaderTextInput,
-              ]}
-              value={row.type}
-              onChangeText={(text) => {
-                if (row.isContactEmail) return;
-                setContactRows((prev) => prev.map((r, i) => (
-                  i === row.contactRowIndex ? { ...r, type: text } : r
-                )));
-              }}
-              editable={!row.isContactEmail}
-              placeholder="Type"
-              placeholderTextColor={theme.colors.textLight + "90"}
-            />
-            {row.isContactEmail && (
-              <Pressable
-                onPress={() => setShowContactEmailInfo(true)}
-                style={styles.infoIconButton}
-                hitSlop={10}
-                accessibilityRole="button"
-                accessibilityLabel="About contact email"
-              >
-                <Ionicons name="information-circle-outline" size={wp(5)} color={theme.colors.textSecondary} />
-              </Pressable>
-            )}
-            <TextInput
-              style={styles.contactValueInput}
-              value={row.value}
-              onChangeText={(text) => {
-                if (row.isContactEmail) {
-                  handleChange("contact_email", text);
-                  return;
-                }
-                setContactRows((prev) => prev.map((r, i) => (
-                  i === row.contactRowIndex ? { ...r, value: text } : r
-                )));
-              }}
-              placeholder="Enter info"
-              keyboardType={
-                row.isContactEmail
-                  ? "email-address"
-                  : row.type.toLowerCase() === "phone"
-                  ? "phone-pad"
-                  : "default"
-              }
-              autoCapitalize={row.isContactEmail ? "none" : "sentences"}
-              placeholderTextColor={theme.colors.textLight + "90"}
-            />
-          </View>
-        ))}
-
-        <Pressable
-          style={styles.addContactBtn}
-          onPress={() => setContactRows((prev) => [...prev, { type: "", value: "" }])}
-        >
-          <Text style={styles.addContactBtnText}>＋ Add another contact method</Text>
-        </Pressable>
-
         <View style={styles.section}>
-          <MonthDayYearPicker
-            label="Birthday"
-            value={form.birthday || null}
-            onChange={(v) => setForm((prev) => ({ ...prev, birthday: v }))}
-            allowClear
+          <Text style={styles.sectionTitle} accessibilityRole="header">Contact Information</Text>
+          <ContactMethodsEditor
+            rows={contactRows}
+            onChange={setContactRows}
+            addLabel="Add another contact method"
+            fixedRows={[
+              {
+                key: "contact_email",
+                type: "Contact email",
+                value: form.contact_email || "",
+                onChangeValue: (text) => handleChange("contact_email", text),
+                keyboardType: "email-address",
+                onInfo: () => setShowContactEmailInfo(true),
+                infoLabel: "About contact email",
+              },
+            ]}
           />
         </View>
 
-        <View style={styles.section}>
-          <CustomInput
-            label="Location (City, Region)"
-            value={form.location}
-            onChangeText={(v)=>handleChange("location", v)}
-          />
-        </View>
+        <MonthDayYearPicker
+          label="Birthday"
+          value={form.birthday || null}
+          onChange={(v) => setForm((prev) => ({ ...prev, birthday: v }))}
+          allowClear
+        />
 
-        <View style={{ height: wp(20) }} />
-
+        <CustomInput
+          label="Location (City, Region)"
+          value={form.location}
+          onChangeText={(v)=>handleChange("location", v)}
+          autoCapitalize="words"
+        />
       </ScrollView>
 
       <Modal
@@ -337,11 +255,15 @@ const EditProfileScreen = () => {
       >
         <Pressable style={styles.modalOverlay} onPress={() => setShowContactEmailInfo(false)}>
           <Pressable style={styles.modalCard} onPress={() => {}}>
-            <Text style={styles.modalTitle}>Contact Email</Text>
+            <Text style={styles.modalTitle} accessibilityRole="header">Contact email</Text>
             <Text style={styles.modalBody}>
-              This is your contact email, not your login email. Changing this will not affect sign-in.
+              This is the email your contacts see, not your sign-in email. Changing it will not affect how you sign in.
             </Text>
-            <Pressable style={styles.modalCloseButton} onPress={() => setShowContactEmailInfo(false)}>
+            <Pressable
+              style={styles.modalCloseButton}
+              onPress={() => setShowContactEmailInfo(false)}
+              accessibilityRole="button"
+            >
               <Text style={styles.modalCloseText}>Got it</Text>
             </Pressable>
           </Pressable>
@@ -352,196 +274,89 @@ const EditProfileScreen = () => {
 };
 
 const styles = StyleSheet.create({
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: wp(5),
-    paddingVertical: wp(3),
-  },
-  headerTitle: {
-    fontSize: wp(4.5),
-    fontWeight: "600",
-    color: theme.colors.text,
-  },
-  backButton: {
-    flexDirection: "row",
-    alignItems: "center",
-    minWidth: wp(15),
-  },
-  backButtonText: {
-    fontSize: wp(7),
-    color: theme.colors.primary,
-    marginRight: wp(1),
-    marginTop: -wp(1),
-  },
-  backButtonLabel: {
-    fontSize: wp(4),
-    color: theme.colors.primary,
-  },
-  saveButtonHeader: {
-    paddingHorizontal: wp(3),
-    paddingVertical: wp(1),
-  },
-  saveButtonHeaderDisabled: {
-    opacity: 0.5,
-  },
-  saveButtonHeaderText: {
-    color: theme.colors.primary,
-    fontSize: wp(4),
-    fontWeight: "600",
+  flex: {
+    flex: 1,
   },
   container: {
     flexGrow: 1,
-    padding: wp(5),
-    gap: wp(4),
+    padding: screenPadding,
+    gap: spacing.xl,
     backgroundColor: theme.colors.background,
-    paddingBottom: wp(60),
-  },
-  title: {
-    fontSize: wp(6),
-    fontWeight: "bold",
-    color: theme.colors.text,
-    marginBottom: wp(5),
-    textAlign: "center",
+    paddingBottom: 240,
   },
   imageContainer: {
     alignItems: "center",
-    marginBottom: wp(5),
+    alignSelf: "center",
   },
   profileImage: {
-    width: wp(30),
-    height: wp(30),
-    borderRadius: wp(15),
+    width: AVATAR_SIZE,
+    height: AVATAR_SIZE,
+    borderRadius: AVATAR_SIZE / 2,
   },
   placeholderImage: {
-    width: wp(30),
-    height: wp(30),
-    borderRadius: wp(15),
+    width: AVATAR_SIZE,
+    height: AVATAR_SIZE,
+    borderRadius: AVATAR_SIZE / 2,
     backgroundColor: theme.colors.primary,
     alignItems: "center",
     justifyContent: "center",
+    paddingHorizontal: spacing.md,
   },
   placeholderText: {
-    fontSize: wp(12),
+    fontSize: 46,
     fontWeight: "bold",
   },
   changePhotoText: {
-    marginTop: wp(2),
-    color: theme.colors.primary,
-    fontSize: wp(3.5),
+    marginTop: spacing.sm,
+    paddingVertical: spacing.xs,
+    color: theme.colors.primaryDark,
+    fontSize: theme.fontSize.sm,
+    fontWeight: "600",
   },
   section: {
-    marginBottom: wp(4),
-  },
-  buttonContainer: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    gap: wp(4),
-  },
-  button: {
-    flex: 1,
+    gap: spacing.md,
   },
   rowInputs: {
     flexDirection: "row",
-    gap: wp(2),
-    marginBottom: wp(2),
+    gap: spacing.sm,
   },
   sectionTitle: {
-    fontSize: wp(4.5),
-    fontWeight: "600",
+    ...theme.typography.subheading,
     color: theme.colors.text,
-    marginBottom: wp(3),
-  },
-  contactEmailHeaderRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: wp(1.5),
-    flex: 1,
-  },
-  contactEmailHeaderText: {
-    fontSize: wp(3.5),
-    fontWeight: "500",
-    color: theme.colors.text,
-  },
-  contactEmailHeaderTextInput: {
-    color: theme.colors.text,
-  },
-  infoIconButton: {
-    paddingVertical: wp(0.5),
-    paddingHorizontal: wp(0.5),
   },
   modalOverlay: {
     flex: 1,
-    backgroundColor: "rgba(0,0,0,0.35)",
+    backgroundColor: theme.colors.overlay,
     justifyContent: "center",
-    padding: wp(6),
+    padding: spacing.xxl,
   },
   modalCard: {
     backgroundColor: theme.colors.background,
-    borderRadius: wp(4),
-    padding: wp(5),
-    gap: wp(3),
+    borderRadius: theme.radius.lg,
+    padding: spacing.xl,
+    gap: spacing.md,
   },
   modalTitle: {
-    fontSize: wp(5),
-    fontWeight: "700",
+    ...theme.typography.heading,
     color: theme.colors.text,
   },
   modalBody: {
-    fontSize: wp(3.8),
-    lineHeight: wp(5.5),
-    color: theme.colors.textSecondary,
+    ...theme.typography.callout,
+    color: theme.colors.textLight,
   },
   modalCloseButton: {
     alignSelf: "flex-end",
-    paddingVertical: wp(1),
-    paddingHorizontal: wp(2),
+    minHeight: theme.hitTarget,
+    justifyContent: "center",
+    paddingHorizontal: spacing.sm,
   },
   modalCloseText: {
-    color: theme.colors.primary,
-    fontSize: wp(4),
+    color: theme.colors.primaryDark,
+    fontSize: theme.fontSize.md,
     fontWeight: "600",
-  },
-  contactRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: theme.colors.backgroundSecondary,
-    borderRadius: wp(3),
-    padding: wp(4),
-    marginBottom: wp(2),
-  },
-  contactTypeInput: {
-    flex: 1,
-    fontSize: wp(3.5),
-    fontWeight: "500",
-    color: theme.colors.text,
-    paddingVertical: 0,
-    textAlign: "left",
-  },
-  contactValueInput: {
-    flex: 2,
-    fontSize: wp(3.5),
-    color: theme.colors.text,
-    paddingVertical: 0,
-    textAlign: "right",
-  },
-  addContactBtn: {
-    alignSelf: "center",
-    marginTop: wp(2),
-    paddingVertical: wp(2),
-    paddingHorizontal: wp(4),
-    backgroundColor: theme.colors.background,
-    borderColor: theme.colors.background,
-  },
-  addContactBtnText: {
-    color: theme.colors.primary,
-    fontSize: wp(4),
-    fontWeight: "500",
   },
 });
 
-// Attach header options directly to the component so the module only exports the component (improves fast-refresh)
 EditProfileScreen.options = {
   headerShown: false,
 };

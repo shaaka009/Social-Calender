@@ -13,9 +13,9 @@ import CustomButton from "../../components/CustomButton";
 import CustomInput from "../../components/CustomInput";
 import LoadingState from "../../components/LoadingState";
 import ScreenWrapper from "../../components/ScreenWrapper";
-import { theme } from "../../constants/theme";
+import { screenPadding, spacing, theme } from "../../constants/theme";
 import { ENDPOINTS } from "../../helpers/api";
-import { parseJsonResponse, wp } from "../../helpers/common";
+import { parseJsonResponse } from "../../helpers/common";
 import useLoading from "../../helpers/useLoading";
 import { useOneShot } from "../../helpers/useSubmitGuard";
 
@@ -102,7 +102,7 @@ const SignUp = () => {
     <LoadingState isLoading={isLoading} subtle={true}>
       {/* Disable ScreenWrapper's KeyboardAvoidingView — ScrollView handles insets.
           Nested avoiders were adding a large blank region under password fields. */}
-      <ScreenWrapper bg="white" keyboardAvoiding={false}>
+      <ScreenWrapper keyboardAvoiding={false}>
         <ScrollView
           contentContainerStyle={styles.scrollContent}
           keyboardShouldPersistTaps="handled"
@@ -111,7 +111,7 @@ const SignUp = () => {
           automaticallyAdjustKeyboardInsets={Platform.OS === "ios"}
         >
           <View style={styles.content}>
-            <Text style={styles.title}>Create Account</Text>
+            <Text style={styles.title} accessibilityRole="header">Create Account</Text>
             <Text style={styles.description}>
               Enter your details below to create your account
             </Text>
@@ -140,8 +140,8 @@ const SignUp = () => {
               />
 
               <CustomInput
-                label="Account Email"
-                placeholder="Account Email"
+                label="Sign-in Email"
+                placeholder="you@example.com"
                 value={email}
                 onChangeText={setEmail}
                 autoCapitalize="none"
@@ -231,9 +231,9 @@ const SignUp = () => {
 const styles = StyleSheet.create({
   scrollContent: {
     flexGrow: 1,
-    paddingHorizontal: wp(5),
-    paddingTop: wp(6),
-    paddingBottom: wp(10),
+    paddingHorizontal: screenPadding,
+    paddingTop: spacing.xxl,
+    paddingBottom: spacing.huge,
     // Top-aligned (not centered): centering + keyboard inset made password
     // focus jump the form and "lock" the scroll position.
   },
@@ -241,46 +241,47 @@ const styles = StyleSheet.create({
     width: "100%",
   },
   title: {
-    fontSize: wp(8),
+    fontSize: theme.fontSize.largeTitle,
+    lineHeight: 38,
     fontWeight: "bold",
     color: theme.colors.text,
-    marginBottom: wp(2),
+    marginBottom: spacing.sm,
   },
   description: {
-    fontSize: wp(4),
+    ...theme.typography.body,
     color: theme.colors.textLight,
-    marginBottom: wp(8),
+    marginBottom: spacing.xxxl,
   },
   form: {
-    gap: wp(4),
+    gap: spacing.lg,
   },
   button: {
-    marginTop: wp(2),
+    marginTop: spacing.sm,
   },
   signInRow: {
     alignItems: "center",
-    marginTop: wp(8),
-    paddingVertical: wp(3),
+    justifyContent: "center",
+    marginTop: spacing.xxxl,
+    minHeight: theme.hitTarget,
   },
   linkText: {
-    color: theme.colors.primary,
-    fontSize: wp(4),
+    color: theme.colors.primaryDark,
+    fontSize: theme.fontSize.md,
+    fontWeight: "500",
   },
   errorText: {
-    color: theme.colors.error,
-    fontSize: wp(3.5),
+    ...theme.typography.bodySmall,
+    color: theme.colors.danger,
     textAlign: "center",
-    lineHeight: wp(5),
-    marginVertical: wp(1),
+    marginVertical: spacing.xs,
   },
   legalText: {
+    ...theme.typography.footnote,
     color: theme.colors.textLight,
-    fontSize: wp(3.3),
-    lineHeight: wp(4.8),
     textAlign: "center",
   },
   legalLink: {
-    color: theme.colors.primary,
+    color: theme.colors.primaryDark,
     textDecorationLine: "underline",
   },
 });

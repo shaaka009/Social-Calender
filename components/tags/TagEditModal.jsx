@@ -9,9 +9,8 @@ import {
   Text,
   View,
 } from "react-native";
-import { theme } from "../../constants/theme";
+import { spacing, theme } from "../../constants/theme";
 import { TAG_COLOR_OPTIONS } from "../../constants/tagColors";
-import { wp } from "../../helpers/common";
 import { useSubmitGuard } from "../../helpers/useSubmitGuard";
 import { useDeleteTag, useUpdateTag } from "../../helpers/useTags";
 import TagFormFields from "./TagFormFields";
@@ -49,7 +48,7 @@ const TagEditModal = ({ visible, tag, onClose, onAfterChange }) => {
         }),
       ]).start();
     }
-  }, [visible, tag]);
+  }, [visible, tag, cardScale, cardOpacity]);
 
   const handleSave = () => run(async () => {
     if (!tag?.id || !name.trim()) return;
@@ -92,6 +91,7 @@ const TagEditModal = ({ visible, tag, onClose, onAfterChange }) => {
   };
 
   const busy = updateMutation.isPending || deleteMutation.isPending || isSubmitting;
+  const canSave = name.trim().length > 0;
 
   const cardAnimatedStyle = {
     opacity: cardOpacity,
@@ -102,7 +102,9 @@ const TagEditModal = ({ visible, tag, onClose, onAfterChange }) => {
     <Modal visible={visible} transparent animationType="none" onRequestClose={onClose}>
       <View style={styles.backdrop}>
         <Animated.View style={[styles.card, cardAnimatedStyle]}>
-          <Text style={styles.title}>Edit tag</Text>
+          <Text style={styles.title} accessibilityRole="header">
+            Edit tag
+          </Text>
           <TagFormFields
             name={name}
             color={color}
@@ -114,16 +116,32 @@ const TagEditModal = ({ visible, tag, onClose, onAfterChange }) => {
             style={[styles.deleteBtn, busy && styles.btnDisabled]}
             onPress={handleDelete}
             disabled={busy}
+            accessibilityRole="button"
+            accessibilityLabel="Delete tag"
+            accessibilityState={{ disabled: busy }}
           >
             <Text style={styles.deleteText}>Delete tag</Text>
           </Pressable>
           <View style={styles.actions}>
-            <Pressable style={styles.actionBtn} onPress={onClose} disabled={busy}>
+            <Pressable
+              style={[styles.actionBtn, busy && styles.btnDisabled]}
+              onPress={onClose}
+              disabled={busy}
+              accessibilityRole="button"
+              accessibilityState={{ disabled: busy }}
+            >
               <Text style={styles.cancelText}>Cancel</Text>
             </Pressable>
-            <Pressable style={styles.actionBtn} onPress={handleSave} disabled={busy || !name.trim()}>
+            <Pressable
+              style={[styles.actionBtn, !busy && !canSave && styles.btnDisabled]}
+              onPress={handleSave}
+              disabled={busy || !canSave}
+              accessibilityRole="button"
+              accessibilityLabel="Save"
+              accessibilityState={{ disabled: busy || !canSave, busy }}
+            >
               {busy ? (
-                <ActivityIndicator size="small" color={theme.colors.primary} />
+                <ActivityIndicator size="small" color={theme.colors.primaryDark} />
               ) : (
                 <Text style={styles.saveText}>Save</Text>
               )}
@@ -138,56 +156,56 @@ const TagEditModal = ({ visible, tag, onClose, onAfterChange }) => {
 const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
-    backgroundColor: "rgba(0,0,0,0.4)",
+    backgroundColor: theme.colors.overlay,
     justifyContent: "center",
     alignItems: "center",
-    padding: wp(5),
+    padding: spacing.xl,
   },
   card: {
     backgroundColor: theme.colors.background,
-    borderRadius: wp(3),
-    padding: wp(5),
+    borderRadius: theme.radius.sm,
+    padding: spacing.xl,
     width: "100%",
     maxWidth: 400,
   },
   title: {
-    fontSize: wp(5),
-    fontWeight: "600",
-    marginBottom: wp(3),
+    ...theme.typography.heading,
+    marginBottom: spacing.md,
     color: theme.colors.text,
   },
   deleteBtn: {
-    marginTop: wp(4),
-    paddingVertical: wp(2),
+    marginTop: spacing.lg,
+    minHeight: theme.hitTarget,
+    justifyContent: "center",
+    alignSelf: "flex-start",
   },
   btnDisabled: {
-    opacity: 0.5,
+    opacity: 0.4,
   },
   deleteText: {
+    ...theme.typography.bodyStrong,
     color: theme.colors.danger,
-    fontSize: wp(4),
-    fontWeight: "600",
   },
   actions: {
     flexDirection: "row",
     justifyContent: "flex-end",
-    gap: wp(3),
-    marginTop: wp(2),
+    gap: spacing.md,
+    marginTop: spacing.sm,
   },
   actionBtn: {
-    paddingHorizontal: wp(3),
-    paddingVertical: wp(2),
-    minWidth: wp(16),
+    paddingHorizontal: spacing.md,
+    minHeight: theme.hitTarget,
+    minWidth: 64,
     alignItems: "center",
+    justifyContent: "center",
   },
   cancelText: {
+    ...theme.typography.body,
     color: theme.colors.text,
-    fontSize: wp(4),
   },
   saveText: {
-    color: theme.colors.primary,
-    fontSize: wp(4),
-    fontWeight: "600",
+    ...theme.typography.bodyStrong,
+    color: theme.colors.primaryDark,
   },
 });
 

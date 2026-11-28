@@ -1,9 +1,10 @@
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import React from "react";
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
-import { theme } from "../constants/theme";
+import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
+import { spacing, theme } from "../constants/theme";
 import CustomButton from "./CustomButton";
+import IconButton from "./IconButton";
 import ScreenWrapper from "./ScreenWrapper";
 
 const goBack = () => {
@@ -36,15 +37,7 @@ const ScreenState = ({
     <ScreenWrapper keyboardAvoiding={false}>
       <View style={styles.header}>
         {showBack ? (
-          <Pressable
-            onPress={goBack}
-            style={styles.backButton}
-            hitSlop={8}
-            accessibilityRole="button"
-            accessibilityLabel="Go back"
-          >
-            <Ionicons name="chevron-back" size={26} color={theme.colors.text} />
-          </Pressable>
+          <IconButton name="chevron-back" size={28} onPress={goBack} accessibilityLabel="Go back" />
         ) : (
           <View style={styles.backButton} />
         )}
@@ -82,36 +75,35 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingHorizontal: 12,
-    paddingVertical: 8,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
   },
   backButton: {
-    width: 44,
-    height: 44,
+    width: theme.hitTarget,
+    height: theme.hitTarget,
     alignItems: "center",
     justifyContent: "center",
   },
   title: {
+    ...theme.typography.subheading,
     flex: 1,
     textAlign: "center",
-    fontSize: 18,
-    fontWeight: "600",
     color: theme.colors.text,
   },
   body: {
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
-    paddingHorizontal: 32,
-    gap: 12,
+    paddingHorizontal: spacing.xxxl,
+    gap: spacing.md,
   },
   message: {
-    fontSize: 16,
+    ...theme.typography.body,
     color: theme.colors.textLight,
     textAlign: "center",
   },
   retry: {
-    marginTop: 8,
+    marginTop: spacing.sm,
     minWidth: 160,
   },
 });

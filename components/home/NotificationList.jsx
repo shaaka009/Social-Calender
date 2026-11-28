@@ -1,13 +1,17 @@
 import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
-import { FlatList, Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { theme } from '../../constants/theme';
+import { FlatList, Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { spacing, theme } from '../../constants/theme';
 import { getPersonAvatarColors, getPersonInitials } from '../../helpers/avatar';
-import { wp } from '../../helpers/common';
+import { formatDate } from '../../helpers/common';
+import EmptyState from '../EmptyState';
+import { formatListDateRange } from '../events/eventDates';
+
+const AVATAR_SIZE = 40;
 
 const formatTimeAgo = (dateString) => {
   if (!dateString) return '';
-  
+
   const now = new Date();
   const past = new Date(dateString);
   const diffMs = now - past;
@@ -15,18 +19,17 @@ const formatTimeAgo = (dateString) => {
   const diffHours = Math.floor(diffMs / 3600000);
   const diffDays = Math.floor(diffMs / 86400000);
   const diffWeeks = Math.floor(diffDays / 7);
-  
+
   if (diffMins < 1) return 'now';
   if (diffMins < 60) return `${diffMins}m`;
   if (diffHours < 24) return `${diffHours}h`;
   if (diffDays < 7) return `${diffDays}d`;
   if (diffWeeks < 4) return `${diffWeeks}w`;
-  
-  // For older notifications (more than 4 weeks), show months or date
+
   const diffMonths = Math.floor(diffDays / 30);
   if (diffMonths < 12) return `${diffMonths}mo`;
-  
-  return past.toLocaleDateString();
+
+  return formatDate(past, 'medium');
 };
 
 const NotificationCard = React.memo(({ notification, onPress }) => {
@@ -41,61 +44,58 @@ const NotificationCard = React.memo(({ notification, onPress }) => {
     }
   };
 
-  // Check if notification is related to a person
   const person = notification.person;
   const hasProfilePic = person && person.profile_picture_url;
   const hasPerson = person && person.first_name;
 
   const renderAvatar = () => {
     if (hasProfilePic) {
-      // Show profile picture
-      return (
-        <Image 
-          source={{ uri: person.profile_picture_url }} 
-          style={styles.profilePicture}
-        />
-      );
-    } else if (hasPerson) {
-      // Show initials with colored background
-      const initials = getPersonInitials(person);
+      return <Image source={{ uri: person.profile_picture_url }} style={styles.avatar} />;
+    }
+    if (hasPerson) {
       const avatarColors = getPersonAvatarColors(person);
       return (
-        <View style={[styles.avatarContainer, { backgroundColor: avatarColors.bg }]}>
-          <Text style={[styles.avatarText, { color: avatarColors.fg }]}>{initials}</Text>
-        </View>
-      );
-    } else {
-      // Show icon for non-person notifications
-      return (
-        <View style={styles.iconContainer}>
-          <Ionicons name={getIcon()} size={wp(6)} color={theme.colors.primary} />
+        <View style={[styles.avatar, styles.avatarPlaceholder, { backgroundColor: avatarColors.bg }]}>
+          <Text style={[styles.avatarText, { color: avatarColors.fg }]} maxFontSizeMultiplier={1.2}>
+            {getPersonInitials(person)}
+          </Text>
         </View>
       );
     }
+    return (
+      <View style={[styles.avatar, styles.avatarPlaceholder, styles.iconContainer]}>
+        <Ionicons name={getIcon()} size={24} color={theme.colors.primary} />
+      </View>
+    );
   };
 
   const handlePress = React.useCallback(() => {
     onPress(notification);
   }, [notification, onPress]);
 
+  const details = notification.type === 'NO_CONTACT' && notification.daysSince != null
+    ? `${notification.daysSince} days since last contact`
+    : notification.type === 'UPCOMING_EVENT' && notification.date
+      ? formatListDateRange(notification.date) || String(notification.date)
+      : null;
+  const timeAgo = notification.created_at ? formatTimeAgo(notification.created_at) : null;
+
   return (
-    <TouchableOpacity style={styles.card} onPress={handlePress}>
+    <Pressable
+      style={({ pressed }) => [styles.card, pressed && styles.pressed]}
+      onPress={handlePress}
+      accessibilityRole="button"
+      accessibilityLabel={[notification.message, details, timeAgo && timeAgo !== 'now' ? `${timeAgo} ago` : timeAgo]
+        .filter(Boolean)
+        .join(', ')}
+    >
       {renderAvatar()}
       <View style={styles.content}>
         <Text style={styles.message}>{notification.message}</Text>
-        {notification.type === 'NO_CONTACT' && notification.daysSince != null && (
-          <Text style={styles.details}>
-            {notification.daysSince} days since last contact
-          </Text>
-        )}
-        {notification.type === 'UPCOMING_EVENT' && notification.date && (
-          <Text style={styles.details}>{notification.date}</Text>
-        )}
+        {details ? <Text style={styles.details}>{details}</Text> : null}
       </View>
-      {notification.created_at && (
-        <Text style={styles.timeAgo}>{formatTimeAgo(notification.created_at)}</Text>
-      )}
-    </TouchableOpacity>
+      {timeAgo ? <Text style={styles.timeAgo}>{timeAgo}</Text> : null}
+    </Pressable>
   );
 });
 NotificationCard.displayName = 'NotificationCard';
@@ -107,112 +107,86 @@ const NotificationList = ({ notifications = [], onNotificationPress }) => {
 
   const notificationKeyExtractor = React.useCallback((item) => String(item.id), []);
 
-  if (!notifications.length) {
-    return (
-      <View style={styles.container}>
-        <Text style={styles.emptyText}>No notifications at the moment</Text>
-      </View>
-    );
-  }
-
   return (
     <View style={styles.container}>
-      <Text style={styles.title}>
-        Notifications
-      </Text>
-      <FlatList
-        data={notifications}
-        keyExtractor={notificationKeyExtractor}
-        renderItem={renderNotificationItem}
-        scrollEnabled={false}
-        removeClippedSubviews
-        contentContainerStyle={styles.list}
-      />
+      <Text style={styles.title} accessibilityRole="header">Notifications</Text>
+      {notifications.length ? (
+        <FlatList
+          data={notifications}
+          keyExtractor={notificationKeyExtractor}
+          renderItem={renderNotificationItem}
+          scrollEnabled={false}
+          removeClippedSubviews
+          contentContainerStyle={styles.list}
+        />
+      ) : (
+        <EmptyState
+          icon="notifications-outline"
+          title="No notifications"
+          message="You're all caught up."
+        />
+      )}
     </View>
   );
 };
 
 const styles = StyleSheet.create({
   container: {
-    marginBottom: wp(5),
+    marginBottom: spacing.xl,
   },
   title: {
-    fontSize: wp(5),
-    fontWeight: '600',
+    ...theme.typography.heading,
     color: theme.colors.text,
-    marginBottom: wp(3),
-  },
-  titleCount: {
-    fontSize: wp(4),
-    fontWeight: '400',
-    color: theme.colors.textLight,
+    marginBottom: spacing.md,
   },
   list: {
-    gap: wp(2),
+    gap: spacing.sm,
   },
   card: {
     flexDirection: 'row',
-    padding: wp(4),
-    backgroundColor: theme.colors.primary + '15',
-    borderRadius: wp(3),
     alignItems: 'flex-start',
+    minHeight: theme.hitTarget,
+    padding: spacing.lg,
+    backgroundColor: theme.colors.primary + '15',
+    borderRadius: theme.radius.sm,
+  },
+  pressed: {
+    opacity: 0.6,
+  },
+  avatar: {
+    width: AVATAR_SIZE,
+    height: AVATAR_SIZE,
+    borderRadius: AVATAR_SIZE / 2,
+    marginRight: spacing.md,
+  },
+  avatarPlaceholder: {
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   iconContainer: {
-    width: wp(10),
-    height: wp(10),
-    borderRadius: wp(5),
     backgroundColor: theme.colors.primary + '20',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: wp(3),
-  },
-  avatarContainer: {
-    width: wp(10),
-    height: wp(10),
-    borderRadius: wp(5),
-    backgroundColor: 'transparent',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: wp(3),
   },
   avatarText: {
-    color: '#fff',
-    fontSize: wp(4),
-    fontWeight: '600',
-  },
-  profilePicture: {
-    width: wp(10),
-    height: wp(10),
-    borderRadius: wp(5),
-    marginRight: wp(3),
+    fontSize: theme.fontSize.md,
+    fontWeight: theme.fonts.semibold,
   },
   content: {
     flex: 1,
   },
   message: {
-    fontSize: wp(4),
+    ...theme.typography.body,
     color: theme.colors.text,
-    marginBottom: wp(0.5),
+    marginBottom: spacing.xxs,
   },
   details: {
-    fontSize: wp(3.5),
+    ...theme.typography.bodySmall,
     color: theme.colors.textLight,
   },
   timeAgo: {
-    fontSize: wp(3.5),
+    ...theme.typography.bodySmall,
     color: theme.colors.textLight,
-    marginLeft: wp(2),
-    paddingTop: wp(0.5),
-  },
-  separator: {
-    height: wp(0),
-  },
-  emptyText: {
-    textAlign: 'center',
-    color: theme.colors.textLight,
-    fontSize: wp(4),
-    fontStyle: 'italic',
+    marginLeft: spacing.sm,
   },
 });
 
-export default NotificationList; 
+export default NotificationList;
