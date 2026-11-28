@@ -247,7 +247,7 @@ const EditProfileScreen = () => {
             fixedRows={[
               {
                 key: "contact_email",
-                type: "Contact email",
+                type: "Email",
                 value: form.contact_email || "",
                 onChangeValue: (text) => handleChange("contact_email", text),
                 keyboardType: "email-address",
