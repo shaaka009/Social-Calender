@@ -1,4 +1,3 @@
-import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
@@ -9,9 +8,10 @@ import { daysSinceLocal } from '../../helpers/common';
 const AVATAR_SIZE = 40;
 
 const statusIcon = (days) => {
-  if (days < 30) return { name: 'circle', color: theme.colors.success };
-  if (days < 182) return { name: 'triangle', color: theme.colors.warning };
-  return { name: 'square', color: theme.colors.danger };
+  // Shapes are plain Views so we don't pull MaterialCommunityIcons (extra font download).
+  if (days < 30) return { shape: 'circle', color: theme.colors.success };
+  if (days < 182) return { shape: 'triangle', color: theme.colors.warning };
+  return { shape: 'square', color: theme.colors.danger };
 };
 
 const ContactCard = ({ contact, onPress }) => {
@@ -62,7 +62,13 @@ const ContactCard = ({ contact, onPress }) => {
 
         {status && (
           <View style={styles.statusRow}>
-            <MaterialCommunityIcons name={status.name} size={12} color={status.color} />
+            {status.shape === 'circle' ? (
+              <View style={[styles.statusDot, { backgroundColor: status.color }]} />
+            ) : status.shape === 'square' ? (
+              <View style={[styles.statusSquare, { backgroundColor: status.color }]} />
+            ) : (
+              <View style={[styles.statusTriangle, { borderBottomColor: status.color }]} />
+            )}
             <Text style={styles.infoText} numberOfLines={1}>{statusText}</Text>
           </View>
         )}
@@ -127,6 +133,25 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.xs,
+  },
+  statusDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+  },
+  statusSquare: {
+    width: 8,
+    height: 8,
+    borderRadius: 1,
+  },
+  statusTriangle: {
+    width: 0,
+    height: 0,
+    borderLeftWidth: 4,
+    borderRightWidth: 4,
+    borderBottomWidth: 8,
+    borderLeftColor: 'transparent',
+    borderRightColor: 'transparent',
   },
 });
 
