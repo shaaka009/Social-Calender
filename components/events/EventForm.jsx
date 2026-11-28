@@ -16,6 +16,20 @@ import { acceptedPeopleOptions, personFullName } from './eventPeople';
 const AVATAR_SIZE = 64;
 const TAG_CHIP_HEIGHT = 32;
 
+const dateKey = (d) => (d ? `${d.noYear ? '0000' : d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}` : null);
+const sortedIds = (ids) => [...(ids || [])].sort((a, b) => (a > b ? 1 : a < b ? -1 : 0));
+
+/** Comparable string of the user-visible form values, for unsaved-changes checks. */
+export const eventFormSnapshot = (form) => JSON.stringify({
+  title: (form.title || '').trim(),
+  type: form.type,
+  notes: (form.notes || '').trim(),
+  start: dateKey(form.start_date),
+  end: dateKey(form.end_date),
+  people: sortedIds(form.people_ids),
+  tags: sortedIds(form.tag_ids),
+});
+
 /**
  * Fields shared by the new/edit event screens. The screen owns `form` state and
  * submission; `extraPeople` keeps people already on the event selectable even if

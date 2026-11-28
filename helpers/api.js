@@ -172,18 +172,19 @@ export async function signOut() {
   }
 }
 
-// -----------------------------------------------------------------
-// Startup auth check: is there a usable session?
-// Returns true only if we have a valid (or successfully refreshed)
-// access token. A stale/expired token that can't be refreshed clears
-// itself and returns false, so the app routes to /welcome instead of
-// stranding the user on an authenticated screen.
-// -----------------------------------------------------------------
-export async function ensureValidSession() {
+/**
+ * Local-only check for app launch: never waits on the network. With an
+ * expired access token but a live refresh token, the refresh runs in the
+ * background; if the server rejects it, onSessionExpired sends the user to
+ * /welcome.
+ */
+export async function hasLikelySession() {
   const access = await getAccessToken();
-  if (!access) return false;
-  if (!isTokenExpired(access)) return true;
-  return _refreshAccessToken();
+  if (access && !isTokenExpired(access)) return true;
+  const refresh = await getRefreshToken();
+  if (!refresh || isTokenExpired(refresh, 0)) return false;
+  _refreshAccessToken().catch(() => {});
+  return true;
 }
 
 // -----------------------------------------------------------------

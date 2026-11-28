@@ -1,18 +1,23 @@
 import { Ionicons } from '@expo/vector-icons';
+import { useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import React from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import Toast from 'react-native-root-toast';
 import CustomButton from '../../../components/CustomButton';
 import { formatDateRange } from '../../../components/events/eventDates';
-import useEventDetail, { isVirtualEventId } from '../../../components/events/useEventDetail';
+import useEventDetail, { eventDetailKey, isVirtualEventId } from '../../../components/events/useEventDetail';
 import HeaderTextButton from '../../../components/HeaderTextButton';
 import ScreenHeader from '../../../components/ScreenHeader';
 import ScreenState from '../../../components/ScreenState';
 import ScreenWrapper from '../../../components/ScreenWrapper';
 import { EVENT_TYPES } from '../../../constants/eventTypes';
 import { screenPadding, spacing, theme } from '../../../constants/theme';
+import { ENDPOINTS, apiFetch } from '../../../helpers/api';
 import { readableTextOn } from '../../../helpers/color';
+import { confirmDestructive } from '../../../helpers/confirm';
 import useContacts from '../../../helpers/useContacts';
+import { useOneShot, useSubmitGuard } from '../../../helpers/useSubmitGuard';
 
 const personName = (person) => (
   `${person?.first_name || ''} ${person?.last_name || ''}`.trim() || person?.email || 'Unknown'
@@ -22,7 +27,15 @@ const EventDetailsScreen = () => {
   const { id } = useLocalSearchParams();
   const eventId = Array.isArray(id) ? id[0] : id;
 
-  const { data: event, isLoading, error, refetch } = useEventDetail(eventId);
+  const queryClient = useQueryClient();
+  const { isSubmitting: isDeleting, run } = useSubmitGuard();
+  const goOnce = useOneShot();
+
+  // Snapshot kept after deletion so the screen doesn't refetch/flip to "not found" while popping.
+  const [deletedEvent, setDeletedEvent] = React.useState(null);
+  const query = useEventDetail(deletedEvent ? null : eventId);
+  const event = deletedEvent || query.data;
+  const { isLoading, error, refetch } = query;
 
   const hasPeople = Boolean(event?.people?.length || event?.person);
   const { data: contacts = [] } = useContacts({ enabled: hasPeople });
@@ -53,6 +66,37 @@ const EventDetailsScreen = () => {
   const displayNameFor = (person) => connectionByPersonId[person.id]?.nickname || personName(person);
   const eventType = EVENT_TYPES.find((t) => t.value === event.type);
   const dateText = event.start_date ? formatDateRange(event.start_date, event.end_date, 'long') : '—';
+
+  const handleDelete = async () => {
+    if (isImmutable || isDeleting) return;
+    const confirmed = await confirmDestructive({
+      title: `Delete ${event.title || 'this event'}?`,
+      message: "This can't be undone.",
+      confirmLabel: 'Delete',
+    });
+    if (!confirmed) return;
+    run(async () => {
+      try {
+        await apiFetch(ENDPOINTS.EVENT_DETAIL(eventId), { method: 'DELETE' });
+        Toast.show('Event deleted successfully', {
+          duration: Toast.durations.LONG,
+          position: Toast.positions.BOTTOM,
+          backgroundColor: theme.colors.success,
+        });
+        setDeletedEvent(event);
+        queryClient.invalidateQueries({ queryKey: ['events'] });
+        queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+        queryClient.removeQueries({ queryKey: eventDetailKey(eventId) });
+        goOnce(() => router.dismissTo('/events'));
+      } catch (err) {
+        Toast.show(err.message || 'Failed to delete event', {
+          duration: Toast.durations.LONG,
+          position: Toast.positions.BOTTOM,
+          backgroundColor: theme.colors.error,
+        });
+      }
+    });
+  };
 
   return (
     <ScreenWrapper>
@@ -157,7 +201,8 @@ const EventDetailsScreen = () => {
           <CustomButton
             title="Delete Event"
             variant="text"
-            onPress={() => router.push(`/events/${eventId}/delete`)}
+            onPress={handleDelete}
+            loading={isDeleting}
             style={styles.deleteButton}
             textStyle={styles.deleteText}
           />

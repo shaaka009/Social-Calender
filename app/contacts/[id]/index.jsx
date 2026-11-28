@@ -1,11 +1,12 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useQuery } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import * as Location from 'expo-location';
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useMemo, useState } from 'react';
-import { Linking, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Linking, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import MapView, { Marker } from 'react-native-maps';
+import Toast from 'react-native-root-toast';
 import CustomButton from '../../../components/CustomButton';
 import EmptyState from '../../../components/EmptyState';
 import IconButton from '../../../components/IconButton';
@@ -17,9 +18,12 @@ import { ENDPOINTS, apiFetch } from '../../../helpers/api';
 import { getPersonAvatarColors, getPersonInitials } from '../../../helpers/avatar';
 import { readableTextOn } from '../../../helpers/color';
 import { daysSinceLocal, formatDate } from '../../../helpers/common';
+import { confirmDestructive } from '../../../helpers/confirm';
 import { canShowMap } from '../../../helpers/maps';
 import useConnection from '../../../helpers/useConnection';
+import { useInteractions } from '../../../helpers/useInteractions';
 import useRefresh from '../../../helpers/useRefresh';
+import { useOneShot, useSubmitGuard } from '../../../helpers/useSubmitGuard';
 import { useTags } from '../../../helpers/useTags';
 
 const AVATAR_SIZE = 104;
@@ -44,14 +48,11 @@ const ContactProfileScreen = () => {
     data: interactions = [],
     isLoading: isInteractionsLoading,
     refetch: refetchInteractions,
-  } = useQuery({
-    queryKey: ['interactions', person.id],
-    queryFn: async () => {
-      const response = await apiFetch(`${ENDPOINTS.INTERACTIONS}?target=${person.id}`);
-      return response;
-    },
-    enabled: Boolean(id) && Boolean(person.id),
-  });
+  } = useInteractions(person.id, { enabled: Boolean(id) && Boolean(person.id) });
+
+  const queryClient = useQueryClient();
+  const { isSubmitting: isDeleting, run } = useSubmitGuard();
+  const goOnce = useOneShot();
 
   const [selectedIndex, setSelectedIndex] = useState(0); // 0 => Info, 1 => Interactions
 
@@ -136,6 +137,59 @@ const ContactProfileScreen = () => {
 
   const handleLogInteraction = () => {
     router.push(`/contacts/${id}/log-interaction`);
+  };
+
+  const handleEditInteraction = (interactionId) => {
+    router.push({
+      pathname: '/contacts/[id]/log-interaction',
+      params: { id, interactionId: String(interactionId) },
+    });
+  };
+
+  const deleteContact = () => run(async () => {
+    try {
+      await apiFetch(`${ENDPOINTS.CONNECTIONS}${id}/`, { method: 'DELETE' });
+
+      queryClient.invalidateQueries({ queryKey: ['connections'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+      queryClient.invalidateQueries({ queryKey: ['events'] });
+
+      Toast.show('Contact deleted', {
+        duration: Toast.durations.LONG,
+        position: Toast.positions.BOTTOM,
+        backgroundColor: theme.colors.success,
+        shadow: true,
+        animation: true,
+        hideOnPress: true,
+        delay: 0,
+      });
+
+      // ['connection', id] is left to gcTime: removing it while this screen is
+      // still mounted would refetch the deleted contact (404).
+      goOnce(() => router.dismissTo('/contacts'));
+    } catch (err) {
+      Alert.alert('Error', err.message || 'Failed to delete contact');
+    }
+  });
+
+  const handleDeleteContact = async () => {
+    if (isDeleting) return;
+    const consequences = person.is_app_user
+      ? [
+        `Remove ${person.first_name || 'them'} from your contacts`,
+        'Remove you from their contacts',
+        'Delete all associated notes and reminders',
+      ]
+      : [
+        'Remove this contact from your list',
+        'Delete all associated notes and reminders',
+      ];
+    const confirmed = await confirmDestructive({
+      title: `Delete ${displayName || 'contact'}?`,
+      message: `This will:\n${consequences.map((line) => `\u2022 ${line}`).join('\n')}\n\nThis cannot be undone.`,
+      confirmLabel: 'Delete',
+    });
+    if (confirmed) await deleteContact();
   };
 
   const renderTab = (index, label) => {
@@ -360,24 +414,37 @@ const ContactProfileScreen = () => {
             </View>
 
             {interactions.length > 0 ? (
-              interactions.map((interaction) => (
-                <View key={interaction.id} style={styles.interactionCard}>
-                  <View style={styles.interactionHeader}>
-                    <Text style={styles.interactionType}>
-                      {interaction.type_display}
-                      {interaction.is_mirrored && (
-                        <Text style={styles.loggedBy}> (logged by {person.first_name})</Text>
-                      )}
-                    </Text>
-                    <Text style={styles.interactionDate}>
-                      {formatDate(interaction.date, 'medium') || '—'}
-                    </Text>
-                  </View>
-                  {interaction.notes ? (
-                    <Text style={styles.interactionNotes}>{interaction.notes}</Text>
-                  ) : null}
-                </View>
-              ))
+              interactions.map((interaction) => {
+                const dateLabel = formatDate(interaction.date, 'medium') || '—';
+                const editable = !interaction.is_mirrored;
+                return (
+                  <Pressable
+                    key={interaction.id}
+                    style={({ pressed }) => [styles.interactionCard, pressed && styles.pressed]}
+                    onPress={editable ? () => handleEditInteraction(interaction.id) : undefined}
+                    disabled={!editable}
+                    accessibilityRole={editable ? 'button' : undefined}
+                    accessibilityLabel={`${interaction.type_display || 'Interaction'}, ${dateLabel}`}
+                    accessibilityHint={editable ? 'Edit or delete this interaction' : undefined}
+                  >
+                    <View style={styles.interactionHeader}>
+                      <Text style={styles.interactionType}>
+                        {interaction.type_display}
+                        {interaction.is_mirrored && (
+                          <Text style={styles.loggedBy}> (logged by {person.first_name})</Text>
+                        )}
+                      </Text>
+                      <Text style={styles.interactionDate}>{dateLabel}</Text>
+                      {editable ? (
+                        <Ionicons name="chevron-forward" size={16} color={theme.colors.textLight} />
+                      ) : null}
+                    </View>
+                    {interaction.notes ? (
+                      <Text style={styles.interactionNotes}>{interaction.notes}</Text>
+                    ) : null}
+                  </Pressable>
+                );
+              })
             ) : (
               <EmptyState
                 icon="chatbubbles-outline"
@@ -392,7 +459,8 @@ const ContactProfileScreen = () => {
           title="Delete Contact"
           variant="text"
           icon="trash-outline"
-          onPress={() => router.push(`/contacts/${id}/delete`)}
+          onPress={handleDeleteContact}
+          loading={isDeleting}
           style={styles.deleteButton}
           textStyle={styles.deleteText}
         />

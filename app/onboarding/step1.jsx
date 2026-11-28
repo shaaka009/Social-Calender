@@ -1,5 +1,5 @@
 import { router, useFocusEffect, useNavigation } from "expo-router";
-import React, { useCallback, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
     Alert,
     BackHandler,
@@ -16,10 +16,13 @@ import LoadingState from "../../components/LoadingState";
 import MonthDayYearPicker from "../../components/MonthDayYearPicker";
 import ScreenWrapper from "../../components/ScreenWrapper";
 import { screenPadding, spacing, theme } from "../../constants/theme";
-import useLoading from "../../helpers/useLoading";
+import useProfile, { useUpdateProfileMutation } from "../../helpers/useProfile";
+import { useSubmitGuard } from "../../helpers/useSubmitGuard";
 
 const OnboardingStep1 = () => {
-  const { isLoading, withLoading } = useLoading();
+  const { data: profile, isLoading: isProfileLoading } = useProfile();
+  const updateMutation = useUpdateProfileMutation();
+  const { isSubmitting, run } = useSubmitGuard();
   const insets = useSafeAreaInsets();
 
   const navigation = useNavigation();
@@ -41,37 +44,50 @@ const OnboardingStep1 = () => {
 
   const [contactRows, setContactRows] = useState(() => contactRowsFrom("", []));
 
+  // Prefill once from the saved profile so resuming onboarding shows earlier answers.
+  const prefilled = useRef(false);
+  useEffect(() => {
+    if (!profile || prefilled.current) return;
+    prefilled.current = true;
+    setForm({
+      birthday: profile.birthday || null,
+      location: profile.location || "",
+      organization: profile.organization || "",
+    });
+    setContactRows(contactRowsFrom(profile.phone, profile.extra_contacts));
+  }, [profile]);
+
   const handleChange = (key, value) => {
     setForm((prev) => ({ ...prev, [key]: value }));
   };
 
-  // All onboarding data travels via route params and is saved at the end of step3.
-  const buildParams = () => {
-    const { phone, extra_contacts } = contactPayloadFrom(contactRows);
-    return {
-      ...form,
-      birthday: form.birthday || "",
-      phone,
-      extra_contacts: JSON.stringify(extra_contacts),
-    };
-  };
-
-  const handleContinue = () => {
-    withLoading(async () => {
-      try {
-        router.push({ pathname: "/onboarding/step2", params: buildParams() });
-      } catch {
-        Alert.alert("Error", "Failed to proceed to next step");
-      }
-    });
-  };
+  const handleContinue = () => run(async () => {
+    try {
+      await updateMutation.mutateAsync({
+        birthday: form.birthday || null,
+        location: form.location.trim(),
+        organization: form.organization.trim(),
+        ...contactPayloadFrom(contactRows),
+      });
+      router.push("/onboarding/step2");
+    } catch (err) {
+      Alert.alert(
+        "Couldn't save your details",
+        err?.message || "Something went wrong. Please try again.",
+        [
+          { text: "Cancel", style: "cancel" },
+          { text: "Retry", onPress: handleContinue },
+        ]
+      );
+    }
+  });
 
   const handleSkip = () => {
-    router.push({ pathname: "/onboarding/step2", params: buildParams() });
+    router.push("/onboarding/step2");
   };
 
   return (
-    <LoadingState isLoading={isLoading} subtle={true}>
+    <LoadingState isLoading={isProfileLoading} subtle={true}>
       <ScreenWrapper>
         <View style={styles.container}>
           <ScrollView
@@ -126,12 +142,13 @@ const OnboardingStep1 = () => {
             <CustomButton
               title="Continue"
               onPress={handleContinue}
-              disabled={isLoading}
+              loading={isSubmitting}
             />
             <CustomButton
               title="Skip for now"
               variant="text"
               onPress={handleSkip}
+              disabled={isSubmitting}
               textStyle={styles.skipButtonText}
             />
           </View>

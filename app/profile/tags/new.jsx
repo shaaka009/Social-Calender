@@ -7,6 +7,7 @@ import TagFormFields from "../../../components/tags/TagFormFields";
 import ScreenWrapper from "../../../components/ScreenWrapper";
 import { TAG_COLOR_OPTIONS } from "../../../constants/tagColors";
 import { screenPadding, spacing, theme } from "../../../constants/theme";
+import useDiscardGuard from "../../../helpers/useDiscardGuard";
 import { useOneShot, useSubmitGuard } from "../../../helpers/useSubmitGuard";
 import { useCreateTag } from "../../../helpers/useTags";
 
@@ -17,11 +18,15 @@ const NewTagScreen = () => {
   const goOnce = useOneShot();
   const [name, setName] = useState("");
   const [color, setColor] = useState(TAG_COLOR_OPTIONS[0]);
+  const busy = createMutation.isPending || isSubmitting;
+  const isDirty = name.trim() !== "" || color !== TAG_COLOR_OPTIONS[0];
+  const { allowLeave } = useDiscardGuard(isDirty && !busy);
 
   const handleSave = () => run(async () => {
     if (!name.trim()) return;
     try {
       await createMutation.mutateAsync({ name: name.trim(), color });
+      allowLeave();
       goOnce(() => router.back());
     } catch (e) {
       const detail = e?.data?.name?.[0] || e?.data?.detail || e?.message || "Could not create tag.";
@@ -29,11 +34,13 @@ const NewTagScreen = () => {
     }
   });
 
-  const busy = createMutation.isPending || isSubmitting;
-
   return (
     <ScreenWrapper>
-      <ScreenHeader title="New tag" onBack={busy ? () => {} : () => goOnce(() => router.back())} />
+      <ScreenHeader title="New tag" onBack={() => {
+          if (busy) return;
+          if (isDirty) router.back();
+          else goOnce(() => router.back());
+        }} />
 
       <ScrollView
         contentContainerStyle={styles.scroll}

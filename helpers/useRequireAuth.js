@@ -1,6 +1,6 @@
 import { router, useSegments } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ensureValidSession } from './api';
+import { hasLikelySession } from './api';
 
 const PUBLIC_SEGMENTS = new Set([
   'welcome',
@@ -34,7 +34,7 @@ export default function useRequireAuth() {
     }
 
     (async () => {
-      const ok = await ensureValidSession();
+      const ok = await hasLikelySession();
       if (cancelled) return;
       if (!ok) {
         router.replace('/welcome');

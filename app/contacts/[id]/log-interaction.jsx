@@ -1,7 +1,6 @@
 import { Picker } from '@react-native-picker/picker';
-import { useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import Toast from 'react-native-root-toast';
 import CustomButton from '../../../components/CustomButton';
@@ -11,9 +10,16 @@ import ScreenHeader from '../../../components/ScreenHeader';
 import ScreenState from '../../../components/ScreenState';
 import ScreenWrapper from '../../../components/ScreenWrapper';
 import { screenPadding, spacing, theme } from '../../../constants/theme';
-import { ENDPOINTS, apiFetch } from '../../../helpers/api';
+import { confirmDestructive } from '../../../helpers/confirm';
 import { todayLocalISO } from '../../../helpers/common';
 import useConnection from '../../../helpers/useConnection';
+import useDiscardGuard from '../../../helpers/useDiscardGuard';
+import {
+  useCreateInteraction,
+  useDeleteInteraction,
+  useInteractions,
+  useUpdateInteraction,
+} from '../../../helpers/useInteractions';
 import { useOneShot, useSubmitGuard } from '../../../helpers/useSubmitGuard';
 
 const INTERACTION_TYPES = [
@@ -26,8 +32,24 @@ const INTERACTION_TYPES = [
   { value: 'other', label: 'Other' },
 ];
 
+const showToast = (message, backgroundColor) => {
+  Toast.show(message, {
+    duration: Toast.durations.LONG,
+    position: Toast.positions.BOTTOM,
+    backgroundColor,
+    shadow: true,
+    animation: true,
+    hideOnPress: true,
+    delay: 0,
+  });
+};
+
+const sameForm = (a, b) => a.date === b.date && a.type === b.type && a.notes === b.notes;
+
 const LogInteractionScreen = () => {
-  const { id } = useLocalSearchParams();
+  const { id, interactionId } = useLocalSearchParams();
+  const isEdit = Boolean(interactionId);
+  const screenTitle = isEdit ? 'Edit Interaction' : 'Log Interaction';
   const {
     data: contact,
     isLoading: isLoadingContact,
@@ -36,74 +58,131 @@ const LogInteractionScreen = () => {
     refetch: refetchContact,
   } = useConnection(id);
   const person = contact?.target || {};
-  const queryClient = useQueryClient();
+  const {
+    data: interactions = [],
+    isLoading: isLoadingInteractions,
+    isError: isInteractionsError,
+    error: interactionsError,
+    refetch: refetchInteractions,
+  } = useInteractions(person.id, { enabled: isEdit && Boolean(person.id) });
+  const interaction = isEdit
+    ? interactions.find((item) => String(item.id) === String(interactionId))
+    : null;
+
+  const createInteraction = useCreateInteraction();
+  const updateInteraction = useUpdateInteraction();
+  const deleteInteraction = useDeleteInteraction();
   const { isSubmitting, run } = useSubmitGuard();
   const goOnce = useOneShot();
 
-  const [formData, setFormData] = useState({
+  const [formData, setFormData] = useState(() => ({
     date: todayLocalISO(),
     type: 'call',
     notes: '',
-  });
+  }));
+  // Snapshot the form is compared against for the discard prompt.
+  const [initialForm, setInitialForm] = useState(() => (isEdit ? null : formData));
+  const initialized = Boolean(initialForm);
+
+  // Initialize once so a background refetch can't wipe in-progress edits.
+  const initializedRef = useRef(!isEdit);
+  useEffect(() => {
+    if (!interaction || initializedRef.current) return;
+    initializedRef.current = true;
+    const initial = {
+      date: interaction.date || todayLocalISO(),
+      type: interaction.type || 'call',
+      notes: interaction.notes || '',
+    };
+    setInitialForm(initial);
+    setFormData(initial);
+  }, [interaction]);
+
+  const isDirty = initialized && !sameForm(formData, initialForm);
+  const { allowLeave } = useDiscardGuard(isDirty && !isSubmitting);
+
+  const leave = () => {
+    allowLeave();
+    goOnce(() => router.back());
+  };
 
   const handleSave = () => run(async () => {
     try {
-      await apiFetch(ENDPOINTS.INTERACTIONS, {
-        method: 'POST',
-        body: JSON.stringify({
+      if (isEdit) {
+        await updateInteraction.mutateAsync({
+          id: interactionId,
+          date: formData.date,
+          type: formData.type,
+          notes: formData.notes,
+        });
+        showToast('Interaction updated', theme.colors.success);
+      } else {
+        await createInteraction.mutateAsync({
           actor_person_id: contact.owner.id,
           target_person_id: person.id,
           date: formData.date,
           type: formData.type,
           notes: formData.notes,
-        }),
-      });
-
-      Toast.show('Interaction logged', {
-        duration: Toast.durations.LONG,
-        position: Toast.positions.BOTTOM,
-        backgroundColor: theme.colors.success,
-        shadow: true,
-        animation: true,
-        hideOnPress: true,
-        delay: 0,
-      });
-
-      // ['interactions'] prefix covers the per-person list and profile stats.
-      queryClient.invalidateQueries({ queryKey: ['interactions'] });
-      queryClient.invalidateQueries({ queryKey: ['connection', id] });
-      queryClient.invalidateQueries({ queryKey: ['connections'] });
-      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
-
-      goOnce(() => router.back());
+        });
+        showToast('Interaction logged', theme.colors.success);
+      }
+      leave();
     } catch (error) {
-      Toast.show(error.message || 'Failed to log interaction', {
-        duration: Toast.durations.LONG,
-        position: Toast.positions.BOTTOM,
-        backgroundColor: theme.colors.danger,
-        shadow: true,
-        animation: true,
-        hideOnPress: true,
-        delay: 0,
-      });
+      showToast(
+        error.message || (isEdit ? 'Failed to update interaction' : 'Failed to log interaction'),
+        theme.colors.danger,
+      );
     }
   });
 
-  if (isLoadingContact) {
-    return <ScreenState loading title="Log Interaction" />;
+  const deleteConfirmed = () => run(async () => {
+    try {
+      await deleteInteraction.mutateAsync(interactionId);
+      showToast('Interaction deleted', theme.colors.success);
+      leave();
+    } catch (error) {
+      showToast(error.message || 'Failed to delete interaction', theme.colors.danger);
+    }
+  });
+
+  const handleDelete = async () => {
+    if (isSubmitting) return;
+    const confirmed = await confirmDestructive({
+      title: 'Delete interaction?',
+      message: 'This interaction will be permanently removed. This cannot be undone.',
+      confirmLabel: 'Delete',
+    });
+    if (confirmed) await deleteConfirmed();
+  };
+
+  if (isLoadingContact || (isEdit && !initialized && isLoadingInteractions)) {
+    return <ScreenState loading title={screenTitle} />;
   }
   if (isContactError && !contact) {
-    return <ScreenState title="Log Interaction" error={contactError} onRetry={refetchContact} />;
+    return <ScreenState title={screenTitle} error={contactError} onRetry={refetchContact} />;
   }
   if (!contact) {
-    return <ScreenState title="Log Interaction" message="This contact no longer exists." />;
+    return <ScreenState title={screenTitle} message="This contact no longer exists." />;
+  }
+  if (isEdit && !initialized) {
+    if (isInteractionsError && !interactions.length) {
+      return <ScreenState title={screenTitle} error={interactionsError} onRetry={refetchInteractions} />;
+    }
+    if (!interaction) {
+      return <ScreenState title={screenTitle} message="This interaction no longer exists." />;
+    }
+    return <ScreenState loading title={screenTitle} />;
   }
 
   const fullName = `${person.first_name || ''} ${person.last_name || ''}`.trim();
+  const isDeleting = deleteInteraction.isPending;
 
   return (
     <ScreenWrapper>
-      <ScreenHeader title="Log Interaction" onBack={() => goOnce(() => router.back())} />
+      <ScreenHeader
+        title={screenTitle}
+        onBack={() => (isDirty ? router.back() : goOnce(() => router.back()))}
+      />
 
       <ScrollView
         style={styles.container}
@@ -153,12 +232,24 @@ const LogInteractionScreen = () => {
           style={styles.notesInput}
         />
 
-        <CustomButton
-          title="Save Interaction"
-          onPress={handleSave}
-          loading={isSubmitting}
-          style={styles.saveButton}
-        />
+        <View style={styles.actions}>
+          <CustomButton
+            title={isEdit ? 'Save Changes' : 'Save Interaction'}
+            onPress={handleSave}
+            loading={isSubmitting && !isDeleting}
+            disabled={isDeleting}
+          />
+          {isEdit ? (
+            <CustomButton
+              title="Delete Interaction"
+              variant="danger"
+              icon="trash-outline"
+              onPress={handleDelete}
+              loading={isDeleting}
+              disabled={isSubmitting && !isDeleting}
+            />
+          ) : null}
+        </View>
       </ScrollView>
     </ScreenWrapper>
   );
@@ -204,8 +295,9 @@ const styles = StyleSheet.create({
     minHeight: 120,
     textAlignVertical: 'top',
   },
-  saveButton: {
+  actions: {
     marginTop: spacing.sm,
+    gap: spacing.md,
   },
 });
 

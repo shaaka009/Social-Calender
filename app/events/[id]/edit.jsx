@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useRef, useState } from 'react';
 import Toast from 'react-native-root-toast';
-import EventForm from '../../../components/events/EventForm';
+import EventForm, { eventFormSnapshot } from '../../../components/events/EventForm';
 import useEventDetail, { eventDetailKey, isVirtualEventId } from '../../../components/events/useEventDetail';
 import HeaderTextButton from '../../../components/HeaderTextButton';
 import ScreenHeader from '../../../components/ScreenHeader';
@@ -11,6 +11,7 @@ import ScreenWrapper from '../../../components/ScreenWrapper';
 import { theme } from '../../../constants/theme';
 import { ENDPOINTS, apiFetch } from '../../../helpers/api';
 import { parseDateLocal } from '../../../helpers/common';
+import useDiscardGuard from '../../../helpers/useDiscardGuard';
 import { useOneShot, useSubmitGuard } from '../../../helpers/useSubmitGuard';
 
 const EditEventScreen = () => {
@@ -29,6 +30,7 @@ const EditEventScreen = () => {
     tag_ids: [],
     notes: '',
   });
+  const [initialSnapshot, setInitialSnapshot] = useState(null);
 
   const { data: event, isLoading, error, refetch } = useEventDetail(eventId);
 
@@ -37,7 +39,7 @@ const EditEventScreen = () => {
   useEffect(() => {
     if (!event || initializedForId.current === String(event.id)) return;
     initializedForId.current = String(event.id);
-    setFormData({
+    const initial = {
       title: event.title || '',
       start_date: parseDateLocal(event.start_date) || new Date(),
       end_date: event.end_date ? parseDateLocal(event.end_date) : null,
@@ -45,8 +47,13 @@ const EditEventScreen = () => {
       people_ids: (event.people || []).map((p) => p?.id).filter((pid) => pid != null),
       tag_ids: (event.tags || []).map((t) => t?.id).filter((tid) => tid != null),
       notes: event.notes || '',
-    });
+    };
+    setFormData(initial);
+    setInitialSnapshot(eventFormSnapshot(initial));
   }, [event]);
+
+  const isDirty = initialSnapshot !== null && eventFormSnapshot(formData) !== initialSnapshot;
+  const { allowLeave } = useDiscardGuard(isDirty && !isSubmitting);
 
   const handleSave = () => run(async () => {
     if (!formData.title.trim()) {
@@ -92,6 +99,7 @@ const EditEventScreen = () => {
       queryClient.invalidateQueries({ queryKey: eventDetailKey(eventId) });
       queryClient.invalidateQueries({ queryKey: ['dashboard'] });
 
+      allowLeave();
       goOnce(() => router.back());
     } catch (err) {
       const peopleError = Array.isArray(err?.data?.people_ids) ? err.data.people_ids[0] : err?.data?.people_ids;
@@ -129,7 +137,10 @@ const EditEventScreen = () => {
         title="Edit Event"
         backLabel="Cancel editing"
         onBack={() => {
-          if (!isSubmitting) goOnce(() => router.back());
+          if (isSubmitting) return;
+          // A dirty back is intercepted by the discard prompt, so it can't be one-shot.
+          if (isDirty) router.back();
+          else goOnce(() => router.back());
         }}
         right={<HeaderTextButton title="Save" onPress={handleSave} loading={isSubmitting} />}
       />

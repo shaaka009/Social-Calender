@@ -15,10 +15,13 @@ import { screenPadding, spacing, theme } from '../../../constants/theme';
 import { ENDPOINTS, apiFetch } from '../../../helpers/api';
 import { formatDate } from '../../../helpers/common';
 import useConnection from '../../../helpers/useConnection';
+import useDiscardGuard from '../../../helpers/useDiscardGuard';
 import { useOneShot, useSubmitGuard } from '../../../helpers/useSubmitGuard';
 
 const DEFAULT_THRESHOLD_DAYS = '30';
 const MAX_THRESHOLD_DAYS = 365;
+
+const formSnapshot = (form, rows) => JSON.stringify({ ...form, ...contactPayloadFrom(rows) });
 
 const EditContactScreen = () => {
   const { id } = useLocalSearchParams();
@@ -43,13 +46,16 @@ const EditContactScreen = () => {
   });
   const [contactRows, setContactRows] = useState(() => contactRowsFrom('', []));
 
+  // Snapshot taken at initialization; the discard prompt compares against it.
+  const [initialSnapshot, setInitialSnapshot] = useState(null);
+
   // Initialize once: background refetches (e.g. app foreground) must not wipe in-progress edits.
   const initializedRef = useRef(false);
   React.useEffect(() => {
     if (!contact || initializedRef.current) return;
     initializedRef.current = true;
     const target = contact.target || {};
-    setFormData({
+    const initialForm = {
       first_name: target.first_name || '',
       last_name: target.last_name || '',
       email: target.email || '',
@@ -61,9 +67,15 @@ const EditContactScreen = () => {
       notes: contact.notes || target.notes || '',
       tags: contact.tags || [],
       profile_picture: target.profile_picture_url || target.profile_picture || null,
-    });
-    setContactRows(contactRowsFrom(target.phone, target.extra_contacts));
+    };
+    const initialRows = contactRowsFrom(target.phone, target.extra_contacts);
+    setFormData(initialForm);
+    setContactRows(initialRows);
+    setInitialSnapshot(formSnapshot(initialForm, initialRows));
   }, [contact]);
+
+  const isDirty = initialSnapshot !== null && formSnapshot(formData, contactRows) !== initialSnapshot;
+  const { allowLeave } = useDiscardGuard(isDirty && !isSubmitting);
 
   const isAppUser = Boolean(contact?.target?.is_app_user);
 
@@ -162,6 +174,7 @@ const EditContactScreen = () => {
       queryClient.invalidateQueries({ queryKey: ['dashboard'] });
       queryClient.invalidateQueries({ queryKey: ['events'] });
 
+      allowLeave();
       goOnce(() => router.back());
     } catch (error) {
       const pictureError = error?.data?.profile_picture;
@@ -208,7 +221,7 @@ const EditContactScreen = () => {
       <ScreenHeader
         title="Edit Contact"
         backLabel="Cancel"
-        onBack={() => goOnce(() => router.back())}
+        onBack={() => (isDirty ? router.back() : goOnce(() => router.back()))}
         right={<HeaderTextButton title="Save" onPress={handleSave} loading={isSubmitting} />}
       />
 

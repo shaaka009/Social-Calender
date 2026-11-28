@@ -13,6 +13,7 @@ import ScreenWrapper from '../../components/ScreenWrapper';
 import ContactFormFields, { isLocalImage } from '../../components/contacts/ContactFormFields';
 import { screenPadding, spacing, theme } from '../../constants/theme';
 import { ENDPOINTS, apiFetch } from '../../helpers/api';
+import useDiscardGuard from '../../helpers/useDiscardGuard';
 import { useOneShot, useSubmitGuard } from '../../helpers/useSubmitGuard';
 
 const MIN_SEARCH_LENGTH = 3;
@@ -21,6 +22,18 @@ const TABS = [
   { key: 'search', label: 'Find on Social Calendar' },
   { key: 'manual', label: 'Add Manually' },
 ];
+
+const EMPTY_FORM = {
+  first_name: '',
+  last_name: '',
+  nickname: '',
+  organization: '',
+  email: '',
+  birthday: null,
+  notes: '',
+  profile_picture: null,
+};
+const EMPTY_CONTACT_PAYLOAD = JSON.stringify(contactPayloadFrom([]));
 
 const showSuccessToast = (message) => {
   Toast.show(message, {
@@ -63,21 +76,18 @@ const AddContactScreen = () => {
     placeholderData: keepPreviousData
   });
 
-  const [form, setForm] = useState({
-    first_name: '',
-    last_name: '',
-    nickname: '',
-    organization: '',
-    email: '',
-    birthday: null,
-    notes: '',
-    profile_picture: null,
-  });
+  const [form, setForm] = useState(EMPTY_FORM);
   const [contactRows, setContactRows] = useState(() => contactRowsFrom('', []));
   const [selectedTags, setSelectedTags] = useState([]);
 
   const { isSubmitting, run } = useSubmitGuard();
   const goOnce = useOneShot();
+
+  // Only the manual form counts; a typed search query isn't worth a prompt.
+  const isDirty = selectedTags.length > 0
+    || Object.keys(EMPTY_FORM).some((key) => form[key] !== EMPTY_FORM[key])
+    || EMPTY_CONTACT_PAYLOAD !== JSON.stringify(contactPayloadFrom(contactRows));
+  const { allowLeave } = useDiscardGuard(isDirty && !isSubmitting);
   const handleChange = (key, value) => {
     setForm(prev => ({ ...prev, [key]: value }));
   };
@@ -105,6 +115,7 @@ const AddContactScreen = () => {
       queryClient.invalidateQueries({ queryKey: ['connections'] });
       queryClient.invalidateQueries({ queryKey: ['userSearch'] });
       showSuccessToast('Request sent');
+      allowLeave();
       goOnce(() => router.back());
     } catch (err) {
       Alert.alert(
@@ -114,7 +125,7 @@ const AddContactScreen = () => {
           : err.message || 'Failed to add contact'
       );
     }
-  }), [run, goOnce, queryClient]);
+  }), [run, goOnce, queryClient, allowLeave]);
 
   const handleManualSubmit = () => run(async () => {
     if (!form.first_name.trim()) {
@@ -166,6 +177,7 @@ const AddContactScreen = () => {
       queryClient.invalidateQueries({ queryKey: ['dashboard'] });
       queryClient.invalidateQueries({ queryKey: ['events'] });
       showSuccessToast('Contact added');
+      allowLeave();
       goOnce(() => router.back());
     } catch (err) {
       const pictureError = err?.data?.profile_picture;
@@ -247,7 +259,7 @@ const AddContactScreen = () => {
     <ScreenWrapper>
       <ScreenHeader
         title="Add Contact"
-        onBack={() => goOnce(() => router.back())}
+        onBack={() => (isDirty ? router.back() : goOnce(() => router.back()))}
         right={
           showManualForm ? (
             <HeaderTextButton title="Save" onPress={handleManualSubmit} loading={isSubmitting} />

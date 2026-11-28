@@ -1,7 +1,7 @@
 import logging
 
 from django.db import models
-from django.db.models.signals import pre_delete
+from django.db.models.signals import post_delete, pre_delete
 from django.dispatch import receiver
 from django.contrib.auth import get_user_model
 
@@ -386,9 +386,27 @@ class Interaction(models.Model):
 
     def save(self, *args, **kwargs):
         super().save(*args, **kwargs)
-        # Update last_contact_date on both sides of the connection (if it exists)
-        for person_a, person_b in ((self.actor, self.target), (self.target, self.actor)):
-            conn = Connection.objects.filter(owner=person_a, target=person_b).order_by("-updated_at").first()
-            if conn:
-                conn.last_contact_date = self.date
-                conn.save(update_fields=['last_contact_date'])
+        recompute_last_contact_date(self.actor_id, self.target_id)
+
+
+def recompute_last_contact_date(person_a_id, person_b_id):
+    """Set last_contact_date on both directions' Connection between two people
+    to the latest interaction date logged by either of them (None if none).
+
+    Uses queryset.update() so no Connection signals fire and updated_at is
+    left untouched.
+    """
+    latest = Interaction.objects.filter(
+        models.Q(actor_id=person_a_id, target_id=person_b_id)
+        | models.Q(actor_id=person_b_id, target_id=person_a_id)
+    ).aggregate(latest=models.Max("date"))["latest"]
+    Connection.objects.filter(
+        models.Q(owner_id=person_a_id, target_id=person_b_id)
+        | models.Q(owner_id=person_b_id, target_id=person_a_id)
+    ).update(last_contact_date=latest)
+
+
+@receiver(post_delete, sender=Interaction)
+def _recompute_last_contact_after_interaction_delete(sender, instance, **kwargs):
+    # Ids only: during a Person cascade the related rows may already be gone.
+    recompute_last_contact_date(instance.actor_id, instance.target_id)

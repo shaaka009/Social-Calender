@@ -8,6 +8,8 @@ import ScreenState from "../../../components/ScreenState";
 import ScreenWrapper from "../../../components/ScreenWrapper";
 import { TAG_COLOR_OPTIONS } from "../../../constants/tagColors";
 import { screenPadding, spacing, theme } from "../../../constants/theme";
+import { confirmDestructive } from "../../../helpers/confirm";
+import useDiscardGuard from "../../../helpers/useDiscardGuard";
 import { useOneShot, useSubmitGuard } from "../../../helpers/useSubmitGuard";
 import { useDeleteTag, useTags, useUpdateTag } from "../../../helpers/useTags";
 
@@ -40,6 +42,12 @@ const EditTagScreen = () => {
     }
   }, [tag]);
 
+  const busy = updateMutation.isPending || deleteMutation.isPending || isSubmitting;
+  const isDirty = Boolean(tag) && (
+    name.trim() !== (tag.name || "").trim() || color !== (tag.color || TAG_COLOR_OPTIONS[0])
+  );
+  const { allowLeave } = useDiscardGuard(isDirty && !busy);
+
   const handleSave = () => run(async () => {
     if (!tagId || !name.trim()) return;
     try {
@@ -48,6 +56,7 @@ const EditTagScreen = () => {
         name: name.trim(),
         color,
       });
+      allowLeave();
       goOnce(() => router.back());
     } catch (e) {
       const detail = e?.data?.name?.[0] || e?.data?.detail || e?.message || "Could not save tag.";
@@ -55,30 +64,24 @@ const EditTagScreen = () => {
     }
   });
 
-  const handleDelete = () => {
+  const handleDelete = async () => {
     if (!tagId) return;
-    Alert.alert(
-      "Delete tag",
-      `"${tag?.name || name}" will be removed from all contacts and events. This cannot be undone.`,
-      [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: "Delete",
-          style: "destructive",
-          onPress: () => run(async () => {
-            try {
-              await deleteMutation.mutateAsync(tagId);
-              goOnce(() => router.back());
-            } catch (err) {
-              Alert.alert("Could not delete", err?.message || "Something went wrong.");
-            }
-          }),
-        },
-      ]
-    );
+    const confirmed = await confirmDestructive({
+      title: `Delete ${tag?.name || name || "this tag"}?`,
+      message: "This can't be undone. The tag will be removed from all contacts and events.",
+      confirmLabel: "Delete",
+    });
+    if (!confirmed) return;
+    run(async () => {
+      try {
+        await deleteMutation.mutateAsync(tagId);
+        allowLeave();
+        goOnce(() => router.back());
+      } catch (err) {
+        Alert.alert("Could not delete", err?.message || "Something went wrong.");
+      }
+    });
   };
-
-  const busy = updateMutation.isPending || deleteMutation.isPending || isSubmitting;
 
   if (!tagId) return <ScreenState message="Invalid tag." />;
   if (isLoading) return <ScreenState loading />;
@@ -87,7 +90,11 @@ const EditTagScreen = () => {
 
   return (
     <ScreenWrapper>
-      <ScreenHeader title="Edit tag" onBack={busy ? () => {} : () => goOnce(() => router.back())} />
+      <ScreenHeader title="Edit tag" onBack={() => {
+          if (busy) return;
+          if (isDirty) router.back();
+          else goOnce(() => router.back());
+        }} />
 
       <ScrollView
         contentContainerStyle={styles.scroll}

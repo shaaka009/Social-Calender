@@ -2,7 +2,7 @@ import { useNavigation } from "@react-navigation/native";
 import { Image } from "expo-image";
 import * as ImagePicker from "expo-image-picker";
 import { useRouter } from "expo-router";
-import React, { useEffect, useLayoutEffect, useState } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Alert, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import ContactMethodsEditor, { contactPayloadFrom, contactRowsFrom } from "../../components/ContactMethodsEditor";
 import CustomInput from "../../components/CustomInput";
@@ -13,10 +13,21 @@ import ScreenState from "../../components/ScreenState";
 import ScreenWrapper from "../../components/ScreenWrapper";
 import { screenPadding, spacing, theme } from "../../constants/theme";
 import { getPersonAvatarColors, getPersonInitials } from "../../helpers/avatar";
+import useDiscardGuard from "../../helpers/useDiscardGuard";
 import useProfile, { useUpdateProfileMutation } from "../../helpers/useProfile";
 import { useOneShot, useSubmitGuard } from "../../helpers/useSubmitGuard";
 
 const AVATAR_SIZE = 118;
+
+const profileSnapshot = (form, contactRows) => JSON.stringify({
+  first_name: form.first_name.trim(),
+  last_name: form.last_name.trim(),
+  birthday: form.birthday || null,
+  profile_picture: form.profile_picture || null,
+  location: form.location.trim(),
+  contact_email: (form.contact_email || "").trim(),
+  ...contactPayloadFrom(contactRows),
+});
 
 const EditProfileScreen = () => {
   const router = useRouter();
@@ -52,19 +63,34 @@ const EditProfileScreen = () => {
   const [contactRows, setContactRows] = useState(() => contactRowsFrom("", []));
   const [showContactEmailInfo, setShowContactEmailInfo] = useState(false);
 
+  const [initialSnapshot, setInitialSnapshot] = useState(null);
+
+  // Populate once so background refetches don't wipe in-progress edits.
+  const initialized = useRef(false);
   useEffect(() => {
-    if (data) {
-      setForm({
-        first_name: data.first_name || "",
-        last_name: data.last_name || "",
-        birthday: data.birthday || null,
-        profile_picture: data.profile_picture || null,
-        location: data.location || "",
-        contact_email: data.contact_email || "",
-      });
-      setContactRows(contactRowsFrom(data.phone, data.extra_contacts));
-    }
+    if (!data || initialized.current) return;
+    initialized.current = true;
+    const initialForm = {
+      first_name: data.first_name || "",
+      last_name: data.last_name || "",
+      birthday: data.birthday || null,
+      profile_picture: data.profile_picture || null,
+      location: data.location || "",
+      contact_email: data.contact_email || "",
+    };
+    const initialRows = contactRowsFrom(data.phone, data.extra_contacts);
+    setForm(initialForm);
+    setContactRows(initialRows);
+    setInitialSnapshot(profileSnapshot(initialForm, initialRows));
   }, [data]);
+
+  const isDirty = initialSnapshot !== null && profileSnapshot(form, contactRows) !== initialSnapshot;
+  const { allowLeave } = useDiscardGuard(isDirty && !isSubmitting);
+  const goBack = () => {
+    if (isSubmitting) return;
+    if (isDirty) router.back();
+    else goOnce(() => router.back());
+  };
 
   const handleChange = (key, value) => {
     setForm((prev) => ({ ...prev, [key]: value }));
@@ -134,6 +160,7 @@ const EditProfileScreen = () => {
     try {
       await updateMutation.mutateAsync(requestPayload);
       Alert.alert("Success", "Profile updated successfully");
+      allowLeave();
       goOnce(() => router.back());
     } catch (saveError) {
       const pictureError = saveError?.data?.profile_picture;
@@ -153,7 +180,7 @@ const EditProfileScreen = () => {
     <ScreenWrapper bg={theme.colors.background}>
       <ScreenHeader
         title="Edit Profile"
-        onBack={isSubmitting ? () => {} : () => goOnce(() => router.back())}
+        onBack={goBack}
         right={<HeaderTextButton title="Save" onPress={handleSave} loading={isSubmitting} />}
       />
 

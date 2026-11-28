@@ -32,16 +32,13 @@ def sync_user_to_person(sender, instance, **kwargs):
 @receiver(post_save, sender=Interaction)
 def check_no_contact_notification_after_interaction(sender, instance, created, **kwargs):
     """
-    After an interaction is logged, check if the NO_CONTACT notification
-    should be removed (if the threshold is no longer met).
+    After an interaction is logged or edited, check if the NO_CONTACT
+    notification should be removed (if the threshold is no longer met).
     
-    The Interaction.save() method already updates last_contact_date on both
+    The Interaction.save() method already recomputes last_contact_date on both
     sides of the connection, so we just need to check if notifications should
     be cleaned up.
     """
-    if not created:
-        return  # Only process new interactions
-    
     # Check both directions (actor -> target and target -> actor)
     today = timezone.localdate()
     

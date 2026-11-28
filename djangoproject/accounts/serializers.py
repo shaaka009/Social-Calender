@@ -1,5 +1,5 @@
 import json
-from datetime import date
+from datetime import date, timedelta
 
 from django.contrib.auth.models import User
 from django.db.models import Q
@@ -487,7 +487,7 @@ class InteractionSerializer(serializers.ModelSerializer):
     actor = PersonSerializer(read_only=True)
     target = PersonSerializer(read_only=True)
     actor_person_id = serializers.IntegerField(write_only=True, required=False, allow_null=True)
-    target_person_id = serializers.IntegerField(write_only=True)
+    target_person_id = serializers.IntegerField(write_only=True, required=False)
     type_display = serializers.SerializerMethodField(read_only=True)
 
     def get_type_display(self, obj):
@@ -496,7 +496,22 @@ class InteractionSerializer(serializers.ModelSerializer):
         # During validation/creation, obj might be a dict
         return dict(Interaction.INTERACTION_TYPE_CHOICES).get(obj.get('type', obj) if isinstance(obj, dict) else obj, '')
 
+    def validate_date(self, value):
+        # One day of slack for clients whose local date is ahead of the server's.
+        if value > timezone.localdate() + timedelta(days=1):
+            raise serializers.ValidationError("Interaction date cannot be in the future.")
+        return value
+
     def validate(self, attrs):
+        # Actor and target are fixed once an interaction exists.
+        if self.instance is not None:
+            attrs.pop("actor_person_id", None)
+            attrs.pop("target_person_id", None)
+            return attrs
+
+        if "target_person_id" not in attrs:
+            raise serializers.ValidationError({"target_person_id": ["This field is required."]})
+
         request = self.context.get("request")
         if not request:
             return attrs

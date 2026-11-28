@@ -7,6 +7,7 @@ import LoadingState from "../../../components/LoadingState";
 import ScreenWrapper from "../../../components/ScreenWrapper";
 import { screenPadding, spacing, theme } from "../../../constants/theme";
 import { storeTokens } from "../../../helpers/auth";
+import useDiscardGuard from "../../../helpers/useDiscardGuard";
 import { useOneShot, useSubmitGuard } from "../../../helpers/useSubmitGuard";
 import { useChangePasswordMutation } from "../../../helpers/useProfile";
 
@@ -19,6 +20,8 @@ const ChangePasswordScreen = () => {
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [error, setError] = useState("");
+  const isDirty = Boolean(currentPassword || newPassword || confirmPassword);
+  const { allowLeave } = useDiscardGuard(isDirty && !isSubmitting);
 
   const handleSubmit = () => run(async () => {
     setError("");
@@ -40,7 +43,13 @@ const ChangePasswordScreen = () => {
         await storeTokens(result.tokens);
       }
       Alert.alert("Success", result?.message || "Your password has been updated.", [
-        { text: "OK", onPress: () => goOnce(() => router.back()) },
+        {
+          text: "OK",
+          onPress: () => {
+            allowLeave();
+            goOnce(() => router.back());
+          },
+        },
       ]);
     } catch (err) {
       setError(err.message || "Could not update password.");
@@ -89,7 +98,10 @@ const ChangePasswordScreen = () => {
           <CustomButton
             title="Cancel"
             variant="text"
-            onPress={() => goOnce(() => router.back())}
+            onPress={() => {
+              if (isDirty) router.back();
+              else goOnce(() => router.back());
+            }}
             disabled={isSubmitting}
           />
         </View>

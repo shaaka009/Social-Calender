@@ -3,7 +3,7 @@ import { useRouter } from "expo-router";
 import { useEffect } from "react";
 import { StyleSheet, View } from "react-native";
 import { theme } from "../constants/theme";
-import { ensureValidSession } from "../helpers/api";
+import { hasLikelySession } from "../helpers/api";
 
 // Mirrors the native splash (white background, splash-icon.png at 200pt wide)
 // so the hand-off from native splash to JS is seamless.
@@ -15,7 +15,7 @@ const Index = () => {
     (async () => {
       let loggedIn = false;
       try {
-        loggedIn = await ensureValidSession();
+        loggedIn = await hasLikelySession();
       } catch {
         loggedIn = false;
       }

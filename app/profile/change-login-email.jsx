@@ -6,6 +6,7 @@ import CustomInput from "../../components/CustomInput";
 import LoadingState from "../../components/LoadingState";
 import ScreenWrapper from "../../components/ScreenWrapper";
 import { screenPadding, spacing, theme } from "../../constants/theme";
+import useDiscardGuard from "../../helpers/useDiscardGuard";
 import { useOneShot, useSubmitGuard } from "../../helpers/useSubmitGuard";
 import useProfile, {
   useRequestLoginEmailChangeMutation,
@@ -27,6 +28,8 @@ const ChangeLoginEmailScreen = () => {
   const [error, setError] = useState("");
 
   const isLoading = requestMutation.isPending || verifyMutation.isPending;
+  const isDirty = step === "verify" || newLoginEmail.trim() !== "";
+  const { allowLeave } = useDiscardGuard(isDirty && !isSubmitting);
 
   const handleRequestCode = () => run(async () => {
     setError("");
@@ -55,6 +58,7 @@ const ChangeLoginEmailScreen = () => {
     try {
       const result = await verifyMutation.mutateAsync({ code });
       Alert.alert("Success", result?.message || "Sign-in email updated.");
+      allowLeave();
       goOnce(() => router.back());
     } catch (err) {
       setError(err.message || "Failed to verify code.");

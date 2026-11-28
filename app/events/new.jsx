@@ -3,12 +3,13 @@ import { router } from 'expo-router';
 import React, { useState } from 'react';
 import { Alert } from 'react-native';
 import Toast from 'react-native-root-toast';
-import EventForm from '../../components/events/EventForm';
+import EventForm, { eventFormSnapshot } from '../../components/events/EventForm';
 import HeaderTextButton from '../../components/HeaderTextButton';
 import ScreenHeader from '../../components/ScreenHeader';
 import ScreenWrapper from '../../components/ScreenWrapper';
 import { theme } from '../../constants/theme';
 import { ENDPOINTS, apiFetch } from '../../helpers/api';
+import useDiscardGuard from '../../helpers/useDiscardGuard';
 import { useOneShot, useSubmitGuard } from '../../helpers/useSubmitGuard';
 
 const AddEventScreen = () => {
@@ -25,6 +26,9 @@ const AddEventScreen = () => {
     tag_ids: [],
     notes: '',
   });
+  const [initialSnapshot] = useState(() => eventFormSnapshot(form));
+  const isDirty = eventFormSnapshot(form) !== initialSnapshot;
+  const { allowLeave } = useDiscardGuard(isDirty && !isSubmitting);
 
   const handleSave = () => run(async () => {
     if (!form.title.trim()) {
@@ -62,6 +66,7 @@ const AddEventScreen = () => {
       queryClient.invalidateQueries({ queryKey: ['events'] });
       queryClient.invalidateQueries({ queryKey: ['dashboard'] });
 
+      allowLeave();
       goOnce(() => router.back());
     } catch (error) {
       const peopleError = Array.isArray(error?.data?.people_ids) ? error.data.people_ids[0] : error?.data?.people_ids;
@@ -74,7 +79,10 @@ const AddEventScreen = () => {
       <ScreenHeader
         title="Add Event"
         onBack={() => {
-          if (!isSubmitting) goOnce(() => router.back());
+          if (isSubmitting) return;
+          // A dirty back is intercepted by the discard prompt, so it can't be one-shot.
+          if (isDirty) router.back();
+          else goOnce(() => router.back());
         }}
         right={<HeaderTextButton title="Save" onPress={handleSave} loading={isSubmitting} />}
       />
