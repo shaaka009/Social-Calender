@@ -1,5 +1,5 @@
 import { useNavigation, usePreventRemove } from "expo-router";
-import { useCallback, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Alert } from "react-native";
 
 /**
@@ -20,15 +20,31 @@ export default function useDiscardGuard(
 ) {
   const navigation = useNavigation();
   const bypass = useRef(false);
+  const pendingAction = useRef(null);
+  const [leaving, setLeaving] = useState(false);
 
-  usePreventRemove(isDirty, ({ data }) => {
+  // The blocked action must be re-dispatched only after prevention is off,
+  // otherwise the router blocks it again and loops.
+  const leaveWith = useCallback((action) => {
+    pendingAction.current = action;
+    setLeaving(true);
+  }, []);
+
+  useEffect(() => {
+    if (!leaving || !pendingAction.current) return;
+    const action = pendingAction.current;
+    pendingAction.current = null;
+    navigation.dispatch(action);
+  }, [leaving, navigation]);
+
+  usePreventRemove(isDirty && !leaving, ({ data }) => {
     if (bypass.current) {
-      navigation.dispatch(data.action);
+      leaveWith(data.action);
       return;
     }
     Alert.alert(title, message, [
       { text: "Keep Editing", style: "cancel" },
-      { text: "Discard", style: "destructive", onPress: () => navigation.dispatch(data.action) },
+      { text: "Discard", style: "destructive", onPress: () => leaveWith(data.action) },
     ]);
   });
 
