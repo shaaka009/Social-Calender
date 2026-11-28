@@ -7,11 +7,6 @@
     "icon": "./assets/images/icon.png",
     "scheme": "socialcalendar",
     "userInterfaceStyle": "light",
-    "splash": {
-      "image": "./assets/images/splash-icon.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#ffffff"
-    },
     "assetBundlePatterns": [
       "**/*"
     ],
@@ -20,7 +15,9 @@
       "bundleIdentifier": "com.socialcalendar.app",
       "buildNumber": "1",
       "infoPlist": {
-        "LSApplicationQueriesSchemes": ["socialcalendar"],
+        "LSApplicationQueriesSchemes": [
+          "socialcalendar"
+        ],
         "NSPhotoLibraryUsageDescription": "Social Calendar needs access to your photo library to set a profile picture."
       }
     },
@@ -30,8 +27,15 @@
       "intentFilters": [
         {
           "action": "VIEW",
-          "data": [{ "scheme": "socialcalendar" }],
-          "category": ["BROWSABLE", "DEFAULT"]
+          "data": [
+            {
+              "scheme": "socialcalendar"
+            }
+          ],
+          "category": [
+            "BROWSABLE",
+            "DEFAULT"
+          ]
         }
       ],
       "softwareKeyboardLayoutMode": "resize",
@@ -39,7 +43,6 @@
         "foregroundImage": "./assets/images/adaptive-icon.png",
         "backgroundColor": "#ffffff"
       },
-      "edgeToEdgeEnabled": true,
       "permissions": [
         "ACCESS_COARSE_LOCATION"
       ],
