@@ -1,62 +1,51 @@
+import { Image } from "expo-image";
 import { useRouter } from "expo-router";
 import { useEffect } from "react";
-import { Image, StyleSheet, View } from "react-native";
-import ScreenWrapper from "../components/ScreenWrapper";
+import { StyleSheet, View } from "react-native";
 import { ensureValidSession } from "../helpers/api";
-import { theme } from "../constants/theme";
-import { hp, wp } from "../helpers/common";
 
+// Mirrors the native splash (white background, splash-icon.png at 200pt wide)
+// so the hand-off from native splash to JS is seamless.
 const Index = () => {
   const router = useRouter();
 
   useEffect(() => {
-    const timer = setTimeout(async () => {
-      const loggedIn = await ensureValidSession();
-      router.replace(loggedIn ? "/home" : "/welcome");
-    }, 2000);
-
-    return () => clearTimeout(timer);
+    let cancelled = false;
+    (async () => {
+      let loggedIn = false;
+      try {
+        loggedIn = await ensureValidSession();
+      } catch {
+        loggedIn = false;
+      }
+      if (!cancelled) router.replace(loggedIn ? "/home" : "/welcome");
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, [router]);
 
   return (
-    <ScreenWrapper bg="white">
-      <View style={styles.content}>
-        <View style={styles.logoContainer}>
-          <Image 
-            source={require("../assets/images/logo.svg")} 
-            style={styles.logo}
-            resizeMode="contain"
-          />
-        </View>
-      </View>
-    </ScreenWrapper>
+    <View style={styles.container} accessibilityLabel="Loading">
+      <Image
+        source={require("../assets/images/splash-icon.png")}
+        style={styles.logo}
+        contentFit="contain"
+      />
+    </View>
   );
 };
 
 const styles = StyleSheet.create({
-  content: {
+  container: {
     flex: 1,
-    justifyContent: "center",
+    backgroundColor: "#ffffff",
     alignItems: "center",
-    paddingHorizontal: wp(8),
-  },
-  logoContainer: {
-    marginBottom: hp(4),
-    padding: wp(6),
-    backgroundColor: 'rgba(255, 255, 255, 0.15)',
-    borderRadius: theme.radius.xxl,
-    shadowColor: '#000',
-    shadowOffset: {
-      width: 0,
-      height: 4,
-    },
-    shadowOpacity: 0.2,
-    shadowRadius: 8,
-    elevation: 6,
+    justifyContent: "center",
   },
   logo: {
-    width: wp(20),
-    height: wp(20),
+    width: 200,
+    height: 200,
   },
 });
 

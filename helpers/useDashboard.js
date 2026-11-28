@@ -7,7 +7,7 @@ const useDashboard = () => {
   return useQuery({
     queryKey: ["dashboard"],
     queryFn: fetchDashboard,
-    staleTime: 15 * 60 * 1000, // 15 minutes
+    staleTime: 60 * 1000,
     retry: 1,
   });
 };

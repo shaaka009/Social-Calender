@@ -6,18 +6,18 @@ import { useRouter } from "expo-router";
 import React, { useEffect, useLayoutEffect, useState } from "react";
 import { Alert, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import CustomInput from "../../components/CustomInput";
-import LoadingState from "../../components/LoadingState";
 import MonthDayYearPicker from '../../components/MonthDayYearPicker';
+import ScreenState from "../../components/ScreenState";
 import ScreenWrapper from "../../components/ScreenWrapper";
 import { theme } from "../../constants/theme";
 import { getPersonAvatarColors, getPersonInitials } from "../../helpers/avatar";
-import { formatDateLocal, parseDateLocal, wp } from "../../helpers/common";
+import { wp } from "../../helpers/common";
 import useProfile, { useUpdateProfileMutation } from "../../helpers/useProfile";
 import { useOneShot, useSubmitGuard } from "../../helpers/useSubmitGuard";
 
 const EditProfileScreen = () => {
   const router = useRouter();
-  const { data, isLoading, isError } = useProfile();
+  const { data, isLoading, isError, error, refetch } = useProfile();
   const updateMutation = useUpdateProfileMutation();
   const { isSubmitting, run } = useSubmitGuard();
   const goOnce = useOneShot();
@@ -106,7 +106,7 @@ const EditProfileScreen = () => {
       if (!result.canceled) {
         handleChange("profile_picture", result.assets[0].uri);
       }
-    } catch (error) {
+    } catch {
       Alert.alert("Error", "Failed to pick image");
     }
   };
@@ -133,8 +133,12 @@ const EditProfileScreen = () => {
     if (hasLocalImage) {
       const fd = new FormData();
       Object.entries(payload).forEach(([key, value]) => {
-        if (value === undefined || value === null) return;
         if (key === "profile_picture") return;
+        if (key === "birthday" && value === null) {
+          fd.append(key, "");
+          return;
+        }
+        if (value === undefined || value === null) return;
         if (typeof value === "object") {
           fd.append(key, JSON.stringify(value));
         } else {
@@ -160,8 +164,8 @@ const EditProfileScreen = () => {
       await updateMutation.mutateAsync(requestPayload);
       Alert.alert("Success", "Profile updated successfully");
       goOnce(() => router.back());
-    } catch (error) {
-      const pictureError = error?.data?.profile_picture;
+    } catch (saveError) {
+      const pictureError = saveError?.data?.profile_picture;
       Alert.alert(
         "Error",
         (Array.isArray(pictureError) ? pictureError[0] : pictureError) || "Failed to update profile"
@@ -169,14 +173,23 @@ const EditProfileScreen = () => {
     }
   });
 
-  if (isLoading) return <LoadingState />;
-  if (isError) return <LoadingState message="Failed to load profile" />;
+  if (isLoading) return <ScreenState loading title="Edit Profile" />;
+  if (!data) {
+    return <ScreenState error={isError ? error : null} onRetry={refetch} title="Edit Profile" />;
+  }
 
   return (
     <ScreenWrapper bg={theme.colors.background}>
       {/* Header */}
       <View style={styles.header}>
-        <Pressable style={styles.backButton} onPress={() => goOnce(() => router.back())} disabled={isSubmitting}>
+        <Pressable
+          style={styles.backButton}
+          onPress={() => goOnce(() => router.back())}
+          disabled={isSubmitting}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel="Back"
+        >
           <Text style={styles.backButtonText}>←</Text>
           <Text style={styles.backButtonLabel}>Back</Text>
         </Pressable>
@@ -252,7 +265,13 @@ const EditProfileScreen = () => {
               placeholderTextColor={theme.colors.textLight + "90"}
             />
             {row.isContactEmail && (
-              <Pressable onPress={() => setShowContactEmailInfo(true)} style={styles.infoIconButton}>
+              <Pressable
+                onPress={() => setShowContactEmailInfo(true)}
+                style={styles.infoIconButton}
+                hitSlop={10}
+                accessibilityRole="button"
+                accessibilityLabel="About contact email"
+              >
                 <Ionicons name="information-circle-outline" size={wp(5)} color={theme.colors.textSecondary} />
               </Pressable>
             )}
@@ -292,8 +311,9 @@ const EditProfileScreen = () => {
         <View style={styles.section}>
           <MonthDayYearPicker
             label="Birthday"
-            date={form.birthday ? parseDateLocal(form.birthday) : new Date()}
-            onChange={(d)=>setForm(prev=>({...prev,birthday:formatDateLocal(d)}))}
+            value={form.birthday || null}
+            onChange={(v) => setForm((prev) => ({ ...prev, birthday: v }))}
+            allowClear
           />
         </View>
 

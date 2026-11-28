@@ -66,7 +66,6 @@ const ChangeLoginEmailScreen = () => {
     <LoadingState isLoading={isLoading} subtle={true}>
       <ScreenWrapper bg={theme.colors.background}>
         <View style={styles.container}>
-          <Text style={styles.title}>Change Login Email</Text>
           <Text style={styles.subtitle}>
             Your current login email is {data?.login_email || data?.email || "not set"}.
           </Text>
@@ -78,6 +77,8 @@ const ChangeLoginEmailScreen = () => {
                 value={currentPassword}
                 onChangeText={setCurrentPassword}
                 secureTextEntry
+                textContentType="password"
+                autoComplete="current-password"
               />
               <CustomInput
                 label="New Login Email"
@@ -85,6 +86,8 @@ const ChangeLoginEmailScreen = () => {
                 onChangeText={setNewLoginEmail}
                 autoCapitalize="none"
                 keyboardType="email-address"
+                textContentType="emailAddress"
+                autoComplete="email"
               />
               {error ? <Text style={styles.errorText}>{error}</Text> : null}
               <CustomButton title="Send Verification Code" onPress={handleRequestCode} disabled={isSubmitting} />
@@ -97,6 +100,8 @@ const ChangeLoginEmailScreen = () => {
                 value={code}
                 onChangeText={(value) => setCode(value.replace(/[^0-9]/g, "").slice(0, 6))}
                 keyboardType="number-pad"
+                textContentType="oneTimeCode"
+                autoComplete="one-time-code"
               />
               {error ? <Text style={styles.errorText}>{error}</Text> : null}
               <CustomButton title="Verify and Update Login Email" onPress={handleVerifyCode} disabled={isSubmitting} />
@@ -120,11 +125,6 @@ const styles = StyleSheet.create({
     flex: 1,
     padding: wp(5),
     gap: wp(4),
-  },
-  title: {
-    fontSize: wp(7),
-    fontWeight: "700",
-    color: theme.colors.text,
   },
   subtitle: {
     fontSize: wp(3.8),

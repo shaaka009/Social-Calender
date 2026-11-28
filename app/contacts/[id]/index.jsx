@@ -3,17 +3,19 @@ import { useQuery } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import * as Location from 'expo-location';
 import { router, useLocalSearchParams } from 'expo-router';
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, FlatList, PanResponder, Pressable, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import React, { useEffect, useMemo, useState } from 'react';
+import { FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import MapView, { Marker } from 'react-native-maps';
 import CustomButton from '../../../components/CustomButton';
-import LoadingState from '../../../components/LoadingState';
+import ScreenState from '../../../components/ScreenState';
 import ScreenWrapper from '../../../components/ScreenWrapper';
 import { theme } from '../../../constants/theme';
 import { ENDPOINTS, apiFetch } from '../../../helpers/api';
 import { getPersonAvatarColors, getPersonInitials } from '../../../helpers/avatar';
-import { formatDateForDisplay, parseDateLocal, wp } from '../../../helpers/common';
+import { daysSinceLocal, formatDateForDisplay, parseDateLocal, wp } from '../../../helpers/common';
+import { canShowMap } from '../../../helpers/maps';
 import useConnection from '../../../helpers/useConnection';
+import useRefresh from '../../../helpers/useRefresh';
 import { useTags } from '../../../helpers/useTags';
 
 function formatInteractionDate(dateStr) {
@@ -24,16 +26,21 @@ function formatInteractionDate(dateStr) {
 
 const ContactProfileScreen = () => {
   const { id } = useLocalSearchParams();
-  const { data: contact, isLoading } = useConnection(id);
+  const { data: contact, isLoading, isError, error, refetch } = useConnection(id);
   const person = contact?.target || {};
   const avatarColors = getPersonAvatarColors(person);
   const initials = getPersonInitials(person);
   const [region, setRegion] = useState(null);
+  const [geocodeFailed, setGeocodeFailed] = useState(false);
 
   const { data: tagsPalette = [] } = useTags();
   const tagColor = (name) => tagsPalette.find((t) => t.name === name)?.color || theme.colors.primary;
 
-  const { data: interactions = [], isLoading: isInteractionsLoading } = useQuery({
+  const {
+    data: interactions = [],
+    isLoading: isInteractionsLoading,
+    refetch: refetchInteractions,
+  } = useQuery({
     queryKey: ['interactions', person.id],
     queryFn: async () => {
       const response = await apiFetch(`${ENDPOINTS.INTERACTIONS}?target=${person.id}`);
@@ -43,65 +50,8 @@ const ContactProfileScreen = () => {
   });
 
   const [selectedIndex, setSelectedIndex] = useState(0); // 0 => Info, 1 => Interactions
-  const [pagerWidth, setPagerWidth] = useState(0);
-  const pagerTranslateX = useRef(new Animated.Value(0)).current;
-  const dragStartTranslateX = useRef(0);
 
-  const clampTranslateX = useCallback((value) => {
-    if (!pagerWidth) return 0;
-    const minX = -1 * pagerWidth;
-    return Math.max(minX, Math.min(0, value));
-  }, [pagerWidth]);
-
-  const snapToIndex = useCallback((index) => {
-    if (!pagerWidth) return;
-    const nextIndex = Math.max(0, Math.min(1, index));
-
-    Animated.spring(pagerTranslateX, {
-      toValue: -nextIndex * pagerWidth,
-      useNativeDriver: false,
-      damping: 22,
-      stiffness: 240,
-      mass: 0.8,
-    }).start();
-
-    setSelectedIndex((prev) => (prev === nextIndex ? prev : nextIndex));
-  }, [pagerWidth, pagerTranslateX]);
-
-  const panResponder = useMemo(() => PanResponder.create({
-    onStartShouldSetPanResponder: () => false,
-    onMoveShouldSetPanResponder: (_, gesture) => (
-      pagerWidth > 0
-      && Math.abs(gesture.dx) > 10
-      && Math.abs(gesture.dx) > Math.abs(gesture.dy) + 4
-    ),
-    onPanResponderGrant: () => {
-      pagerTranslateX.stopAnimation((value) => {
-        dragStartTranslateX.current = value;
-      });
-    },
-    onPanResponderMove: (_, gesture) => {
-      const nextTranslateX = clampTranslateX(dragStartTranslateX.current + gesture.dx);
-      pagerTranslateX.setValue(nextTranslateX);
-    },
-    onPanResponderRelease: (_, gesture) => {
-      if (!pagerWidth) return;
-      const projectedTranslateX = clampTranslateX(
-        dragStartTranslateX.current + gesture.dx + (gesture.vx * 35)
-      );
-      const rawIndex = -projectedTranslateX / pagerWidth;
-      const nextIndex = Math.max(0, Math.min(1, Math.round(rawIndex)));
-      snapToIndex(nextIndex);
-    },
-    onPanResponderTerminate: () => {
-      snapToIndex(selectedIndex);
-    },
-  }), [clampTranslateX, pagerWidth, pagerTranslateX, selectedIndex, snapToIndex]);
-
-  useEffect(() => {
-    if (!pagerWidth) return;
-    snapToIndex(selectedIndex);
-  }, [pagerWidth, selectedIndex, snapToIndex]);
+  const { refreshing, onRefresh } = useRefresh(refetch, person.id ? refetchInteractions : null);
 
   const legalName = `${person.first_name || ''} ${person.last_name || ''}`.trim();
   const displayName = contact ? contact.nickname || legalName : '';
@@ -111,9 +61,7 @@ const ContactProfileScreen = () => {
     ? "Request pending. Details visible once you're connected."
     : "Details visible once you're connected.";
 
-  const daysSinceContact = contact?.last_contact_date
-    ? Math.floor((Date.now() - new Date(contact.last_contact_date).getTime()) / (1000 * 60 * 60 * 24))
-    : null;
+  const daysSinceContact = daysSinceLocal(contact?.last_contact_date);
 
   const contactInfoItems = useMemo(() => {
     if (!contact) return [];
@@ -142,23 +90,28 @@ const ContactProfileScreen = () => {
 
   useEffect(() => {
     let cancelled = false;
+    setRegion(null);
+    setGeocodeFailed(false);
+    if (!person.location || !canShowMap) return undefined;
     (async () => {
-      if (person.location) {
-        try {
-          const geo = await Location.geocodeAsync(person.location);
-          if (cancelled || !geo.length) return;
-          const { latitude, longitude } = geo[0];
-          setRegion({
-            latitude,
-            longitude,
-            latitudeDelta: 1,
-            longitudeDelta: 1,
-          });
-        } catch (e) {
-          if (!cancelled) console.warn('Failed to geocode location', e);
+      try {
+        const geo = await Location.geocodeAsync(person.location);
+        if (cancelled) return;
+        if (!geo.length) {
+          setGeocodeFailed(true);
+          return;
         }
-      } else {
-        if (!cancelled) setRegion(null);
+        const { latitude, longitude } = geo[0];
+        setRegion({
+          latitude,
+          longitude,
+          latitudeDelta: 1,
+          longitudeDelta: 1,
+        });
+      } catch (e) {
+        if (cancelled) return;
+        console.warn('Failed to geocode location', e);
+        setGeocodeFailed(true);
       }
     })();
     return () => {
@@ -166,9 +119,18 @@ const ContactProfileScreen = () => {
     };
   }, [person.location]);
 
-  if (isLoading || !contact) {
-    return <LoadingState />;
+  if (isLoading) {
+    return <ScreenState loading />;
   }
+  if (isError && !contact) {
+    return <ScreenState error={error} onRetry={refetch} />;
+  }
+  if (!contact) {
+    return <ScreenState message="This contact no longer exists." />;
+  }
+
+  const showMap = canShowMap && Boolean(person.location) && Boolean(region);
+  const isGeocoding = canShowMap && Boolean(person.location) && !region && !geocodeFailed;
 
   const handleLogInteraction = () => {
     router.push(`/contacts/${id}/log-interaction`);
@@ -180,10 +142,17 @@ const ContactProfileScreen = () => {
         contentContainerStyle={styles.container}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="interactive"
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
       >
         <View style={styles.titleContainer}>
           <View style={styles.titleRowLeft}>
-            <TouchableOpacity onPress={() => router.back()} style={styles.actionButton}>
+            <TouchableOpacity
+              onPress={() => router.back()}
+              style={styles.actionButton}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel="Go back"
+            >
               <Ionicons name="chevron-back" size={wp(6)} color={theme.colors.text} />
             </TouchableOpacity>
             <Text style={styles.screenTitle} numberOfLines={1}>
@@ -194,6 +163,9 @@ const ContactProfileScreen = () => {
             <TouchableOpacity
               style={styles.actionButton}
               onPress={() => router.push(`/contacts/${id}/edit`)}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel="Edit contact"
             >
               <Ionicons name="pencil" size={wp(6)} color={theme.colors.text} />
             </TouchableOpacity>
@@ -246,14 +218,24 @@ const ContactProfileScreen = () => {
 
         <View style={styles.segmentContainer}>
           <View style={styles.headingTabs}>
-            <Pressable style={styles.headingTab} onPress={() => snapToIndex(0)}>
+            <Pressable
+              style={styles.headingTab}
+              onPress={() => setSelectedIndex(0)}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: selectedIndex === 0 }}
+            >
               <Text style={[styles.headingTabText, selectedIndex === 0 && styles.headingTabTextActive]}>
                 Info
               </Text>
               <View style={[styles.headingTabUnderline, selectedIndex === 0 && styles.headingTabUnderlineActive]} />
             </Pressable>
 
-            <Pressable style={styles.headingTab} onPress={() => snapToIndex(1)}>
+            <Pressable
+              style={styles.headingTab}
+              onPress={() => setSelectedIndex(1)}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: selectedIndex === 1 }}
+            >
               <Text style={[styles.headingTabText, selectedIndex === 1 && styles.headingTabTextActive]}>
                 Interactions
               </Text>
@@ -262,172 +244,150 @@ const ContactProfileScreen = () => {
           </View>
         </View>
 
-        <View
-          style={styles.listSwipeArea}
-          onLayout={({ nativeEvent }) => {
-            const nextWidth = nativeEvent.layout.width;
-            if (!nextWidth || Math.abs(nextWidth - pagerWidth) < 1) return;
-            setPagerWidth(nextWidth);
-            pagerTranslateX.setValue(-selectedIndex * nextWidth);
-          }}
-        >
-          <View style={styles.pagerViewport}>
-            <Animated.View
-              {...panResponder.panHandlers}
-              style={[
-                styles.pagerTrack,
-                {
-                  width: pagerWidth ? pagerWidth * 2 : '200%',
-                  transform: [{ translateX: pagerTranslateX }],
-                },
-              ]}
-            >
-              <View style={[styles.pagerPage, pagerWidth ? { width: pagerWidth } : null]}>
-                <View style={styles.infoSection}>
-                  {contact.tags?.length ? (
-                    <>
-                      <Text style={styles.subSectionTitle}>Tags</Text>
-                      <View style={styles.tagContainer}>
-                        {contact.tags.map((tag) => (
-                          <View key={tag} style={[styles.tag, { backgroundColor: tagColor(tag) }]}>
-                            <Text style={styles.tagTextWhite}>{tag}</Text>
-                          </View>
-                        ))}
+        {selectedIndex === 0 ? (
+          <View>
+            <View style={styles.infoSection}>
+              {contact.tags?.length ? (
+                <>
+                  <Text style={styles.subSectionTitle}>Tags</Text>
+                  <View style={styles.tagContainer}>
+                    {contact.tags.map((tag) => (
+                      <View key={tag} style={[styles.tag, { backgroundColor: tagColor(tag) }]}>
+                        <Text style={styles.tagTextWhite}>{tag}</Text>
                       </View>
-                    </>
-                  ) : null}
+                    ))}
+                  </View>
+                </>
+              ) : null}
 
-                  <Text style={styles.subSectionTitle}>Contact info</Text>
-                  {detailsHidden ? (
-                    <Text style={styles.detailsHiddenText}>{detailsHiddenMessage}</Text>
-                  ) : null}
-                  <FlatList
-                    data={contactInfoItems}
-                    keyExtractor={(item) => item.id}
-                    scrollEnabled={false}
-                    contentContainerStyle={styles.contactList}
-                    renderItem={({ item }) => (
-                      <View style={styles.flatInfoRow}>
-                        <Text style={styles.label}>{item.label}</Text>
-                        <Text style={styles.flatValue}>{item.value}</Text>
-                      </View>
-                    )}
+              <Text style={styles.subSectionTitle}>Contact info</Text>
+              {detailsHidden ? (
+                <Text style={styles.detailsHiddenText}>{detailsHiddenMessage}</Text>
+              ) : null}
+              <FlatList
+                data={contactInfoItems}
+                keyExtractor={(item) => item.id}
+                scrollEnabled={false}
+                contentContainerStyle={styles.contactList}
+                renderItem={({ item }) => (
+                  <View style={styles.flatInfoRow}>
+                    <Text style={styles.label}>{item.label}</Text>
+                    <Text style={styles.flatValue}>{item.value}</Text>
+                  </View>
+                )}
+              />
+
+              <View style={styles.lastContactCard}>
+                <View style={styles.lastContactIconWrap}>
+                  <Ionicons name="calendar-outline" size={wp(5.2)} color={theme.colors.primary} />
+                </View>
+                <View style={styles.lastContactCopy}>
+                  <Text style={styles.lastContactLabel}>Last contact</Text>
+                  <Text
+                    style={[
+                      styles.lastContactValue,
+                      !contact.last_contact_date && styles.lastContactValueMuted,
+                    ]}
+                  >
+                    {lastContactSummary}
+                  </Text>
+                </View>
+              </View>
+
+              {person.location ? (
+                <View style={styles.flatInfoRow}>
+                  <Text style={styles.subSectionTitle}>Location</Text>
+                  <Text style={styles.flatValue}>{person.location}</Text>
+                </View>
+              ) : null}
+
+              {(contact.notes || person.notes) ? (
+                <>
+                  <Text style={[styles.subSectionTitle, styles.notesHeading]}>Notes</Text>
+                  <Text style={styles.notesText}>{contact.notes || person.notes}</Text>
+                </>
+              ) : null}
+            </View>
+
+            <View style={styles.mapContainer}>
+              {showMap ? (
+                <MapView
+                  style={styles.map}
+                  region={region}
+                  scrollEnabled={false}
+                  zoomEnabled={false}
+                  rotateEnabled={false}
+                  pitchEnabled={false}
+                >
+                  <Marker coordinate={region} />
+                </MapView>
+              ) : (
+                <View style={styles.mapFallback}>
+                  <Ionicons
+                    name="map-outline"
+                    size={wp(10)}
+                    color={theme.colors.primary}
+                    style={styles.mapFallbackIcon}
                   />
-
-                  <View style={styles.lastContactCard}>
-                    <View style={styles.lastContactIconWrap}>
-                      <Ionicons name="calendar-outline" size={wp(5.2)} color={theme.colors.primary} />
-                    </View>
-                    <View style={styles.lastContactCopy}>
-                      <Text style={styles.lastContactLabel}>Last contact</Text>
-                      <Text
-                        style={[
-                          styles.lastContactValue,
-                          !contact.last_contact_date && styles.lastContactValueMuted,
-                        ]}
-                      >
-                        {lastContactSummary}
-                      </Text>
-                    </View>
-                  </View>
-
-                  {person.location ? (
-                    <View style={styles.flatInfoRow}>
-                      <Text style={styles.subSectionTitle}>Location</Text>
-                      <Text style={styles.flatValue}>{person.location}</Text>
-                    </View>
-                  ) : null}
-
-                  {(contact.notes || person.notes) ? (
-                    <>
-                      <Text style={[styles.subSectionTitle, styles.notesHeading]}>Notes</Text>
-                      <Text style={styles.notesText}>{contact.notes || person.notes}</Text>
-                    </>
-                  ) : null}
+                  <Text style={styles.mapFallbackTitle}>
+                    {!person.location
+                      ? 'No location added'
+                      : isGeocoding
+                        ? 'Finding location...'
+                        : geocodeFailed
+                          ? "Couldn't find this location on the map"
+                          : 'Location'}
+                  </Text>
+                  <Text style={styles.mapFallbackSubtitle}>
+                    {person.location
+                      ? person.location
+                      : detailsHidden
+                        ? detailsHiddenMessage
+                        : 'Add a location when editing this contact to see it here.'}
+                  </Text>
                 </View>
-
-                <View style={styles.mapContainer}>
-                  {person.location && region ? (
-                    <MapView
-                      style={styles.map}
-                      region={region}
-                      scrollEnabled={false}
-                      zoomEnabled={false}
-                      rotateEnabled={false}
-                      pitchEnabled={false}
-                    >
-                      <Marker coordinate={region} />
-                    </MapView>
-                  ) : (
-                    <View style={styles.mapFallback}>
-                      <Ionicons
-                        name="map-outline"
-                        size={wp(10)}
-                        color={theme.colors.primary}
-                        style={styles.mapFallbackIcon}
-                      />
-                      <Text style={styles.mapFallbackTitle}>
-                        {person.location ? 'Finding location...' : 'No location added'}
-                      </Text>
-                      <Text style={styles.mapFallbackSubtitle}>
-                        {person.location
-                          ? person.location
-                          : detailsHidden
-                            ? detailsHiddenMessage
-                            : 'Add a location when editing this contact to see it here.'}
-                      </Text>
-                    </View>
-                  )}
-                </View>
-              </View>
-
-              <View style={[styles.pagerPage, pagerWidth ? { width: pagerWidth } : null]}>
-                <View style={styles.infoSection}>
-                  <View style={styles.interactionsHeaderRow}>
-                    <Text style={styles.subSectionTitle}>Recent interactions</Text>
-                    <CustomButton
-                      title="Log interaction"
-                      variant="outline"
-                      onPress={handleLogInteraction}
-                      style={styles.quickActionButton}
-                      icon={
-                        <Ionicons
-                          name="add-circle-outline"
-                          size={wp(5)}
-                          color={theme.colors.primary}
-                          style={styles.buttonIcon}
-                        />
-                      }
-                    />
-                  </View>
-
-                  {interactions.length > 0 ? (
-                    interactions.map((interaction) => (
-                      <View key={interaction.id} style={styles.interactionCard}>
-                        <View style={styles.interactionHeader}>
-                          <Text style={styles.interactionType}>
-                            {interaction.type_display}
-                            {interaction.is_mirrored && (
-                              <Text style={styles.loggedBy}> (logged by {person.first_name})</Text>
-                            )}
-                          </Text>
-                          <Text style={styles.interactionDate}>
-                            {formatInteractionDate(interaction.date)}
-                          </Text>
-                        </View>
-                        {interaction.notes ? (
-                          <Text style={styles.interactionNotes}>{interaction.notes}</Text>
-                        ) : null}
-                      </View>
-                    ))
-                  ) : (
-                    <Text style={styles.emptyText}>No interactions logged yet</Text>
-                  )}
-                </View>
-              </View>
-            </Animated.View>
+              )}
+            </View>
           </View>
-        </View>
+        ) : (
+          <View>
+            <View style={styles.infoSection}>
+              <View style={styles.interactionsHeaderRow}>
+                <Text style={styles.subSectionTitle}>Recent interactions</Text>
+                <CustomButton
+                  title="Log interaction"
+                  variant="outline"
+                  onPress={handleLogInteraction}
+                  style={styles.quickActionButton}
+                  icon="add-circle-outline"
+                />
+              </View>
+
+              {interactions.length > 0 ? (
+                interactions.map((interaction) => (
+                  <View key={interaction.id} style={styles.interactionCard}>
+                    <View style={styles.interactionHeader}>
+                      <Text style={styles.interactionType}>
+                        {interaction.type_display}
+                        {interaction.is_mirrored && (
+                          <Text style={styles.loggedBy}> (logged by {person.first_name})</Text>
+                        )}
+                      </Text>
+                      <Text style={styles.interactionDate}>
+                        {formatInteractionDate(interaction.date)}
+                      </Text>
+                    </View>
+                    {interaction.notes ? (
+                      <Text style={styles.interactionNotes}>{interaction.notes}</Text>
+                    ) : null}
+                  </View>
+                ))
+              ) : (
+                <Text style={styles.emptyText}>No interactions logged yet</Text>
+              )}
+            </View>
+          </View>
+        )}
 
         <CustomButton
           title="Delete Contact"
@@ -588,20 +548,6 @@ const styles = StyleSheet.create({
   headingTabUnderlineActive: {
     backgroundColor: theme.colors.primary,
   },
-  listSwipeArea: {
-    width: '100%',
-    alignSelf: 'stretch',
-  },
-  pagerViewport: {
-    width: '100%',
-    overflow: 'hidden',
-  },
-  pagerTrack: {
-    flexDirection: 'row',
-  },
-  pagerPage: {
-    flex: 1,
-  },
   infoSection: {
     backgroundColor: theme.colors.card,
     borderRadius: wp(3),
@@ -748,9 +694,6 @@ const styles = StyleSheet.create({
   quickActionButton: {
     minWidth: wp(28),
     paddingVertical: wp(1.5),
-  },
-  buttonIcon: {
-    marginRight: wp(2),
   },
   interactionsHeaderRow: {
     flexDirection: 'row',

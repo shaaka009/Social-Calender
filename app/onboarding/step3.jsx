@@ -106,26 +106,27 @@ const OnboardingStep3 = () => {
         body,
       });
 
-      return true;
+      return { ok: true };
     } catch (error) {
       console.error("Error saving onboarding data:", error);
-      return false;
+      return { ok: false, message: error?.message };
     }
   };
 
   const handleGetStarted = () => {
     withLoading(async () => {
-      const saved = await saveOnboardingData();
-      if (saved) {
-        // Redirect to main app
+      const result = await saveOnboardingData();
+      if (result.ok) {
         goOnce(() => router.replace("/(tabs)"));
       } else {
         Alert.alert(
-          "Error",
-          "Failed to save your profile. You can complete it later from settings.",
+          "Couldn't save your profile",
+          `${result.message || "Something went wrong."}\n\nYou can try again, or continue and finish your profile later from the Profile tab.`,
           [
+            { text: "Try again", onPress: handleGetStarted },
             {
-              text: "Continue Anyway",
+              text: "Continue anyway",
+              style: "cancel",
               onPress: () => goOnce(() => router.replace("/(tabs)")),
             },
           ]
@@ -177,12 +178,12 @@ const OnboardingStep3 = () => {
 
               <View style={styles.featureItem}>
                 <View style={styles.featureIconContainer}>
-                  <Ionicons name="notifications-outline" size={wp(8)} color={theme.colors.primary} />
+                  <Ionicons name="time-outline" size={wp(8)} color={theme.colors.primary} />
                 </View>
                 <View style={styles.featureContent}>
-                  <Text style={styles.featureTitle}>Get Reminders</Text>
+                  <Text style={styles.featureTitle}>Stay in Touch</Text>
                   <Text style={styles.featureDescription}>
-                    Receive notifications when you haven&apos;t contacted someone in a while
+                    See reminders on your Home screen when it&apos;s been a while since you connected with someone
                   </Text>
                 </View>
               </View>

@@ -119,6 +119,8 @@ const VerifyEmail = () => {
                 value={code}
                 onChangeText={(value) => setCode(value.replace(/[^0-9]/g, "").slice(0, 6))}
                 keyboardType="number-pad"
+                textContentType="oneTimeCode"
+                autoComplete="one-time-code"
               />
 
               {error ? <Text style={styles.errorText}>{error}</Text> : null}

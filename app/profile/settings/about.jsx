@@ -28,7 +28,6 @@ const AboutSettingsScreen = () => {
   return (
     <ScreenWrapper>
       <View style={styles.container}>
-        <Text style={styles.title}>About</Text>
 
         <View style={styles.appInfo}>
           <Text style={styles.appName}>{APP_NAME}</Text>
@@ -67,12 +66,6 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingHorizontal: wp(5),
     paddingTop: wp(4),
-  },
-  title: {
-    fontSize: wp(7),
-    fontWeight: "600",
-    color: theme.colors.text,
-    marginBottom: wp(4),
   },
   appInfo: {
     marginBottom: wp(6),

@@ -34,7 +34,10 @@ const DeleteAccountScreen = () => {
       });
       await clearTokens();
       queryClient.clear();
-      goOnce(() => router.replace("/welcome"));
+      goOnce(() => {
+        router.replace("/welcome");
+        Alert.alert("Account deleted", "Your account and all of its data have been permanently deleted.");
+      });
     } catch (err) {
       setError(err.message || "Failed to delete account.");
     }
@@ -44,7 +47,6 @@ const DeleteAccountScreen = () => {
     <LoadingState isLoading={isSubmitting} subtle={true}>
       <ScreenWrapper>
         <View style={styles.container}>
-          <Text style={styles.title}>Delete Account</Text>
           <Text style={styles.description}>
             This will permanently delete your account and all data. Enter your password to confirm.
           </Text>
@@ -55,11 +57,18 @@ const DeleteAccountScreen = () => {
             value={password}
             onChangeText={setPassword}
             secureTextEntry
+            textContentType="password"
+            autoComplete="current-password"
           />
 
           {error ? <Text style={styles.errorText}>{error}</Text> : null}
 
-          <CustomButton title="Delete Account" onPress={handleDelete} disabled={isSubmitting} />
+          <CustomButton
+            title="Delete Account"
+            variant="danger"
+            onPress={handleDelete}
+            loading={isSubmitting}
+          />
           <CustomButton
             title="Cancel"
             onPress={() => goOnce(() => router.back())}
@@ -78,11 +87,6 @@ const styles = StyleSheet.create({
     flex: 1,
     padding: wp(5),
     gap: wp(4),
-  },
-  title: {
-    fontSize: wp(7),
-    fontWeight: "700",
-    color: theme.colors.error,
   },
   description: {
     fontSize: wp(3.8),

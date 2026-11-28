@@ -18,6 +18,11 @@ import { ENDPOINTS } from "../../helpers/api";
 import { wp } from "../../helpers/common";
 import useLoading from "../../helpers/useLoading";
 
+const backToSignIn = () => {
+  if (router.canGoBack()) router.back();
+  else router.replace("/(auth)/signin");
+};
+
 const ForgotPassword = () => {
   const { isLoading, withLoading } = useLoading();
   const [email, setEmail] = useState("");
@@ -178,7 +183,7 @@ const ForgotPassword = () => {
             ) : null}
             <CustomButton
               title="Back to Sign In"
-              onPress={() => router.replace("/(auth)/signin")}
+              onPress={backToSignIn}
               style={styles.button}
             />
           </View>
@@ -205,6 +210,8 @@ const ForgotPassword = () => {
                 onChangeText={setEmail}
                 autoCapitalize="none"
                 keyboardType="email-address"
+                textContentType="username"
+                autoComplete="email"
               />
 
               {error ? <Text style={styles.errorText}>{error}</Text> : null}
@@ -221,7 +228,7 @@ const ForgotPassword = () => {
           <View style={styles.bottomContainer}>
             <CustomButton
               title="Back to Sign In"
-              onPress={() => router.push("/(auth)/signin")}
+              onPress={backToSignIn}
               variant="text"
             />
           </View>

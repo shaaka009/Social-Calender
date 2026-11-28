@@ -3,20 +3,23 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, FlatList, Modal, PanResponder, Pressable, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Animated, FlatList, Modal, PanResponder, Pressable, RefreshControl, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import Toast from 'react-native-root-toast';
+import CustomButton from '../../components/CustomButton';
 import EventCard from '../../components/events/EventCard';
-import LoadingState from '../../components/LoadingState';
+import useTodayISO from '../../components/events/useTodayISO';
+import { eventDetailKey } from '../../components/events/useEventDetail';
 import ScreenWrapper from '../../components/ScreenWrapper';
 import AnimatedTagFilterChip from '../../components/tags/AnimatedTagFilterChip';
+import CreateTagModal from '../../components/tags/CreateTagModal';
 import TagEditModal from '../../components/tags/TagEditModal';
-import { TAG_COLOR_OPTIONS } from '../../constants/tagColors';
 import { theme } from '../../constants/theme';
 import { ENDPOINTS, apiFetch } from '../../helpers/api';
 import { parseDateLocal, wp } from '../../helpers/common';
 import { tagStripStyles } from '../../helpers/tagStripStyles';
+import useRefresh from '../../helpers/useRefresh';
 import { useSubmitGuard } from '../../helpers/useSubmitGuard';
-import { useCreateTag, useTags } from '../../helpers/useTags';
+import { useTags } from '../../helpers/useTags';
 
 const getStart = (e) => (
   parseDateLocal(e?.start_date || e?.date) || new Date(0)
@@ -43,11 +46,18 @@ const formatMonthDayRange = (event) => {
 
 const Events = () => {
   const queryClient = useQueryClient();
-  const { data: events = [], isLoading } = useQuery({
+  const {
+    data: eventsData,
+    isLoading,
+    error: eventsError,
+    refetch: refetchEvents,
+  } = useQuery({
     queryKey: ['events'],
     queryFn: () => apiFetch(ENDPOINTS.EVENTS),
     staleTime: 60 * 1000,
   });
+  const events = useMemo(() => (Array.isArray(eventsData) ? eventsData : []), [eventsData]);
+  const todayIso = useTodayISO();
 
   /* --------------------------------------------------
    * Event type selection (upcoming/past)
@@ -117,14 +127,11 @@ const Events = () => {
    * -------------------------------------------------- */
   const [selectedTags, setSelectedTags] = useState([]);
 
-  const { data: tags = [] } = useTags();
-  const createTagMutation = useCreateTag();
-  const { isSubmitting: isCreatingTag, run: runCreateTag } = useSubmitGuard();
+  const { data: tags = [], refetch: refetchTags } = useTags();
+  const { refreshing, onRefresh } = useRefresh(refetchEvents, refetchTags);
   const { isSubmitting: isBulkDeleting, run: runBulkDelete } = useSubmitGuard();
 
-  const COLOR_OPTIONS = TAG_COLOR_OPTIONS;
   const [modalVisible, setModalVisible] = useState(false);
-  const [newTag, setNewTag] = useState({ name: '', color: COLOR_OPTIONS[0] });
   const [isSelectionMode, setIsSelectionMode] = useState(false);
   const [selectedEventIds, setSelectedEventIds] = useState(() => new Set());
   const [bulkDeleteModalVisible, setBulkDeleteModalVisible] = useState(false);
@@ -159,8 +166,8 @@ const Events = () => {
    * Derived list
    * -------------------------------------------------- */
   const eventsByType = useMemo(() => {
+    const today = parseDateLocal(todayIso);
     const buildEventsForType = (typeIndex) => {
-      const today = new Date(new Date().setHours(0, 0, 0, 0));
       const timeFilteredEvents = events.filter(event => {
         const eventEndDate = getEnd(event);
         return typeIndex === 0 ? eventEndDate >= today : eventEndDate < today;
@@ -187,7 +194,7 @@ const Events = () => {
     };
 
     return [buildEventsForType(0), buildEventsForType(1)];
-  }, [events, selectedTags]);
+  }, [events, selectedTags, todayIso]);
 
   const getEventId = useCallback((event) => (
     event?.id != null ? String(event.id) : null
@@ -200,7 +207,7 @@ const Events = () => {
     const upcomingEvents = eventsByType[0] || [];
     if (upcomingEvents.length === 0) return [];
 
-    const today = getStartOfDay(new Date());
+    const today = parseDateLocal(todayIso);
     const endOfWeek = getEndOfWeek(today);
     const endOfMonth = getEndOfMonth(today);
 
@@ -239,12 +246,12 @@ const Events = () => {
         ...sectionEvents.map((event) => ({ type: 'event', key: `event-${event.id}`, event })),
       ];
     });
-  }, [eventsByType]);
+  }, [eventsByType, todayIso]);
   const pastListItems = useMemo(() => {
     const pastEvents = eventsByType[1] || [];
     if (pastEvents.length === 0) return [];
 
-    const today = getStartOfDay(new Date());
+    const today = parseDateLocal(todayIso);
     const lastWeekStart = new Date(today);
     lastWeekStart.setDate(lastWeekStart.getDate() - 7);
     const lastMonthStart = new Date(today);
@@ -281,7 +288,7 @@ const Events = () => {
         ...sectionEvents.map((event) => ({ type: 'event', key: `event-${event.id}`, event })),
       ];
     });
-  }, [eventsByType]);
+  }, [eventsByType, todayIso]);
 
   const selectedCount = selectedEventIds.size;
   const modalTargetIds = useMemo(
@@ -399,6 +406,7 @@ const Events = () => {
       results.forEach((result, index) => {
         if (result.status === 'fulfilled') {
           deletedCount += 1;
+          queryClient.removeQueries({ queryKey: eventDetailKey(idsToDelete[index]) });
         } else {
           failedIds.push(idsToDelete[index]);
         }
@@ -491,6 +499,71 @@ const Events = () => {
     item.key || item.id?.toString() || `list-item-${index}`
   ), []);
 
+  const clearTagFilters = useCallback(() => setSelectedTags([]), []);
+
+  const renderEmptyState = (pageIndex) => {
+    if (isLoading) {
+      return (
+        <View style={styles.emptyState}>
+          <ActivityIndicator color={theme.colors.primary} accessibilityLabel="Loading events" />
+        </View>
+      );
+    }
+    if (eventsError && !eventsData) {
+      return (
+        <View style={styles.emptyState}>
+          <Text style={styles.emptyText}>Couldn&apos;t load events</Text>
+          <Text style={styles.emptySubtext}>
+            {eventsError.message || 'Something went wrong. Please try again.'}
+          </Text>
+          <CustomButton
+            title="Try again"
+            variant="outline"
+            onPress={() => refetchEvents()}
+            style={styles.emptyButton}
+          />
+        </View>
+      );
+    }
+    if (selectedTags.length > 0) {
+      return (
+        <View style={styles.emptyState}>
+          <Text style={styles.emptyText}>No events match these tags</Text>
+          <CustomButton
+            title="Clear filters"
+            variant="outline"
+            onPress={clearTagFilters}
+            style={styles.emptyButton}
+          />
+        </View>
+      );
+    }
+    if (pageIndex === 1) {
+      return (
+        <View style={styles.emptyState}>
+          <Text style={styles.emptyText}>No past events</Text>
+          <Text style={styles.emptySubtext}>Events you&apos;ve had will show up here</Text>
+        </View>
+      );
+    }
+    return (
+      <View style={styles.emptyState}>
+        <Text style={styles.emptyText}>No upcoming events</Text>
+        <Text style={styles.emptySubtext}>
+          {events.length === 0
+            ? 'Add your first event to start tracking important dates'
+            : 'Add an event to see it here'}
+        </Text>
+        <CustomButton
+          title="Add event"
+          icon="add"
+          onPress={() => router.push('/events/new')}
+          style={styles.emptyButton}
+        />
+      </View>
+    );
+  };
+
   return (
     <ScreenWrapper>
       <View style={styles.container}>
@@ -504,6 +577,9 @@ const Events = () => {
                 style={styles.selectionActionButton}
                 onPress={handleExitSelectionMode}
                 disabled={isBulkDeleting}
+                accessibilityRole="button"
+                accessibilityLabel="Cancel selection"
+                hitSlop={8}
               >
                 <Text style={styles.selectionActionText}>Cancel</Text>
               </TouchableOpacity>
@@ -514,6 +590,9 @@ const Events = () => {
                 ]}
                 onPress={openBulkDeleteModal}
                 disabled={selectedCount === 0 || isBulkDeleting}
+                accessibilityRole="button"
+                accessibilityLabel={`Delete ${selectedCount} selected event${selectedCount === 1 ? '' : 's'}`}
+                accessibilityState={{ disabled: selectedCount === 0 || isBulkDeleting }}
               >
                 <Ionicons name="trash-outline" size={wp(5)} color="#fff" />
                 <Text style={styles.selectionDeleteText}>
@@ -525,6 +604,9 @@ const Events = () => {
             <TouchableOpacity
               style={styles.actionButton}
               onPress={handleEnterSelectionMode}
+              accessibilityRole="button"
+              accessibilityLabel="Select events to delete"
+              hitSlop={8}
             >
               <Ionicons
                 name="trash-outline"
@@ -538,7 +620,7 @@ const Events = () => {
 
       {/* Event type selector */}
       <View style={styles.segmentContainer}>
-        <View style={styles.headingTabs}>
+        <View style={styles.headingTabs} accessibilityRole="tablist">
           {eventTypes.map((type, index) => {
             const isActive = index === selectedIndex;
             return (
@@ -546,6 +628,9 @@ const Events = () => {
                 key={type}
                 style={styles.headingTab}
                 onPress={() => snapToIndex(index)}
+                accessibilityRole="tab"
+                accessibilityLabel={`${type} events`}
+                accessibilityState={{ selected: isActive }}
               >
                 <Text style={[styles.headingTabText, isActive && styles.headingTabTextActive]}>
                   {type}
@@ -559,7 +644,13 @@ const Events = () => {
 
       {/* Tag filter strip */}
       <View style={styles.tagStrip}>
-        <Pressable style={styles.plusButton} onPress={() => setModalVisible(true)}>
+        <Pressable
+          style={styles.plusButton}
+          onPress={() => setModalVisible(true)}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel="Create tag"
+        >
           <Ionicons name="add" size={wp(5)} color="#fff" />
         </Pressable>
 
@@ -619,55 +710,7 @@ const Events = () => {
         onAfterChange={handleTagFilterAfterEdit}
       />
 
-      {/* Create Tag Modal */}
-      <Modal
-        visible={modalVisible}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setModalVisible(false)}
-      >
-        <View style={styles.modalBackdrop}>
-          <View style={styles.modalContent}>
-            <Text style={styles.modalTitle}>Create Tag</Text>
-            <TextInput
-              style={styles.modalInput}
-              placeholder="Tag name"
-              value={newTag.name}
-              onChangeText={(text) => setNewTag((prev) => ({ ...prev, name: text }))}
-            />
-            <View style={styles.colorsRow}>
-              {COLOR_OPTIONS.map((c) => (
-                <Pressable
-                  key={c}
-                  style={[styles.colorDot, { backgroundColor: c }, newTag.color === c && styles.colorDotSelected]}
-                  onPress={() => setNewTag((prev) => ({ ...prev, color: c }))}
-                />
-              ))}
-            </View>
-            <View style={styles.modalActions}>
-              <Pressable style={styles.modalBtn} onPress={() => setModalVisible(false)}>
-                <Text style={styles.cancelText}>Cancel</Text>
-              </Pressable>
-              <Pressable
-                style={styles.modalBtn}
-                onPress={() => {
-                  if (!newTag.name.trim()) return;
-                  runCreateTag(async () => {
-                    await createTagMutation.mutateAsync(newTag);
-                    setModalVisible(false);
-                    setNewTag({ name: '', color: COLOR_OPTIONS[0] });
-                  });
-                }}
-                disabled={isCreatingTag}
-              >
-                <Text style={[styles.saveText, isCreatingTag && { opacity: 0.5 }]}>
-                  {isCreatingTag ? 'Saving…' : 'Save'}
-                </Text>
-              </Pressable>
-            </View>
-          </View>
-        </View>
-      </Modal>
+      <CreateTagModal visible={modalVisible} onClose={() => setModalVisible(false)} />
       </View>
 
       <View
@@ -679,51 +722,47 @@ const Events = () => {
           pagerTranslateX.setValue(-selectedIndex * nextWidth);
         }}
       >
-        <LoadingState isLoading={isLoading}>
-          <View style={styles.pagerViewport}>
-            <Animated.View
-              {...panResponder.panHandlers}
-              style={[
-                styles.pagerTrack,
-                {
-                  width: pagerWidth ? pagerWidth * eventTypes.length : '200%',
-                  transform: [{ translateX: pagerTranslateX }],
-                },
-              ]}
-            >
-              {eventTypes.map((_, pageIndex) => {
-                const currentPageEvents = eventsByType[pageIndex] || [];
-                const currentPageData = pageIndex === 0 ? upcomingListItems : pastListItems;
-                return (
-                  <View
-                    key={`events-page-${pageIndex}`}
-                    style={[styles.pagerPage, pagerWidth ? { width: pagerWidth } : null]}
-                  >
-                    {currentPageEvents.length > 0 ? (
-                      <FlatList
-                        data={currentPageData}
-                        keyExtractor={eventKeyExtractor}
-                        renderItem={renderEventItem}
-                        contentContainerStyle={styles.listContent}
-                        removeClippedSubviews
-                        initialNumToRender={8}
-                        maxToRenderPerBatch={8}
-                        windowSize={7}
+        <View style={styles.pagerViewport}>
+          <Animated.View
+            {...panResponder.panHandlers}
+            style={[
+              styles.pagerTrack,
+              {
+                width: pagerWidth ? pagerWidth * eventTypes.length : '200%',
+                transform: [{ translateX: pagerTranslateX }],
+              },
+            ]}
+          >
+            {eventTypes.map((_, pageIndex) => {
+              const currentPageData = pageIndex === 0 ? upcomingListItems : pastListItems;
+              return (
+                <View
+                  key={`events-page-${pageIndex}`}
+                  style={[styles.pagerPage, pagerWidth ? { width: pagerWidth } : null]}
+                >
+                  <FlatList
+                    data={currentPageData}
+                    keyExtractor={eventKeyExtractor}
+                    renderItem={renderEventItem}
+                    contentContainerStyle={styles.listContent}
+                    ListEmptyComponent={renderEmptyState(pageIndex)}
+                    refreshControl={(
+                      <RefreshControl
+                        refreshing={refreshing}
+                        onRefresh={onRefresh}
+                        tintColor={theme.colors.primary}
                       />
-                    ) : !isLoading && (
-                      <View style={styles.emptyState}>
-                        <Text style={styles.emptyText}>No events yet</Text>
-                        <Text style={styles.emptySubtext}>
-                          Add your first event to start tracking important dates
-                        </Text>
-                      </View>
                     )}
-                  </View>
-                );
-              })}
-            </Animated.View>
-          </View>
-        </LoadingState>
+                    removeClippedSubviews
+                    initialNumToRender={8}
+                    maxToRenderPerBatch={8}
+                    windowSize={7}
+                  />
+                </View>
+              );
+            })}
+          </Animated.View>
+        </View>
       </View>
       </View>
 
@@ -859,23 +898,6 @@ const styles = StyleSheet.create({
     fontSize: wp(3.5),
     fontWeight: '600',
   },
-  badge: {
-    backgroundColor: theme.colors.error,
-    borderRadius: wp(4),
-    minWidth: wp(4),
-    height: wp(4),
-    alignItems: 'center',
-    justifyContent: 'center',
-    position: 'absolute',
-    top: -wp(1),
-    right: -wp(1),
-    paddingHorizontal: wp(1),
-  },
-  badgeText: {
-    color: '#fff',
-    fontSize: wp(3),
-    fontWeight: '600',
-  },
   segmentContainer: {
     paddingTop: wp(2),
   },
@@ -972,18 +994,6 @@ const styles = StyleSheet.create({
   pagerPage: {
     flex: 1,
   },
-  monthSection: {
-    marginBottom: wp(6),
-  },
-  monthTitle: {
-    fontSize: wp(4.5),
-    fontWeight: '600',
-    color: theme.colors.text,
-    marginBottom: wp(3),
-  },
-  eventList: {
-    gap: wp(3),
-  },
   emptyState: {
     alignItems: 'center',
     justifyContent: 'flex-start',
@@ -1025,29 +1035,6 @@ const styles = StyleSheet.create({
     marginBottom: wp(3),
     color: theme.colors.text,
   },
-  modalInput: {
-    backgroundColor: theme.colors.backgroundSecondary,
-    borderRadius: wp(2),
-    padding: wp(3),
-    marginBottom: wp(3),
-    color: theme.colors.text,
-  },
-  colorsRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: wp(2),
-    marginBottom: wp(4),
-  },
-  colorDot: {
-    width: wp(7),
-    height: wp(7),
-    borderRadius: wp(3.5),
-    borderWidth: 2,
-    borderColor: 'transparent',
-  },
-  colorDotSelected: {
-    borderColor: theme.colors.text,
-  },
   modalActions: {
     flexDirection: 'row',
     justifyContent: 'flex-end',
@@ -1060,11 +1047,6 @@ const styles = StyleSheet.create({
   cancelText: {
     color: theme.colors.text,
     fontSize: wp(4),
-  },
-  saveText: {
-    color: theme.colors.primary,
-    fontSize: wp(4),
-    fontWeight: '600',
   },
   deleteText: {
     color: theme.colors.error,

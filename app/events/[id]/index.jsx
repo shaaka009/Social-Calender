@@ -1,79 +1,53 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import React from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import CustomButton from '../../../components/CustomButton';
-import LoadingState from '../../../components/LoadingState';
+import useEventDetail, { isVirtualEventId } from '../../../components/events/useEventDetail';
+import ScreenState from '../../../components/ScreenState';
 import ScreenWrapper from '../../../components/ScreenWrapper';
 import { EVENT_TYPES } from '../../../constants/eventTypes';
 import { theme } from '../../../constants/theme';
-import { ENDPOINTS, apiFetch } from '../../../helpers/api';
 import { parseDateLocal, wp } from '../../../helpers/common';
 import useContacts from '../../../helpers/useContacts';
+
+const personName = (person) => (
+  `${person?.first_name || ''} ${person?.last_name || ''}`.trim() || person?.email || 'Unknown'
+);
 
 const EventDetailsScreen = () => {
   const { id } = useLocalSearchParams();
   const eventId = Array.isArray(id) ? id[0] : id;
-  const queryClient = useQueryClient();
-  const isVirtualBirthdayEvent = eventId?.startsWith('virtual-birthday-');
 
-  const getCachedEventById = React.useCallback((targetEventId) => {
-    if (!targetEventId) return null;
-    const normalizedTargetId = String(targetEventId);
+  const { data: event, isLoading, error, refetch } = useEventDetail(eventId);
 
-    const eventsCache = queryClient.getQueryData(['events']);
-    if (Array.isArray(eventsCache)) {
-      const fromEvents = eventsCache.find((candidate) => String(candidate.id) === normalizedTargetId);
-      if (fromEvents) return fromEvents;
-    }
+  const hasPeople = Boolean(event?.people?.length || event?.person);
+  const { data: contacts = [] } = useContacts({ enabled: hasPeople });
 
-    const dashboardCache = queryClient.getQueryData(['dashboard']);
-    const dashboardEvents = dashboardCache?.events;
-    if (Array.isArray(dashboardEvents)) {
-      const fromDashboard = dashboardEvents.find((candidate) => String(candidate.id) === normalizedTargetId);
-      if (fromDashboard) return fromDashboard;
-    }
-
-    return null;
-  }, [queryClient]);
-
-  const { data: event, isLoading } = useQuery({
-    queryKey: ['event', eventId],
-    queryFn: async () => {
-      const cachedEvent = getCachedEventById(eventId);
-      if (cachedEvent) {
-        return cachedEvent;
-      }
-
-      if (isVirtualBirthdayEvent) {
-        const events = await apiFetch(ENDPOINTS.EVENTS);
-        queryClient.setQueryData(['events'], events);
-        return events.find((candidate) => String(candidate.id) === String(eventId)) || null;
-      }
-      return apiFetch(`${ENDPOINTS.EVENTS}${eventId}/`);
-    },
-    enabled: Boolean(eventId),
-    staleTime: 60 * 1000,
-  });
-
-  // Fetch user's contacts to resolve connection IDs for associated people
-  const { data: contacts = [] } = useContacts({
-    enabled: Boolean(event?.people?.length),
-  });
-
-  // Helper: map of personId -> connectionId
   const connectionByPersonId = React.useMemo(() => {
     const map = {};
     contacts.forEach((conn) => {
-      map[conn.target.id] = conn.id;
+      if (conn?.target?.id != null) map[conn.target.id] = conn;
     });
     return map;
   }, [contacts]);
 
-  if (isLoading || !event) {
-    return <LoadingState />;
+  if (isLoading) {
+    return <ScreenState loading title="Event Details" />;
   }
+  if (error && (error.status === 404 || !event)) {
+    return error.status === 404
+      ? <ScreenState message="This event no longer exists." title="Event Details" />
+      : <ScreenState error={error} onRetry={refetch} title="Event Details" />;
+  }
+  if (!event) {
+    return <ScreenState message="This event no longer exists." title="Event Details" />;
+  }
+
+  const isImmutable = Boolean(event.is_virtual) || isVirtualEventId(eventId);
+  const people = Array.isArray(event.people) ? event.people.filter((p) => p?.id != null) : [];
+  const showPersonRow = Boolean(event.person) && !people.some((p) => p.id === event.person.id);
+  const displayNameFor = (person) => connectionByPersonId[person.id]?.nickname || personName(person);
 
   // Format start/end dates into a nice string respecting birthday (no year) logic
   const formatDate = (ev) => {
@@ -99,11 +73,17 @@ const EventDetailsScreen = () => {
     <ScreenWrapper>
       {/* Header */}
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
+        <TouchableOpacity
+          onPress={() => router.back()}
+          style={styles.backBtn}
+          accessibilityRole="button"
+          accessibilityLabel="Go back"
+          hitSlop={8}
+        >
           <Text style={styles.backText}>← Back</Text>
         </TouchableOpacity>
         <Text style={styles.title}>Event Details</Text>
-        {!event.is_virtual ? (
+        {!isImmutable ? (
           <CustomButton
             title="Edit"
             variant="text"
@@ -146,12 +126,16 @@ const EventDetailsScreen = () => {
         {/* Basic Info */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Event Information</Text>
-          <InfoRow label="Title" value={event.title} />
           <InfoRow label="Date(s)" value={formatDate(event)} />
-          {event.person && (
-            <InfoRow 
-              label="Associated Contact" 
-              value={`${event.person.first_name} ${event.person.last_name}`} 
+          {showPersonRow && (
+            <InfoRow
+              label="Associated Contact"
+              value={displayNameFor(event.person)}
+              onPress={
+                connectionByPersonId[event.person.id]
+                  ? () => router.push(`/contacts/${connectionByPersonId[event.person.id].id}`)
+                  : undefined
+              }
             />
           )}
         </View>
@@ -164,7 +148,7 @@ const EventDetailsScreen = () => {
           </View>
         )}
 
-        {event.is_virtual ? (
+        {isImmutable ? (
           <View style={styles.section}>
             <Text style={styles.notes}>
               This birthday is auto-generated from the contact&apos;s birthday. Edit it from the contact profile.
@@ -173,20 +157,23 @@ const EventDetailsScreen = () => {
         ) : null}
 
         {/* People */}
-        {event.people?.length ? (
+        {people.length ? (
           <View style={styles.section}>
             <Text style={styles.sectionTitle}>People</Text>
             <View style={styles.peopleContainer}>
-              {event.people.map((p) => {
-                const connId = connectionByPersonId[p.id];
+              {people.map((p) => {
+                const connId = connectionByPersonId[p.id]?.id;
                 const ChipComponent = connId ? TouchableOpacity : View;
+                const name = displayNameFor(p);
                 return (
                   <ChipComponent
                     key={p.id}
                     style={styles.personChip}
                     onPress={connId ? () => router.push(`/contacts/${connId}`) : undefined}
+                    accessibilityRole={connId ? 'button' : undefined}
+                    accessibilityLabel={connId ? `View ${name}` : undefined}
                   >
-                    <Text style={styles.personChipText}>{`${p.first_name} ${p.last_name}`.trim()}</Text>
+                    <Text style={styles.personChipText}>{name}</Text>
                   </ChipComponent>
                 );
               })}
@@ -209,7 +196,7 @@ const EventDetailsScreen = () => {
         ) : null}
 
         {/* Delete Button */}
-        {!event.is_virtual ? (
+        {!isImmutable ? (
           <CustomButton
             title="Delete Event"
             variant="text"
@@ -223,12 +210,19 @@ const EventDetailsScreen = () => {
   );
 };
 
-const InfoRow = ({ label, value }) => (
-  <View style={styles.infoRow}>
-    <Text style={styles.label}>{label}</Text>
-    <Text style={styles.value}>{value}</Text>
-  </View>
-);
+const InfoRow = ({ label, value, onPress }) => {
+  const Row = onPress ? TouchableOpacity : View;
+  return (
+    <Row
+      style={styles.infoRow}
+      onPress={onPress}
+      accessibilityRole={onPress ? 'button' : undefined}
+    >
+      <Text style={styles.label}>{label}</Text>
+      <Text style={[styles.value, onPress && styles.valueLink]}>{value}</Text>
+    </Row>
+  );
+};
 
 const styles = StyleSheet.create({
   header: {
@@ -299,18 +293,13 @@ const styles = StyleSheet.create({
     color: theme.colors.text,
     fontWeight: '500',
   },
+  valueLink: {
+    color: theme.colors.primary,
+  },
   notes: {
     fontSize: wp(4),
     color: theme.colors.text,
     lineHeight: wp(6),
-  },
-  actions: {
-    flexDirection: 'row',
-    gap: wp(3),
-    marginTop: wp(4),
-  },
-  button: {
-    flex: 1,
   },
   deleteButton: {
     alignSelf: 'center',

@@ -1,11 +1,12 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import React, { useState } from 'react';
-import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Calendar } from 'react-native-calendars';
 import { EVENT_TYPES } from '../../constants/eventTypes';
 import { theme } from '../../constants/theme';
-import { wp } from '../../helpers/common';
+import { parseDateLocal, wp } from '../../helpers/common';
+import useTodayISO from '../events/useTodayISO';
 import {
   buildEventsByDate,
   buildMarkedDates,
@@ -72,7 +73,7 @@ const EventPreview = ({ event, onPress }) => (
       <View style={styles.eventDetails}>
         {event.person && (
           <Text style={styles.eventPerson} numberOfLines={1}>
-            {event.person.first_name} {event.person.last_name}
+            {`${event.person.first_name || ''} ${event.person.last_name || ''}`.trim()}
           </Text>
         )}
         {event.tags && event.tags.length > 0 && (
@@ -92,7 +93,7 @@ const EventPreview = ({ event, onPress }) => (
   </Pressable>
 );
 
-const CalendarPreview = ({ events = [], isLoading = false, error = null }) => {
+const CalendarPreview = ({ events = [] }) => {
   const [selectedDate, setSelectedDate] = useState(null);
   const [showEventModal, setShowEventModal] = useState(false);
   const [activeYear, setActiveYear] = useState(new Date().getFullYear());
@@ -101,7 +102,7 @@ const CalendarPreview = ({ events = [], isLoading = false, error = null }) => {
   }, []);
 
   const getDateStr = (event) => event?.start_date || event?.date || null;
-  const todayIsoDate = React.useMemo(() => new Date().toISOString().split('T')[0], []);
+  const todayIsoDate = useTodayISO();
 
   const validEvents = React.useMemo(
     () => events.filter((event) => getEventRange(event)),
@@ -123,7 +124,7 @@ const CalendarPreview = ({ events = [], isLoading = false, error = null }) => {
 
     recurringBirthdaySources.forEach((event) => {
       const dateStr = getDateStr(event);
-      const [_, rawMonth, rawDay] = dateStr.split('-').map(Number);
+      const [, rawMonth, rawDay] = dateStr.split('-').map(Number);
       if (!rawMonth || !rawDay) return;
 
       const personKey = event.person_id || event.person?.id || event.id;
@@ -192,7 +193,7 @@ const CalendarPreview = ({ events = [], isLoading = false, error = null }) => {
     const dayPills = multiDayPillsByDate[dateString] || [];
     const hasRange = dayPills.length > 0;
     const hasPillStartTitle = dayPills.some((pill) => pill.isStart && Boolean(pill.title));
-    const weekDayIndex = new Date(`${dateString}T00:00:00`).getDay();
+    const weekDayIndex = parseDateLocal(dateString)?.getDay() ?? 0;
     const overlayZIndex = 100 - weekDayIndex;
     const utcDateForCell = parseIsoDateUtc(dateString);
     const dayOfWeekUtc = utcDateForCell ? utcDateForCell.getUTCDay() : 0;
@@ -358,26 +359,10 @@ const CalendarPreview = ({ events = [], isLoading = false, error = null }) => {
     );
   }, [eventsByDate, handleCalendarDayPress, multiDayPillsByDate, todayIsoDate]);
 
-  if (error) {
-    return (
-      <View style={styles.container}>
-        <Text style={styles.title}>Calendar</Text>
-        <View style={styles.errorContainer}>
-          <Text style={styles.errorText}>Failed to load events. Please try again later.</Text>
-        </View>
-      </View>
-    );
-  }
-
   return (
     <View style={styles.container}>
       <Text style={styles.title}>Calendar</Text>
-      {isLoading ? (
-        <View style={styles.loadingContainer}>
-          <ActivityIndicator color={theme.colors.primary} />
-        </View>
-      ) : (
-        <View style={styles.calendarWrapper}>
+      <View style={styles.calendarWrapper}>
           <Calendar
             style={styles.calendar}
             theme={{
@@ -435,9 +420,8 @@ const CalendarPreview = ({ events = [], isLoading = false, error = null }) => {
             }}
           />
           <View style={styles.calendarBottomSpacer} />
-        </View>
-      )}
-      {calendarEvents.length === 0 && !isLoading && (
+      </View>
+      {calendarEvents.length === 0 && (
         <Text style={styles.emptyText}>No upcoming events</Text>
       )}
 
@@ -449,18 +433,22 @@ const CalendarPreview = ({ events = [], isLoading = false, error = null }) => {
         onRequestClose={closeEventModal}
         onDismiss={() => setSelectedDate(null)}
       >
-        <Pressable 
+        <Pressable
           style={styles.modalOverlay}
           onPress={closeEventModal}
+          accessibilityLabel="Close"
         >
-          <View style={styles.modalContent}>
+          <Pressable style={styles.modalContent} onPress={() => {}} accessible={false}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>
-                Events on {selectedDate ? new Date(`${selectedDate}T00:00:00`).toLocaleDateString() : ''}
+              <Text style={styles.modalTitle} accessibilityRole="header">
+                Events on {parseDateLocal(selectedDate)?.toLocaleDateString() ?? ''}
               </Text>
-              <Pressable 
+              <Pressable
                 onPress={closeEventModal}
                 style={styles.modalCloseButton}
+                hitSlop={8}
+                accessibilityRole="button"
+                accessibilityLabel="Close"
               >
                 <Ionicons name="close" size={wp(6)} color={theme.colors.textLight} />
               </Pressable>
@@ -477,7 +465,7 @@ const CalendarPreview = ({ events = [], isLoading = false, error = null }) => {
                 />
               ))}
             </ScrollView>
-          </View>
+          </Pressable>
         </Pressable>
       </Modal>
     </View>
@@ -663,22 +651,6 @@ const styles = StyleSheet.create({
     left: '50%',
     marginLeft: -(DOT_SIZE / 2),
     zIndex: 1,
-  },
-  loadingContainer: {
-    height: wp(80),
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  errorContainer: {
-    height: wp(40),
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: wp(4),
-  },
-  errorText: {
-    color: theme.colors.error,
-    textAlign: 'center',
-    fontSize: wp(4),
   },
   emptyText: {
     textAlign: 'center',

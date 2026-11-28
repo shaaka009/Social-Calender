@@ -38,7 +38,7 @@ const OnboardingStep2 = () => {
       if (!result.canceled) {
         setProfilePicture(result.assets[0].uri);
       }
-    } catch (error) {
+    } catch {
       Alert.alert("Error", "Failed to pick image");
     }
   };
@@ -53,7 +53,7 @@ const OnboardingStep2 = () => {
             profile_picture: profilePicture || "",
           },
         });
-      } catch (err) {
+      } catch {
         Alert.alert("Error", "Failed to proceed to next step");
       }
     });

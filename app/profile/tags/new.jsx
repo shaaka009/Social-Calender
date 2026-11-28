@@ -34,7 +34,7 @@ const NewTagScreen = () => {
   return (
     <ScreenWrapper>
       <View style={styles.headerRow}>
-        <TouchableOpacity style={styles.backButton} onPress={() => goOnce(() => router.back())} disabled={busy} accessibilityLabel="Go back">
+        <TouchableOpacity style={styles.backButton} onPress={() => goOnce(() => router.back())} disabled={busy} hitSlop={8} accessibilityRole="button" accessibilityLabel="Go back">
           <Ionicons name="chevron-back" size={wp(7)} color={theme.colors.text} />
         </TouchableOpacity>
         <Text style={styles.title}>New tag</Text>

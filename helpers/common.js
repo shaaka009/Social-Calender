@@ -35,6 +35,20 @@ export const parseDateLocal = (dateStr) => {
   return date;
 };
 
+/** Today's date as YYYY-MM-DD in the device's timezone (never UTC). */
+export const todayLocalISO = () => formatDateLocal(new Date());
+
+/**
+ * Whole calendar days from `dateStr` (YYYY-MM-DD) to today, local time.
+ * Positive when the date is in the past. Returns null for missing/invalid input.
+ */
+export const daysSinceLocal = (dateStr) => {
+  const date = parseDateLocal(dateStr);
+  if (!date || date.noYear) return null;
+  const today = parseDateLocal(todayLocalISO());
+  return Math.round((today - date) / 86400000);
+};
+
 export const formatDateForDisplay = (dateStr) => {
   if (!dateStr) return '';
   const date = parseDateLocal(dateStr);

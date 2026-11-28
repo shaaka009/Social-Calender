@@ -2,34 +2,33 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import React, { useCallback, useMemo, useState } from 'react';
-import { FlatList, Modal, Pressable, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import CustomButton from '../../components/CustomButton';
 import ScreenWrapper from '../../components/ScreenWrapper';
 import ContactCard from '../../components/contacts/ContactCard';
 import AnimatedTagFilterChip from '../../components/tags/AnimatedTagFilterChip';
+import CreateTagModal from '../../components/tags/CreateTagModal';
 import TagEditModal from '../../components/tags/TagEditModal';
-import { TAG_COLOR_OPTIONS } from '../../constants/tagColors';
 import { theme } from '../../constants/theme';
 import { wp } from '../../helpers/common';
 import { tagStripStyles } from '../../helpers/tagStripStyles';
 import useContactRequests from '../../helpers/useContactRequests';
 import useContacts from '../../helpers/useContacts';
-import { useSubmitGuard } from '../../helpers/useSubmitGuard';
-import { useCreateTag, useTags } from '../../helpers/useTags';
+import useRefresh from '../../helpers/useRefresh';
+import { useTags } from '../../helpers/useTags';
 
 const Contacts = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedTags, setSelectedTags] = useState([]);
-  const COLOR_OPTIONS = TAG_COLOR_OPTIONS;
   const [modalVisible, setModalVisible] = useState(false);
-  const [newTag, setNewTag] = useState({ name: '', color: COLOR_OPTIONS[0] });
   const [tagEditVisible, setTagEditVisible] = useState(false);
   const [tagEditTarget, setTagEditTarget] = useState(null);
 
-  const { data: contacts = [] } = useContacts();
+  const { data: contacts = [], isLoading, isError, error, refetch } = useContacts();
   const { data: tags = [] } = useTags();
-  const createTagMutation = useCreateTag();
-  const { isSubmitting: isCreatingTag, run: runCreateTag } = useSubmitGuard();
   const { pendingCount } = useContactRequests();
+  // useContactRequests reads the same ['connections'] query, so one refetch covers both.
+  const { refreshing, onRefresh } = useRefresh(refetch);
 
   const allTags = tags;
 
@@ -67,14 +66,59 @@ const Contacts = () => {
     router.push(`/contacts/${contact.id}`);
   }, []);
 
-  const handleSaveTag = useCallback(() => {
-    if (!newTag.name.trim()) return;
-    runCreateTag(async () => {
-      await createTagMutation.mutateAsync(newTag);
-      setModalVisible(false);
-      setNewTag({ name: '', color: COLOR_OPTIONS[0] });
-    });
-  }, [COLOR_OPTIONS, createTagMutation, newTag, runCreateTag]);
+  const hasAcceptedContacts = useMemo(
+    () => contacts.some((c) => c.status === 'accepted'),
+    [contacts]
+  );
+  const hasFilters = searchQuery.trim() !== '' || selectedTags.length > 0;
+
+  const clearFilters = useCallback(() => {
+    setSearchQuery('');
+    setSelectedTags([]);
+  }, []);
+
+  const renderEmpty = () => {
+    if (isLoading) {
+      return (
+        <View style={styles.emptyState}>
+          <ActivityIndicator size="large" color={theme.colors.primary} accessibilityLabel="Loading contacts" />
+        </View>
+      );
+    }
+    if (isError && contacts.length === 0) {
+      return (
+        <View style={styles.emptyState}>
+          <Ionicons name="cloud-offline-outline" size={wp(11)} color={theme.colors.textLight} />
+          <Text style={styles.emptyTitle}>Couldn&apos;t load contacts</Text>
+          <Text style={styles.emptyText}>{error?.message || 'Something went wrong. Please try again.'}</Text>
+          <CustomButton title="Try again" variant="outline" onPress={() => refetch()} style={styles.emptyButton} />
+        </View>
+      );
+    }
+    if (hasAcceptedContacts && hasFilters) {
+      return (
+        <View style={styles.emptyState}>
+          <Ionicons name="search-outline" size={wp(11)} color={theme.colors.textLight} />
+          <Text style={styles.emptyTitle}>No contacts match</Text>
+          <Text style={styles.emptyText}>Try a different name or tag.</Text>
+          <CustomButton title="Clear filters" variant="outline" onPress={clearFilters} style={styles.emptyButton} />
+        </View>
+      );
+    }
+    return (
+      <View style={styles.emptyState}>
+        <Ionicons name="people-outline" size={wp(11)} color={theme.colors.textLight} />
+        <Text style={styles.emptyTitle}>No contacts yet</Text>
+        <Text style={styles.emptyText}>Add the people you want to keep in touch with.</Text>
+        <CustomButton
+          title="Add your first contact"
+          icon="person-add-outline"
+          onPress={() => router.push('/contacts/new')}
+          style={styles.emptyButton}
+        />
+      </View>
+    );
+  };
 
   const handleTagFilterAfterEdit = useCallback(
     (updated) => {
@@ -95,7 +139,13 @@ const Contacts = () => {
 
   const renderTags = useCallback(() => (
     <View style={styles.tagStrip}>
-      <Pressable style={styles.plusButton} onPress={() => setModalVisible(true)}>
+      <Pressable
+        style={styles.plusButton}
+        onPress={() => setModalVisible(true)}
+        hitSlop={8}
+        accessibilityRole="button"
+        accessibilityLabel="Create tag"
+      >
         <Ionicons name="add" size={wp(5)} color="#fff" />
       </Pressable>
 
@@ -144,48 +194,7 @@ const Contacts = () => {
         )}
       </View>
 
-      {/* Create Tag Modal */}
-      <Modal
-        visible={modalVisible}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setModalVisible(false)}
-      >
-        <View style={styles.modalBackdrop}>
-          <View style={styles.modalContent}>
-            <Text style={styles.modalTitle}>Create Tag</Text>
-            <TextInput
-              style={styles.modalInput}
-              placeholder="Tag name"
-              value={newTag.name}
-              onChangeText={(text) => setNewTag((prev) => ({ ...prev, name: text }))}
-            />
-            <View style={styles.colorsRow}>
-              {COLOR_OPTIONS.map((c) => (
-                <Pressable
-                  key={c}
-                  style={[styles.colorDot, { backgroundColor: c }, newTag.color === c && styles.colorDotSelected]}
-                  onPress={() => setNewTag((prev) => ({ ...prev, color: c }))}
-                />
-              ))}
-            </View>
-            <View style={styles.modalActions}>
-              <Pressable style={styles.modalBtn} onPress={() => setModalVisible(false)}>
-                <Text style={styles.cancelText}>Cancel</Text>
-              </Pressable>
-              <Pressable
-                style={styles.modalBtn}
-                onPress={handleSaveTag}
-                disabled={isCreatingTag}
-              >
-                <Text style={[styles.saveText, isCreatingTag && { opacity: 0.5 }]}>
-                  {isCreatingTag ? 'Saving…' : 'Save'}
-                </Text>
-              </Pressable>
-            </View>
-          </View>
-        </View>
-      </Modal>
+      <CreateTagModal visible={modalVisible} onClose={() => setModalVisible(false)} />
 
       <TagEditModal
         visible={tagEditVisible}
@@ -197,7 +206,7 @@ const Contacts = () => {
         onAfterChange={handleTagFilterAfterEdit}
       />
     </View>
-  ), [COLOR_OPTIONS, allTags, handleSaveTag, handleTagFilterAfterEdit, isCreatingTag, modalVisible, newTag.color, newTag.name, selectedTags, tagEditTarget, tagEditVisible]);
+  ), [allTags, handleTagFilterAfterEdit, modalVisible, selectedTags, tagEditTarget, tagEditVisible]);
 
   return (
     <ScreenWrapper>
@@ -208,9 +217,14 @@ const Contacts = () => {
             <TouchableOpacity
               style={styles.actionButton}
               onPress={() => router.push('/contacts/requests')}
+              hitSlop={6}
+              accessibilityRole="button"
+              accessibilityLabel={
+                pendingCount > 0 ? `Contact requests, ${pendingCount} pending` : 'Contact requests'
+              }
             >
               <Ionicons 
-                name="notifications-outline" 
+                name="people-outline" 
                 size={wp(7)} 
                 color={theme.colors.text}
               />
@@ -223,6 +237,9 @@ const Contacts = () => {
             <TouchableOpacity
               style={styles.actionButton}
               onPress={() => router.push('/contacts/new')}
+              hitSlop={6}
+              accessibilityRole="button"
+              accessibilityLabel="Add contact"
             >
               <Ionicons 
               name="add" 
@@ -256,7 +273,12 @@ const Contacts = () => {
               onPress={handleContactPress}
             />
           )}
-          contentContainerStyle={styles.listContent}
+          ListEmptyComponent={renderEmpty()}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+          contentContainerStyle={[
+            styles.listContent,
+            filteredContacts.length === 0 && styles.listContentEmpty,
+          ]}
         />
       </View>
     </ScreenWrapper>
@@ -340,66 +362,31 @@ const styles = StyleSheet.create({
   listContent: {
     paddingBottom: wp(3),
   },
-
-  /* Modal styles */
-  modalBackdrop: {
+  listContentEmpty: {
+    flexGrow: 1,
+  },
+  emptyState: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.4)',
-    justifyContent: 'center',
     alignItems: 'center',
-  },
-  modalContent: {
-    backgroundColor: '#fff',
-    borderRadius: wp(3),
-    padding: wp(5),
-    width: '80%',
-  },
-  modalTitle: {
-    fontSize: wp(5),
-    fontWeight: '600',
-    marginBottom: wp(3),
-    color: theme.colors.text,
-  },
-  modalInput: {
-    backgroundColor: theme.colors.backgroundSecondary,
-    borderRadius: wp(2),
-    padding: wp(3),
-    marginBottom: wp(3),
-    color: theme.colors.text,
-  },
-  colorsRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
+    justifyContent: 'center',
+    paddingHorizontal: wp(10),
+    paddingVertical: wp(12),
     gap: wp(2),
-    marginBottom: wp(4),
   },
-  colorDot: {
-    width: wp(7),
-    height: wp(7),
-    borderRadius: wp(3.5),
-    borderWidth: 2,
-    borderColor: 'transparent',
-  },
-  colorDotSelected: {
-    borderColor: theme.colors.text,
-  },
-  modalActions: {
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
-    gap: wp(3),
-  },
-  modalBtn: {
-    paddingHorizontal: wp(3),
-    paddingVertical: wp(1),
-  },
-  cancelText: {
-    color: theme.colors.text,
-    fontSize: wp(4),
-  },
-  saveText: {
-    color: theme.colors.primary,
-    fontSize: wp(4),
+  emptyTitle: {
+    fontSize: wp(4.8),
     fontWeight: '600',
+    color: theme.colors.text,
+    textAlign: 'center',
+  },
+  emptyText: {
+    fontSize: wp(3.8),
+    color: theme.colors.textLight,
+    textAlign: 'center',
+  },
+  emptyButton: {
+    marginTop: wp(3),
+    minWidth: wp(55),
   },
 });
 

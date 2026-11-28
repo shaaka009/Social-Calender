@@ -13,21 +13,23 @@ const CustomInput = ({
   keyboardType = "default",
   error,
   helper,
+  style,
   ...props
 }) => {
   return (
     <View style={styles.inputContainer}>
       {label && <Text style={styles.label}>{label}</Text>}
       <TextInput
-        style={[styles.input, error && styles.inputError]}
         placeholder={placeholder}
-        placeholderTextColor={theme.colors.textLight + "90"}
+        placeholderTextColor={theme.colors.textLight}
         value={value}
         onChangeText={onChangeText}
         secureTextEntry={secureTextEntry}
         autoCapitalize={autoCapitalize}
         keyboardType={keyboardType}
+        accessibilityLabel={label || placeholder}
         {...props}
+        style={[styles.input, error && styles.inputError, style]}
       />
       {error && <Text style={styles.errorText}>{error}</Text>}
       {helper && !error && <Text style={styles.helperText}>{helper}</Text>}

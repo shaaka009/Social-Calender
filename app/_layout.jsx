@@ -1,6 +1,7 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { router, Stack } from 'expo-router';
 import { useEffect } from 'react';
+import { AppState, Platform } from 'react-native';
 import { RootSiblingParent } from 'react-native-root-siblings';
 import { setOnSessionExpired } from '../helpers/api';
 import useRequireAuth from '../helpers/useRequireAuth';
@@ -28,6 +29,16 @@ export default function Layout() {
       router.replace('/welcome');
     });
     return () => setOnSessionExpired(null);
+  }, []);
+
+  useEffect(() => {
+    // React Query only knows about window focus on web; on native, treat the
+    // app returning to the foreground as focus so stale screens refetch.
+    if (Platform.OS === 'web') return undefined;
+    const sub = AppState.addEventListener('change', (status) => {
+      focusManager.setFocused(status === 'active');
+    });
+    return () => sub.remove();
   }, []);
 
   return (

@@ -1,13 +1,14 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import React, { useCallback } from 'react';
-import { Alert, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import CustomButton from '../../components/CustomButton';
-import LoadingState from '../../components/LoadingState';
+import ScreenState from '../../components/ScreenState';
 import ScreenWrapper from '../../components/ScreenWrapper';
 import { theme } from '../../constants/theme';
 import { ENDPOINTS, apiFetch } from '../../helpers/api';
 import { wp } from '../../helpers/common';
+import useRefresh from '../../helpers/useRefresh';
 import { useSubmitGuard } from '../../helpers/useSubmitGuard';
 
 const ContactRequestsScreen = () => {
@@ -15,13 +16,25 @@ const ContactRequestsScreen = () => {
   const { isSubmitting, run } = useSubmitGuard();
   
   // Get current user data
-  const { data: currentUser } = useQuery({
+  const {
+    data: currentUser,
+    isLoading: isLoadingUser,
+    isError: isUserError,
+    error: userError,
+    refetch: refetchUser,
+  } = useQuery({
     queryKey: ['user'],
     queryFn: () => apiFetch(ENDPOINTS.USER),
   });
   
   // Fetch contacts with pending status
-  const { data: requests = [], isLoading } = useQuery({
+  const {
+    data: requests = [],
+    isLoading: isLoadingRequests,
+    isError: isRequestsError,
+    error: requestsError,
+    refetch,
+  } = useQuery({
     queryKey: ['connections', 'pending'],
     queryFn: async () => {
       const contacts = await apiFetch(ENDPOINTS.CONNECTIONS);
@@ -41,27 +54,36 @@ const ContactRequestsScreen = () => {
     enabled: Boolean(currentUser?.user?.person_id)
   });
 
+  const { refreshing, onRefresh } = useRefresh(refetch);
+
+  // ['connections'] also covers the ['connections', 'pending'] list on this screen.
+  const invalidateAfterResponse = useCallback(() => {
+    queryClient.invalidateQueries({ queryKey: ['connections'] });
+    queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+    queryClient.invalidateQueries({ queryKey: ['events'] });
+  }, [queryClient]);
+
   const handleAccept = useCallback((contactId) => run(async () => {
     try {
       await apiFetch(`${ENDPOINTS.CONNECTIONS}${contactId}/accept/`, {
         method: 'POST'
       });
-      queryClient.invalidateQueries({ queryKey: ['connections'] });
+      invalidateAfterResponse();
     } catch (err) {
       Alert.alert('Error', err.message || 'Failed to accept request');
     }
-  }), [queryClient, run]);
+  }), [invalidateAfterResponse, run]);
 
   const handleDecline = useCallback((contactId) => run(async () => {
     try {
       await apiFetch(`${ENDPOINTS.CONNECTIONS}${contactId}/decline/`, {
         method: 'POST'
       });
-      queryClient.invalidateQueries({ queryKey: ['connections'] });
+      invalidateAfterResponse();
     } catch (err) {
       Alert.alert('Error', err.message || 'Failed to decline request');
     }
-  }), [queryClient, run]);
+  }), [invalidateAfterResponse, run]);
 
   const renderRequest = useCallback(({ item: contact }) => (
     <View style={styles.requestCard}>
@@ -90,6 +112,19 @@ const ContactRequestsScreen = () => {
     </View>
   ), [handleAccept, handleDecline, isSubmitting]);
 
+  if (isLoadingUser || isLoadingRequests) {
+    return <ScreenState loading title="Contact Requests" />;
+  }
+  if ((isUserError && !currentUser) || (isRequestsError && !requests.length)) {
+    return (
+      <ScreenState
+        title="Contact Requests"
+        error={currentUser ? requestsError : userError}
+        onRetry={currentUser ? refetch : refetchUser}
+      />
+    );
+  }
+
   return (
     <ScreenWrapper>
       {/* Navigation Header */}
@@ -97,6 +132,9 @@ const ContactRequestsScreen = () => {
         <Pressable 
           style={styles.backButton} 
           onPress={() => router.back()}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel="Back"
         >
           <Text style={styles.backButtonText}>←</Text>
           <Text style={styles.backButtonLabel}>Back</Text>
@@ -105,24 +143,21 @@ const ContactRequestsScreen = () => {
         <View style={styles.backButton} />
       </View>
 
-      {isLoading ? (
-        <LoadingState />
-      ) : (
-        <FlatList
-          data={requests}
-          renderItem={renderRequest}
-          keyExtractor={item => item.id.toString()}
-          contentContainerStyle={styles.container}
-          ListEmptyComponent={
-            <View style={styles.emptyState}>
-              <Text style={styles.emptyStateText}>
-                No pending contact requests
-              </Text>
-            </View>
-          }
-          ItemSeparatorComponent={() => <View style={{ height: wp(3) }} />}
-        />
-      )}
+      <FlatList
+        data={requests}
+        renderItem={renderRequest}
+        keyExtractor={item => item.id.toString()}
+        contentContainerStyle={styles.container}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+        ListEmptyComponent={
+          <View style={styles.emptyState}>
+            <Text style={styles.emptyStateText}>
+              No pending contact requests
+            </Text>
+          </View>
+        }
+        ItemSeparatorComponent={() => <View style={{ height: wp(3) }} />}
+      />
     </ScreenWrapper>
   );
 };

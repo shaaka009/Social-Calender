@@ -1,10 +1,11 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Toast from 'react-native-root-toast';
 import CustomButton from '../../../components/CustomButton';
-import LoadingState from '../../../components/LoadingState';
+import useEventDetail, { eventDetailKey, isVirtualEventId } from '../../../components/events/useEventDetail';
+import ScreenState from '../../../components/ScreenState';
 import ScreenWrapper from '../../../components/ScreenWrapper';
 import { theme } from '../../../constants/theme';
 import { ENDPOINTS, apiFetch } from '../../../helpers/api';
@@ -18,35 +19,33 @@ const DeleteEventScreen = () => {
   const { isSubmitting, run } = useSubmitGuard();
   const goOnce = useOneShot();
 
-  // Fetch event data
-  const { data: event, isLoading } = useQuery({
-    queryKey: ['event', eventId],
-    queryFn: () => apiFetch(`${ENDPOINTS.EVENTS}${eventId}/`),
-    enabled: Boolean(eventId),
-    staleTime: 60 * 1000,
-  });
+  // Snapshot kept after deletion so the screen doesn't refetch/flip state while popping.
+  const [deletedEvent, setDeletedEvent] = React.useState(null);
+  const query = useEventDetail(deletedEvent ? null : eventId);
+  const event = deletedEvent || query.data;
+  const { isLoading, error, refetch } = query;
 
   const handleDelete = () => run(async () => {
     try {
-      await apiFetch(`${ENDPOINTS.EVENTS}${eventId}/`, {
+      await apiFetch(ENDPOINTS.EVENT_DETAIL(eventId), {
         method: 'DELETE',
       });
 
-      // Show success toast
       Toast.show('Event deleted successfully', {
         duration: Toast.durations.LONG,
         position: Toast.positions.BOTTOM,
         backgroundColor: theme.colors.success,
       });
 
-      // Invalidate queries to refresh data
+      setDeletedEvent(event);
       queryClient.invalidateQueries({ queryKey: ['events'] });
       queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+      queryClient.removeQueries({ queryKey: eventDetailKey(eventId) });
 
-      // Navigate to events list
-      goOnce(() => router.replace('/events'));
-    } catch (error) {
-      Toast.show(error.message || 'Failed to delete event', {
+      // Pop back to the existing tabs instance instead of pushing a new one.
+      goOnce(() => router.dismissTo('/events'));
+    } catch (err) {
+      Toast.show(err.message || 'Failed to delete event', {
         duration: Toast.durations.LONG,
         position: Toast.positions.BOTTOM,
         backgroundColor: theme.colors.error,
@@ -54,8 +53,19 @@ const DeleteEventScreen = () => {
     }
   });
 
-  if (isLoading || !event) {
-    return <LoadingState />;
+  if (isLoading && !deletedEvent) {
+    return <ScreenState loading />;
+  }
+  if (error && !deletedEvent && (error.status === 404 || !event)) {
+    return error.status === 404
+      ? <ScreenState message="This event no longer exists." />
+      : <ScreenState error={error} onRetry={refetch} />;
+  }
+  if (!event) {
+    return <ScreenState message="This event no longer exists." />;
+  }
+  if (event.is_virtual || isVirtualEventId(eventId)) {
+    return <ScreenState message="Birthday events are generated from contacts and can't be deleted here." />;
   }
 
   return (

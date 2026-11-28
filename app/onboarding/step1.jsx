@@ -1,7 +1,8 @@
-import { router } from "expo-router";
-import React, { useState } from "react";
+import { router, useFocusEffect, useNavigation } from "expo-router";
+import React, { useCallback, useState } from "react";
 import {
     Alert,
+    BackHandler,
     ScrollView,
     StyleSheet,
     Text,
@@ -14,11 +15,23 @@ import LoadingState from "../../components/LoadingState";
 import MonthDayYearPicker from "../../components/MonthDayYearPicker";
 import ScreenWrapper from "../../components/ScreenWrapper";
 import { theme } from "../../constants/theme";
-import { formatDateLocal, parseDateLocal, wp } from "../../helpers/common";
+import { wp } from "../../helpers/common";
 import useLoading from "../../helpers/useLoading";
 
 const OnboardingStep1 = () => {
   const { isLoading, withLoading } = useLoading();
+
+  const navigation = useNavigation();
+
+  // The user is already signed in here; going back would land on signup/welcome.
+  // step1 is the root of the onboarding stack, so the swipe belongs to the parent.
+  useFocusEffect(
+    useCallback(() => {
+      navigation.getParent()?.setOptions({ gestureEnabled: false });
+      const sub = BackHandler.addEventListener("hardwareBackPress", () => true);
+      return () => sub.remove();
+    }, [navigation])
+  );
   const [form, setForm] = useState({
     birthday: null,
     phone: "",
@@ -33,28 +46,25 @@ const OnboardingStep1 = () => {
     setForm((prev) => ({ ...prev, [key]: value }));
   };
 
+  // All onboarding data travels via route params and is saved at the end of step3.
+  const buildParams = () => ({
+    ...form,
+    birthday: form.birthday || "",
+    extra_contacts: JSON.stringify(contactRows.filter((r) => r.type && r.value)),
+  });
+
   const handleContinue = () => {
-    // Store form data in a way we can access in step2
-    // We'll save all onboarding data at the end of step3
     withLoading(async () => {
       try {
-        // Store in route params
-        router.push({
-          pathname: "/onboarding/step2",
-          params: {
-            ...form,
-            birthday: form.birthday || "",
-            extra_contacts: JSON.stringify(contactRows.filter(r => r.type && r.value)),
-          },
-        });
-      } catch (err) {
+        router.push({ pathname: "/onboarding/step2", params: buildParams() });
+      } catch {
         Alert.alert("Error", "Failed to proceed to next step");
       }
     });
   };
 
   const handleSkip = () => {
-    router.push("/onboarding/step2");
+    router.push({ pathname: "/onboarding/step2", params: buildParams() });
   };
 
   return (
@@ -75,10 +85,9 @@ const OnboardingStep1 = () => {
             <View style={styles.form}>
               <MonthDayYearPicker
                 label="Birthday (Optional)"
-                date={form.birthday ? parseDateLocal(form.birthday) : new Date()}
-                onChange={(d) =>
-                  setForm((prev) => ({ ...prev, birthday: formatDateLocal(d) }))
-                }
+                value={form.birthday || null}
+                onChange={(v) => setForm((prev) => ({ ...prev, birthday: v }))}
+                allowClear
               />
 
               <CustomInput

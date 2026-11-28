@@ -28,7 +28,8 @@ const SignIn = () => {
 
   const handleSignIn = () => {
     setError("");
-    if (!email || !password) {
+    const normalizedEmail = email.trim().toLowerCase();
+    if (!normalizedEmail || !password) {
       setError("Please fill in all fields");
       return;
     }
@@ -41,7 +42,7 @@ const SignIn = () => {
             "Content-Type": "application/json",
           },
           body: JSON.stringify({
-            email,
+            email: normalizedEmail,
             password: password,
           }),
         });
@@ -53,7 +54,7 @@ const SignIn = () => {
             goOnce(() =>
               router.replace({
                 pathname: "/onboarding/verify-email",
-                params: { email: email.trim().toLowerCase() },
+                params: { email: normalizedEmail },
               })
             );
             return;
@@ -94,7 +95,10 @@ const SignIn = () => {
                 value={email}
                 onChangeText={setEmail}
                 autoCapitalize="none"
+                autoCorrect={false}
                 keyboardType="email-address"
+                textContentType="username"
+                autoComplete="email"
               />
 
               <CustomInput
@@ -103,6 +107,8 @@ const SignIn = () => {
                 value={password}
                 onChangeText={setPassword}
                 secureTextEntry
+                textContentType="password"
+                autoComplete="current-password"
               />
 
               <TouchableOpacity 
@@ -124,7 +130,7 @@ const SignIn = () => {
           </View>
 
           <View style={styles.bottomContainer}>
-            <TouchableOpacity onPress={() => router.push("/onboarding/signup")}>
+            <TouchableOpacity onPress={() => router.replace("/onboarding/signup")} accessibilityRole="link">
               <Text style={styles.linkText}>
                 Don&apos;t have an account? Sign Up
               </Text>

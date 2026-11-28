@@ -12,6 +12,7 @@ import {
   View,
 } from "react-native";
 import TagFormFields from "../../../components/tags/TagFormFields";
+import ScreenState from "../../../components/ScreenState";
 import ScreenWrapper from "../../../components/ScreenWrapper";
 import { TAG_COLOR_OPTIONS } from "../../../constants/tagColors";
 import { theme } from "../../../constants/theme";
@@ -28,7 +29,7 @@ const EditTagScreen = () => {
     return Number.isFinite(n) ? n : null;
   }, [id]);
 
-  const { data: tags = [], isLoading } = useTags();
+  const { data: tags = [], isLoading, isError, error, refetch } = useTags();
   const tag = useMemo(
     () => tags.find((t) => Number(t.id) === tagId),
     [tags, tagId]
@@ -88,39 +89,15 @@ const EditTagScreen = () => {
 
   const busy = updateMutation.isPending || deleteMutation.isPending || isSubmitting;
 
-  if (!tagId) {
-    return (
-      <ScreenWrapper>
-        <Text style={styles.missing}>Invalid tag.</Text>
-      </ScreenWrapper>
-    );
-  }
-
-  if (isLoading) {
-    return (
-      <ScreenWrapper>
-        <ActivityIndicator style={{ marginTop: wp(10) }} color={theme.colors.primary} />
-      </ScreenWrapper>
-    );
-  }
-
-  if (!tag) {
-    return (
-      <ScreenWrapper>
-        <View style={styles.headerRow}>
-          <TouchableOpacity style={styles.backButton} onPress={() => goOnce(() => router.back())}>
-            <Ionicons name="chevron-back" size={wp(7)} color={theme.colors.text} />
-          </TouchableOpacity>
-        </View>
-        <Text style={styles.missing}>This tag no longer exists.</Text>
-      </ScreenWrapper>
-    );
-  }
+  if (!tagId) return <ScreenState message="Invalid tag." />;
+  if (isLoading) return <ScreenState loading />;
+  if (isError && tags.length === 0) return <ScreenState error={error} onRetry={refetch} />;
+  if (!tag) return <ScreenState message="This tag no longer exists." />;
 
   return (
     <ScreenWrapper>
       <View style={styles.headerRow}>
-        <TouchableOpacity style={styles.backButton} onPress={() => goOnce(() => router.back())} disabled={busy} accessibilityLabel="Go back">
+        <TouchableOpacity style={styles.backButton} onPress={() => goOnce(() => router.back())} disabled={busy} hitSlop={8} accessibilityRole="button" accessibilityLabel="Go back">
           <Ionicons name="chevron-back" size={wp(7)} color={theme.colors.text} />
         </TouchableOpacity>
         <Text style={styles.title}>Edit tag</Text>
@@ -217,11 +194,6 @@ const styles = StyleSheet.create({
     color: theme.colors.danger,
     fontSize: wp(4.2),
     fontWeight: "600",
-  },
-  missing: {
-    padding: wp(5),
-    color: theme.colors.textLight,
-    fontSize: wp(4),
   },
 });
 

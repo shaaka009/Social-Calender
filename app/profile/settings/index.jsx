@@ -1,8 +1,8 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
-import React, { useMemo, useState } from "react";
-import { Alert, FlatList, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import React from "react";
+import { Alert, FlatList, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import ScreenWrapper from "../../../components/ScreenWrapper";
 import { theme } from "../../../constants/theme";
 import { signOut } from "../../../helpers/api";
@@ -17,15 +17,8 @@ const SETTINGS_OPTIONS = [
 const SettingsScreen = () => {
   const router = useRouter();
   const queryClient = useQueryClient();
-  const [searchQuery, setSearchQuery] = useState("");
   const { isSubmitting: isSigningOut, run: runSignOut } = useSubmitGuard();
   const goOnce = useOneShot();
-
-  const filteredOptions = useMemo(() => {
-    const query = searchQuery.trim().toLowerCase();
-    if (!query) return SETTINGS_OPTIONS;
-    return SETTINGS_OPTIONS.filter((option) => option.label.toLowerCase().includes(query));
-  }, [searchQuery]);
 
   const handleSignOut = () => {
     if (isSigningOut) return;
@@ -67,36 +60,32 @@ const SettingsScreen = () => {
   return (
     <ScreenWrapper>
       <FlatList
-        data={filteredOptions}
+        data={SETTINGS_OPTIONS}
         keyExtractor={(item) => item.key}
         contentContainerStyle={styles.listContent}
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="interactive"
         ListHeaderComponent={
           <View style={styles.headerBlock}>
             <View style={styles.titleRow}>
-              <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
+              <TouchableOpacity
+                style={styles.backButton}
+                onPress={() => router.back()}
+                hitSlop={8}
+                accessibilityRole="button"
+                accessibilityLabel="Back"
+              >
                 <Ionicons name="chevron-back" size={wp(7)} color={theme.colors.text} />
               </TouchableOpacity>
-              <Text style={styles.title}>Settings</Text>
+              <Text style={styles.title} accessibilityRole="header">Settings</Text>
             </View>
-            <TextInput
-              style={styles.searchInput}
-              placeholder="Search settings..."
-              value={searchQuery}
-              onChangeText={setSearchQuery}
-              placeholderTextColor={theme.colors.textLight}
-            />
-          </View>
-        }
-        ListEmptyComponent={
-          <View style={styles.placeholderSection}>
-            <Text style={styles.placeholderTitle}>General</Text>
-            <Text style={styles.placeholderText}>First settings section placeholder.</Text>
           </View>
         }
         renderItem={({ item }) => (
-          <TouchableOpacity style={styles.optionRow} onPress={() => router.push(item.route)}>
+          <TouchableOpacity
+            style={styles.optionRow}
+            onPress={() => router.push(item.route)}
+            accessibilityRole="button"
+            accessibilityLabel={item.label}
+          >
             <View style={styles.optionLeft}>
               <Ionicons name={item.icon} size={wp(5.2)} color={theme.colors.text} />
               <Text style={styles.optionText}>{item.label}</Text>
@@ -106,12 +95,21 @@ const SettingsScreen = () => {
         )}
         ListFooterComponent={
           <View style={styles.footerActions}>
-            <TouchableOpacity style={styles.subtleAction} onPress={handleSignOut} disabled={isSigningOut}>
+            <TouchableOpacity
+              style={styles.subtleAction}
+              onPress={handleSignOut}
+              disabled={isSigningOut}
+              accessibilityRole="button"
+            >
               <Ionicons name="log-out-outline" size={wp(4.8)} color={theme.colors.error} />
               <Text style={styles.signOutText}>{isSigningOut ? "Signing Out…" : "Sign Out"}</Text>
             </TouchableOpacity>
 
-            <TouchableOpacity style={styles.deleteAction} onPress={handleDeleteAccount}>
+            <TouchableOpacity
+              style={styles.deleteAction}
+              onPress={handleDeleteAccount}
+              accessibilityRole="button"
+            >
               <Ionicons name="trash-outline" size={wp(5)} color={theme.colors.error} />
               <Text style={styles.deleteActionText}>Delete Account</Text>
             </TouchableOpacity>
@@ -146,34 +144,6 @@ const styles = StyleSheet.create({
     fontSize: wp(8.5),
     fontWeight: "600",
     color: theme.colors.text,
-  },
-  searchInput: {
-    backgroundColor: theme.colors.backgroundSecondary,
-    borderRadius: wp(2.5),
-    paddingVertical: wp(2.8),
-    paddingHorizontal: wp(3.2),
-    fontSize: wp(4),
-    color: theme.colors.text,
-    marginBottom: wp(2),
-  },
-  placeholderSection: {
-    borderRadius: wp(3),
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    paddingVertical: wp(4),
-    paddingHorizontal: wp(4),
-    marginTop: wp(2),
-    backgroundColor: theme.colors.card,
-  },
-  placeholderTitle: {
-    fontSize: wp(4.3),
-    color: theme.colors.text,
-    fontWeight: "600",
-    marginBottom: wp(1),
-  },
-  placeholderText: {
-    fontSize: wp(3.6),
-    color: theme.colors.textSecondary,
   },
   optionRow: {
     flexDirection: "row",

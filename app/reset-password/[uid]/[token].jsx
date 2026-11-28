@@ -115,6 +115,8 @@ const ResetPassword = () => {
                 value={password}
                 onChangeText={setPassword}
                 secureTextEntry
+                textContentType="newPassword"
+                autoComplete="new-password"
               />
 
               <CustomInput
@@ -123,6 +125,8 @@ const ResetPassword = () => {
                 value={confirmPassword}
                 onChangeText={setConfirmPassword}
                 secureTextEntry
+                textContentType="newPassword"
+                autoComplete="new-password"
               />
 
               {error ? <Text style={styles.errorText}>{error}</Text> : null}

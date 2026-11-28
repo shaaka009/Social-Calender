@@ -4,17 +4,19 @@ import { Image } from "expo-image";
 import * as Location from "expo-location";
 import { useRouter } from "expo-router";
 import React from "react";
-import { FlatList, Modal, Pressable, ScrollView, StyleSheet, Text, TouchableOpacity, useWindowDimensions, View } from "react-native";
+import { FlatList, Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, useWindowDimensions, View } from "react-native";
 import MapView, { Marker } from "react-native-maps";
-import LoadingState from "../../components/LoadingState";
+import ScreenState from "../../components/ScreenState";
 import ScreenWrapper from "../../components/ScreenWrapper";
 import { theme } from "../../constants/theme";
 import { apiFetch, ENDPOINTS } from "../../helpers/api";
 import { getPersonAvatarColors, getPersonInitials } from "../../helpers/avatar";
 import { formatDateForDisplay, wp } from "../../helpers/common";
+import { canShowMap } from "../../helpers/maps";
 import useContacts from "../../helpers/useContacts";
 import useDashboard from "../../helpers/useDashboard";
 import useProfile from "../../helpers/useProfile";
+import useRefresh from "../../helpers/useRefresh";
 import { useTags } from "../../helpers/useTags";
 
 const TAG_PREVIEW_ROWS = 3;
@@ -23,16 +25,24 @@ const EST_CHIP_WIDTH_PCT = 22;
 const ProfileScreen = () => {
   const router = useRouter();
   const { width: windowWidth } = useWindowDimensions();
-  const { data, isLoading, isError } = useProfile();
-  const { data: tags = [], isLoading: isTagsLoading } = useTags();
-  const { data: connections = [], isLoading: isConnectionsLoading } = useContacts();
-  const { data: dashboard, isLoading: isDashboardLoading } = useDashboard();
-  const { data: interactions = [], isLoading: isInteractionsLoading } = useQuery({
+  const { data, isLoading, isError, error, refetch } = useProfile();
+  const { data: tags = [], isLoading: isTagsLoading, refetch: refetchTags } = useTags();
+  const { data: connections = [], isLoading: isConnectionsLoading, refetch: refetchConnections } = useContacts();
+  const { data: dashboard, isLoading: isDashboardLoading, refetch: refetchDashboard } = useDashboard();
+  const { data: interactions = [], isLoading: isInteractionsLoading, refetch: refetchInteractions } = useQuery({
     queryKey: ["interactions", "profile-stats"],
     queryFn: () => apiFetch(ENDPOINTS.INTERACTIONS),
     staleTime: 30 * 1000,
   });
+  const { refreshing, onRefresh } = useRefresh(
+    refetch,
+    refetchTags,
+    refetchConnections,
+    refetchDashboard,
+    refetchInteractions
+  );
   const [region, setRegion] = React.useState(null);
+  const [geocodeFailed, setGeocodeFailed] = React.useState(false);
   const [showContactEmailInfo, setShowContactEmailInfo] = React.useState(false);
   const avatarColors = getPersonAvatarColors(data || {});
   const initials = getPersonInitials(data || {});
@@ -72,11 +82,17 @@ const ProfileScreen = () => {
   // Geocode the user's location string to coordinates
   React.useEffect(() => {
     let cancelled = false;
+    setRegion(null);
+    setGeocodeFailed(false);
     (async () => {
-      if (data?.location) {
+      if (data?.location && canShowMap) {
         try {
           const geo = await Location.geocodeAsync(data.location);
-          if (cancelled || !geo.length) return;
+          if (cancelled) return;
+          if (!geo.length) {
+            setGeocodeFailed(true);
+            return;
+          }
           const { latitude, longitude } = geo[0];
           setRegion({
             latitude,
@@ -85,7 +101,10 @@ const ProfileScreen = () => {
             longitudeDelta: 1,
           });
         } catch (e) {
-          if (!cancelled) console.warn("Failed to geocode location", e);
+          if (!cancelled) {
+            console.warn("Failed to geocode location", e);
+            setGeocodeFailed(true);
+          }
         }
       }
     })();
@@ -110,8 +129,16 @@ const ProfileScreen = () => {
     };
   }, [tags, windowWidth]);
 
-  if (isLoading) return <LoadingState message="Loading profile..." />;
-  if (isError) return <LoadingState message="Failed to load profile" />;
+  if (isLoading) return <ScreenState loading showBack={false} />;
+  if (!data) {
+    return <ScreenState error={isError ? error : null} onRetry={refetch} showBack={false} title="Profile" />;
+  }
+
+  const mapStatusTitle = !data.location
+    ? "No location added"
+    : geocodeFailed || !canShowMap
+      ? "Map unavailable"
+      : "Finding your location...";
 
   return (
     <ScreenWrapper>
@@ -119,13 +146,24 @@ const ProfileScreen = () => {
         contentContainerStyle={styles.container}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="interactive"
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor={theme.colors.primary}
+            colors={[theme.colors.primary]}
+          />
+        }
       >
         <View style={styles.titleContainer}>
-          <Text style={styles.title}>Profile</Text>
+          <Text style={styles.title} accessibilityRole="header">Profile</Text>
           <View style={styles.titleActions}>
             <TouchableOpacity
               style={styles.actionButton}
               onPress={() => router.push("/profile/settings")}
+              accessibilityRole="button"
+              accessibilityLabel="Settings"
+              hitSlop={6}
             >
               <Ionicons
                 name="settings-outline"
@@ -136,6 +174,9 @@ const ProfileScreen = () => {
             <TouchableOpacity
               style={styles.actionButton}
               onPress={() => router.push("/profile/edit")}
+              accessibilityRole="button"
+              accessibilityLabel="Edit profile"
+              hitSlop={6}
             >
               <Ionicons
                 name="pencil"
@@ -256,7 +297,13 @@ const ProfileScreen = () => {
                 {item.isContactEmail ? (
                   <View style={styles.contactEmailHeaderRow}>
                     <Text style={styles.label}>{item.label}</Text>
-                    <Pressable onPress={() => setShowContactEmailInfo(true)} style={styles.infoIconButton}>
+                    <Pressable
+                      onPress={() => setShowContactEmailInfo(true)}
+                      style={styles.infoIconButton}
+                      hitSlop={12}
+                      accessibilityRole="button"
+                      accessibilityLabel="About contact email"
+                    >
                       <Ionicons name="information-circle-outline" size={wp(3.5)} color={theme.colors.textSecondary} />
                     </Pressable>
                   </View>
@@ -276,7 +323,7 @@ const ProfileScreen = () => {
 
         {/* Map / Location card */}
         <View style={styles.mapContainer}>
-          {data.location && region ? (
+          {canShowMap && data.location && region ? (
             <MapView
               style={styles.map}
               region={region}
@@ -295,9 +342,7 @@ const ProfileScreen = () => {
                 color={theme.colors.primary}
                 style={styles.mapFallbackIcon}
               />
-              <Text style={styles.mapFallbackTitle}>
-                {data.location ? "Finding your location..." : "No location added"}
-              </Text>
+              <Text style={styles.mapFallbackTitle}>{mapStatusTitle}</Text>
               <Text style={styles.mapFallbackSubtitle}>
                 {data.location
                   ? data.location

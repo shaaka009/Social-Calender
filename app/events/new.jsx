@@ -7,21 +7,21 @@ import { Alert, Animated, Dimensions, FlatList, Modal, Pressable, ScrollView, St
 import Toast from 'react-native-root-toast';
 import CustomInput from '../../components/CustomInput';
 import DateRangePicker from '../../components/DateRangePicker';
+import { acceptedPeopleOptions, personFullName } from '../../components/events/eventPeople';
 import ScreenWrapper from '../../components/ScreenWrapper';
+import CreateTagModal from '../../components/tags/CreateTagModal';
 import { EVENT_TYPES } from '../../constants/eventTypes';
-import { TAG_COLOR_OPTIONS } from '../../constants/tagColors';
 import { theme } from '../../constants/theme';
 import { ENDPOINTS, apiFetch } from '../../helpers/api';
 import { getPersonAvatarColors, getPersonInitials } from '../../helpers/avatar';
 import { wp } from '../../helpers/common';
 import useContacts from '../../helpers/useContacts';
 import { useOneShot, useSubmitGuard } from '../../helpers/useSubmitGuard';
-import { useCreateTag, useTags } from '../../helpers/useTags';
+import { useTags } from '../../helpers/useTags';
 
 const AddEventScreen = () => {
   const queryClient = useQueryClient();
   const { isSubmitting, run } = useSubmitGuard();
-  const { isSubmitting: isCreatingTag, run: runCreateTag } = useSubmitGuard();
   const goOnce = useOneShot();
   const [searchQuery, setSearchQuery] = useState('');
   const [showContacts, setShowContacts] = useState(false);
@@ -60,32 +60,36 @@ const AddEventScreen = () => {
     }).start(() => setTypeSheetVisible(false));
   };
 
-  const COLOR_OPTIONS = TAG_COLOR_OPTIONS;
-
   // Get tags for selection
   const { data: tags = [] } = useTags();
-  const createTagMutation = useCreateTag();
   const [modalVisible, setModalVisible] = useState(false);
-  const [newTag, setNewTag] = useState({ name: '', color: COLOR_OPTIONS[0] });
+  const handleTagCreated = useCallback((tag) => {
+    if (tag?.id == null) return;
+    setForm((prev) => (
+      prev.tag_ids.includes(tag.id) ? prev : { ...prev, tag_ids: [...prev.tag_ids, tag.id] }
+    ));
+  }, []);
 
   // Get contacts for selection
   const { data: contacts = [] } = useContacts();
+  const peopleOptions = useMemo(() => acceptedPeopleOptions(contacts), [contacts]);
 
   // Filter contacts based on search
-  const filteredContacts = useMemo(() => contacts.filter((conn) => {
-    const searchLower = searchQuery.toLowerCase();
-    const firstName = conn.target?.first_name || '';
-    const lastName = conn.target?.last_name || '';
-    const name = `${firstName} ${lastName}`.toLowerCase();
-    return !searchQuery || name.includes(searchLower);
-  }), [contacts, searchQuery]);
+  const filteredContacts = useMemo(() => {
+    const searchLower = searchQuery.trim().toLowerCase();
+    if (!searchLower) return peopleOptions;
+    return peopleOptions.filter((option) => (
+      option.name.toLowerCase().includes(searchLower)
+      || personFullName(option.person).toLowerCase().includes(searchLower)
+    ));
+  }, [peopleOptions, searchQuery]);
   const displayedContacts = useMemo(
     () => (
       showContacts
         ? filteredContacts
-        : contacts.filter((conn) => form.people_ids.includes(conn.target.id))
+        : peopleOptions.filter((option) => form.people_ids.includes(option.personId))
     ),
-    [contacts, filteredContacts, form.people_ids, showContacts]
+    [peopleOptions, filteredContacts, form.people_ids, showContacts]
   );
 
   const togglePersonSelection = useCallback((personId, currentlySelected) => {
@@ -97,15 +101,18 @@ const AddEventScreen = () => {
     }));
   }, []);
 
-  const renderContactItem = useCallback(({ item: conn }) => {
-    const selected = form.people_ids.includes(conn.target.id);
-    const person = conn.target;
+  const renderContactItem = useCallback(({ item: option }) => {
+    const selected = form.people_ids.includes(option.personId);
+    const person = option.person;
     const avatarColors = getPersonAvatarColors(person);
     const initials = getPersonInitials(person);
     return (
       <TouchableOpacity
         style={styles.gridItem}
-        onPress={() => togglePersonSelection(conn.target.id, selected)}
+        onPress={() => togglePersonSelection(option.personId, selected)}
+        accessibilityRole="checkbox"
+        accessibilityState={{ checked: selected }}
+        accessibilityLabel={option.name}
       >
         <View style={styles.avatarWrapper}>
           {person.profile_picture_url ? (
@@ -119,7 +126,7 @@ const AddEventScreen = () => {
             <Ionicons name="checkmark-circle" size={wp(6)} color={theme.colors.success} style={styles.checkIcon} />
           )}
         </View>
-        <Text style={styles.gridName} numberOfLines={1}>{person.first_name}</Text>
+        <Text style={styles.gridName} numberOfLines={1}>{option.name}</Text>
       </TouchableOpacity>
     );
   }, [form.people_ids, togglePersonSelection]);
@@ -165,7 +172,8 @@ const AddEventScreen = () => {
       // Navigate back
       goOnce(() => router.back());
     } catch (error) {
-      Alert.alert('Error', error.message || 'Failed to create event');
+      const peopleError = Array.isArray(error?.data?.people_ids) ? error.data.people_ids[0] : error?.data?.people_ids;
+      Alert.alert('Error', peopleError || error.message || 'Failed to create event');
     }
   });
 
@@ -245,7 +253,7 @@ const AddEventScreen = () => {
             <View style={styles.gridContainer}>
               <FlatList
                 data={displayedContacts}
-                keyExtractor={(item) => item.id.toString()}
+                keyExtractor={(item) => item.key}
                 renderItem={renderContactItem}
                 numColumns={3}
                 scrollEnabled={false}
@@ -263,7 +271,13 @@ const AddEventScreen = () => {
           <Text style={styles.sectionSubtitle}>Add tags to help organize your events</Text>
           
           <View style={styles.tagsRow}>
-            <Pressable style={styles.plusButton} onPress={() => setModalVisible(true)}>
+            <Pressable
+              style={styles.plusButton}
+              onPress={() => setModalVisible(true)}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel="Create tag"
+            >
               <Ionicons name="add" size={wp(6)} color="#fff" />
             </Pressable>
 
@@ -276,6 +290,8 @@ const AddEventScreen = () => {
               {tags.map(tag => (
                 <Pressable
                   key={tag.id}
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: form.tag_ids.includes(tag.id) }}
                   onPress={() => setForm(prev => ({
                     ...prev,
                     tag_ids: prev.tag_ids.includes(tag.id)
@@ -295,62 +311,11 @@ const AddEventScreen = () => {
             </ScrollView>
           </View>
 
-          {/* Create Tag Modal */}
-          <Modal
+          <CreateTagModal
             visible={modalVisible}
-            transparent
-            animationType="fade"
-            onRequestClose={() => setModalVisible(false)}
-          >
-            <View style={styles.modalBackdrop}>
-              <View style={styles.modalContent}>
-                <Text style={styles.modalTitle}>Create Tag</Text>
-                <TextInput
-                  style={styles.modalInput}
-                  placeholder="Tag name"
-                  value={newTag.name}
-                  onChangeText={(text) => setNewTag((prev) => ({ ...prev, name: text }))}
-                />
-                <View style={styles.colorsRow}>
-                  {COLOR_OPTIONS.map((c) => (
-                    <Pressable
-                      key={c}
-                      style={[styles.colorDot, { backgroundColor: c }, newTag.color === c && styles.colorDotSelected]}
-                      onPress={() => setNewTag((prev) => ({ ...prev, color: c }))}
-                    />
-                  ))}
-                </View>
-                <View style={styles.modalActions}>
-                  <Pressable style={styles.modalBtn} onPress={() => setModalVisible(false)}>
-                    <Text style={styles.cancelText}>Cancel</Text>
-                  </Pressable>
-                  <Pressable
-                    style={styles.modalBtn}
-                    onPress={() => {
-                      if (!newTag.name.trim()) return;
-                      runCreateTag(async () => {
-                        const newTagData = await createTagMutation.mutateAsync(newTag);
-                        setModalVisible(false);
-                        setNewTag({ name: '', color: COLOR_OPTIONS[0] });
-                        // Add the new tag to the selected tags
-                        if (newTagData?.id) {
-                          setForm(prev => ({
-                            ...prev,
-                            tag_ids: [...prev.tag_ids, newTagData.id]
-                          }));
-                        }
-                      });
-                    }}
-                    disabled={isCreatingTag}
-                  >
-                    <Text style={[styles.saveText, isCreatingTag && { opacity: 0.5 }]}>
-                      {isCreatingTag ? 'Saving…' : 'Save'}
-                    </Text>
-                  </Pressable>
-                </View>
-              </View>
-            </View>
-          </Modal>
+            onClose={() => setModalVisible(false)}
+            onCreated={handleTagCreated}
+          />
         </View>
 
         {/* Notes */}
@@ -483,32 +448,6 @@ const styles = StyleSheet.create({
     fontSize: wp(4),
     color: theme.colors.text,
   },
-  typeButtons: {
-    flexDirection: 'row',
-    gap: wp(3),
-    marginBottom: wp(3),
-  },
-  typeButton: {
-    flex: 1,
-  },
-  dateButton: {
-    marginBottom: wp(3),
-  },
-  datePickerContainer: {
-    backgroundColor: theme.colors.card,
-    borderRadius: theme.radius.md,
-    padding: wp(4),
-    marginTop: wp(2),
-  },
-  datePickerButtons: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginTop: wp(4),
-  },
-  datePickerButton: {
-    flex: 1,
-    marginHorizontal: wp(2),
-  },
   searchInput: {
     backgroundColor: theme.colors.backgroundSecondary,
     borderRadius: wp(2),
@@ -517,21 +456,9 @@ const styles = StyleSheet.create({
     color: theme.colors.text,
     marginBottom: wp(3),
   },
-  contactSelected: {
-    borderWidth: 2,
-    borderColor: theme.colors.primary,
-  },
   notesInput: {
     height: wp(30),
     textAlignVertical: 'top',
-  },
-  actions: {
-    flexDirection: 'row',
-    gap: wp(3),
-    marginTop: wp(4),
-  },
-  button: {
-    flex: 1,
   },
   /* Tags */
   tagsContainer: {
@@ -562,66 +489,6 @@ const styles = StyleSheet.create({
     borderRadius: wp(4),
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  /* Modal */
-  modalBackdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.4)',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  modalContent: {
-    backgroundColor: theme.colors.background,
-    borderRadius: wp(3),
-    padding: wp(5),
-    width: '80%',
-  },
-  modalTitle: {
-    fontSize: wp(5),
-    fontWeight: '600',
-    marginBottom: wp(3),
-    color: theme.colors.text,
-  },
-  modalInput: {
-    backgroundColor: theme.colors.backgroundSecondary,
-    borderRadius: wp(2),
-    padding: wp(3),
-    marginBottom: wp(3),
-    color: theme.colors.text,
-  },
-  colorsRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: wp(2),
-    marginBottom: wp(4),
-  },
-  colorDot: {
-    width: wp(7),
-    height: wp(7),
-    borderRadius: wp(3.5),
-    borderWidth: 2,
-    borderColor: 'transparent',
-  },
-  colorDotSelected: {
-    borderColor: theme.colors.text,
-  },
-  modalActions: {
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
-    gap: wp(3),
-  },
-  modalBtn: {
-    paddingHorizontal: wp(3),
-    paddingVertical: wp(1),
-  },
-  cancelText: {
-    color: theme.colors.text,
-    fontSize: wp(4),
-  },
-  saveText: {
-    color: theme.colors.primary,
-    fontSize: wp(4),
-    fontWeight: '600',
   },
   /* Bottom sheet */
   sheetBackdrop: {

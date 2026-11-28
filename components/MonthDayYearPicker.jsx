@@ -1,6 +1,6 @@
 import { Picker } from '@react-native-picker/picker';
-import React, { useEffect, useState } from 'react';
-import { Modal, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { Modal, Pressable, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { theme } from '../constants/theme';
 import { wp } from '../helpers/common';
 
@@ -19,118 +19,163 @@ const MONTHS = [
   'December',
 ];
 
+const pad = (n) => String(n).padStart(2, '0');
+
+// "YYYY-MM-DD" (year "0000" = unknown year) -> { month: 0-11, day, year|null }
+const parseValue = (value) => {
+  const match = typeof value === 'string' && value.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!match) return { month: null, day: '', year: '' };
+  const year = Number(match[1]);
+  return { month: Number(match[2]) - 1, day: String(Number(match[3])), year: year === 0 ? '' : String(year) };
+};
+
+// Leap year when unknown so Feb 29 birthdays stay valid.
+const daysInMonth = (month, year) => new Date(year || 2000, month + 1, 0).getDate();
+
+/**
+ * Controlled date picker for month / day / (optional) year.
+ *
+ * `value` is "YYYY-MM-DD" or null. `onChange` receives the same format, or
+ * null when cleared. With `yearOptional`, an empty year emits "0000-MM-DD".
+ * Partial input (e.g. a half-typed year) stays local until it's valid.
+ */
 export default function MonthDayYearPicker({
   label,
-  date = new Date(),
+  value = null,
   onChange,
   containerStyle,
   yearOptional = false,
   showYear = true,
+  allowClear = false,
+  maxYear = new Date().getFullYear(),
 }) {
-  const [month, setMonth] = useState(date.getMonth());
-  const [dayStr, setDayStr] = useState(String(date.getDate()));
-  const [yearStr, setYearStr] = useState(String(date.getFullYear()));
+  const initial = parseValue(value);
+  const [month, setMonth] = useState(initial.month);
+  const [dayStr, setDayStr] = useState(initial.day);
+  const [yearStr, setYearStr] = useState(initial.year);
+  const lastEmitted = useRef(value ?? null);
 
-  // Update when parent date prop changes
+  // Only resync from props when the parent sets a value we didn't emit
+  // (e.g. form reset or data loaded), so typing is never clobbered.
   useEffect(() => {
-    setMonth(date.getMonth());
-    setDayStr(String(date.getDate()));
-    setYearStr(date.noYear ? '' : String(date.getFullYear()));
-  }, [date]);
+    if ((value ?? null) === lastEmitted.current) return;
+    const next = parseValue(value);
+    setMonth(next.month);
+    setDayStr(next.day);
+    setYearStr(next.year);
+    lastEmitted.current = value ?? null;
+  }, [value]);
 
   const [showMonthWheel, setShowMonthWheel] = useState(false);
-  const [tempMonth, setTempMonth] = useState(month);
+  const [tempMonth, setTempMonth] = useState(month ?? new Date().getMonth());
 
-  useEffect(() => {
-    if (showMonthWheel) {
-      setTempMonth(month);
-    }
-  }, [showMonthWheel, month]);
+  const emit = (next) => {
+    lastEmitted.current = next;
+    onChange?.(next);
+  };
 
-  const daysInMonth = (m, y) => new Date(y, m + 1, 0).getDate();
+  // Emit when month + day (+ year, unless optional/hidden) form a valid date.
+  const tryEmit = (m, dStr, yStr) => {
+    if (m === null || !dStr) return;
+    const day = Number(dStr);
+    const hasYear = yStr.length === 4;
+    if (showYear && !hasYear && !yearOptional) return;
+    const year = hasYear ? Number(yStr) : null;
+    if (day < 1 || day > daysInMonth(m, year)) return;
+    emit(`${year ? year : '0000'}-${pad(m + 1)}-${pad(day)}`);
+  };
 
-  const propagate = (m, d, y) => {
-    const safeDay = Math.min(d, daysInMonth(m, y));
-    const newDate = new Date(y || new Date().getFullYear(), m, safeDay);
-    // If year is optional and empty, set year to null in a custom field
-    if (yearOptional && !y) {
-      newDate.noYear = true;
-    }
-    onChange?.(newDate);
+  const openMonthWheel = () => {
+    setTempMonth(month ?? new Date().getMonth());
+    setShowMonthWheel(true);
   };
 
   const handleConfirmMonth = () => {
     setMonth(tempMonth);
-    propagate(tempMonth, Number(dayStr) || 1, Number(yearStr));
     setShowMonthWheel(false);
+    tryEmit(tempMonth, dayStr, yearStr);
   };
 
   const handleDayChange = (text) => {
     const cleaned = text.replace(/[^0-9]/g, '');
     setDayStr(cleaned);
-    const num = Number(cleaned);
-    if (num >= 1 && num <= daysInMonth(month, Number(yearStr))) {
-      propagate(month, num, Number(yearStr));
-    }
+    tryEmit(month, cleaned, yearStr);
   };
 
   const handleYearChange = (text) => {
-    // Handle empty year if optional
-    if (yearOptional && !text.trim()) {
-      setYearStr('');
-      propagate(month, Number(dayStr) || 1, null);
-      return;
-    }
-
-    // Keep raw string for user typing
-    const cleaned = text.replace(/[^0-9]/g, '');
-    setYearStr(cleaned);
-
-    // Only propagate once we have 4 digits
+    let cleaned = text.replace(/[^0-9]/g, '');
     if (cleaned.length === 4) {
-      const num = Number(cleaned);
-      const currentYear = new Date().getFullYear();
-      const validYear = Math.min(Math.max(num, 1900), currentYear);
-      setYearStr(String(validYear));
-      propagate(month, Number(dayStr) || 1, validYear);
+      cleaned = String(Math.min(Math.max(Number(cleaned), 1900), maxYear));
+    }
+    setYearStr(cleaned);
+    if (cleaned.length === 4 || (yearOptional && cleaned.length === 0)) {
+      tryEmit(month, dayStr, cleaned);
     }
   };
 
+  const handleClear = () => {
+    setMonth(null);
+    setDayStr('');
+    setYearStr('');
+    emit(null);
+  };
+
+  const hasValue = month !== null || dayStr !== '' || yearStr !== '';
+
   return (
     <View style={[styles.container, containerStyle]}>
-      {label && <Text style={styles.label}>{label}</Text>}
+      {(label || (allowClear && hasValue)) && (
+        <View style={styles.labelRow}>
+          {label ? <Text style={styles.label}>{label}</Text> : <View />}
+          {allowClear && hasValue ? (
+            <Pressable
+              onPress={handleClear}
+              hitSlop={10}
+              accessibilityRole="button"
+              accessibilityLabel={label ? `Clear ${label}` : 'Clear date'}
+            >
+              <Text style={styles.clearText}>Clear</Text>
+            </Pressable>
+          ) : null}
+        </View>
+      )}
       <View style={styles.row}>
         <TouchableOpacity
           style={[styles.inputBase, styles.monthInput]}
-          onPress={() => setShowMonthWheel(true)}
+          onPress={openMonthWheel}
+          accessibilityRole="button"
+          accessibilityLabel={`Month${month !== null ? `, ${MONTHS[month]}` : ''}`}
         >
-          <Text style={styles.inputText}>{MONTHS[month]}</Text>
+          <Text style={[styles.inputText, month === null && styles.placeholderText]}>
+            {month !== null ? MONTHS[month] : 'Month'}
+          </Text>
         </TouchableOpacity>
 
         <TextInput
           style={[styles.inputBase, styles.dayInput]}
           value={dayStr}
           placeholder="Day"
-          placeholderTextColor={theme.colors.textLight + '90'}
+          placeholderTextColor={theme.colors.textLight}
           keyboardType="number-pad"
           maxLength={2}
           onChangeText={handleDayChange}
+          accessibilityLabel="Day"
         />
 
         {showYear && (
           <TextInput
             style={[styles.inputBase, styles.yearInput]}
             value={yearStr}
-            placeholder={yearOptional ? "Year (optional)" : "Year"}
-            placeholderTextColor={theme.colors.textLight + '90'}
+            placeholder={yearOptional ? 'Year (optional)' : 'Year'}
+            placeholderTextColor={theme.colors.textLight}
             keyboardType="number-pad"
             maxLength={4}
             onChangeText={handleYearChange}
+            accessibilityLabel={yearOptional ? 'Year, optional' : 'Year'}
           />
         )}
       </View>
 
-      {/* Month wheel modal */}
       <Modal
         visible={showMonthWheel}
         transparent
@@ -155,7 +200,7 @@ export default function MonthDayYearPicker({
                 />
               ))}
             </Picker>
-            <TouchableOpacity style={styles.confirmBtn} onPress={handleConfirmMonth}>
+            <TouchableOpacity style={styles.confirmBtn} onPress={handleConfirmMonth} accessibilityRole="button">
               <Text style={styles.confirmText}>Done</Text>
             </TouchableOpacity>
           </View>
@@ -167,6 +212,11 @@ export default function MonthDayYearPicker({
 
 const styles = StyleSheet.create({
   container: { gap: wp(2) },
+  labelRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
   row: {
     flexDirection: 'row',
     gap: wp(2),
@@ -177,6 +227,11 @@ const styles = StyleSheet.create({
     fontWeight: theme.fonts.medium,
     color: theme.colors.text,
   },
+  clearText: {
+    fontSize: wp(3.5),
+    color: theme.colors.primary,
+    fontWeight: theme.fonts.medium,
+  },
   inputBase: {
     borderWidth: 1,
     borderColor: theme.colors.border,
@@ -184,12 +239,17 @@ const styles = StyleSheet.create({
     paddingVertical: wp(3),
     paddingHorizontal: wp(4),
     minWidth: wp(20),
+    minHeight: 44,
+    justifyContent: 'center',
     fontSize: wp(4),
     color: theme.colors.text,
   },
   inputText: {
     color: theme.colors.text,
     fontSize: wp(4),
+  },
+  placeholderText: {
+    color: theme.colors.textLight,
   },
   monthInput: { flex: 2 },
   dayInput: { flex: 1, textAlign: 'center' },
@@ -202,7 +262,7 @@ const styles = StyleSheet.create({
     padding: wp(4),
   },
   wheelContainer: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: theme.colors.background,
     borderRadius: wp(3),
     width: '80%',
     maxWidth: 400,
@@ -210,7 +270,7 @@ const styles = StyleSheet.create({
   },
   picker: {
     width: '100%',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: theme.colors.background,
     color: theme.colors.text,
   },
   pickerItem: {
@@ -220,7 +280,9 @@ const styles = StyleSheet.create({
   },
   confirmBtn: {
     paddingVertical: wp(3),
+    minHeight: 44,
     alignItems: 'center',
+    justifyContent: 'center',
     borderTopWidth: 1,
     borderColor: theme.colors.border,
   },
@@ -229,4 +291,4 @@ const styles = StyleSheet.create({
     fontWeight: theme.fonts.medium,
     color: theme.colors.primary,
   },
-}); 
+});

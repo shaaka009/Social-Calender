@@ -52,7 +52,6 @@ const ChangePasswordScreen = () => {
     <LoadingState isLoading={mutation.isPending} subtle={true}>
       <ScreenWrapper>
         <View style={styles.container}>
-          <Text style={styles.title}>Change Password</Text>
           <Text style={styles.description}>
             Enter your current password, then choose a new one. Use a strong password you do not use elsewhere.
           </Text>
@@ -63,6 +62,8 @@ const ChangePasswordScreen = () => {
             value={currentPassword}
             onChangeText={setCurrentPassword}
             secureTextEntry
+            textContentType="password"
+            autoComplete="current-password"
           />
           <CustomInput
             label="New Password"
@@ -70,6 +71,8 @@ const ChangePasswordScreen = () => {
             value={newPassword}
             onChangeText={setNewPassword}
             secureTextEntry
+            textContentType="newPassword"
+            autoComplete="new-password"
           />
           <CustomInput
             label="Confirm New Password"
@@ -77,6 +80,8 @@ const ChangePasswordScreen = () => {
             value={confirmPassword}
             onChangeText={setConfirmPassword}
             secureTextEntry
+            textContentType="newPassword"
+            autoComplete="new-password"
           />
 
           {error ? <Text style={styles.errorText}>{error}</Text> : null}
@@ -100,11 +105,6 @@ const styles = StyleSheet.create({
     flex: 1,
     padding: wp(5),
     gap: wp(4),
-  },
-  title: {
-    fontSize: wp(7),
-    fontWeight: "700",
-    color: theme.colors.text,
   },
   description: {
     fontSize: wp(3.8),

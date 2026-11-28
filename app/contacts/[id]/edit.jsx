@@ -4,24 +4,27 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { router, useLocalSearchParams } from 'expo-router';
-import React, { useLayoutEffect, useState } from 'react';
-import { Alert, FlatList, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import React, { useLayoutEffect, useRef, useState } from 'react';
+import { Alert, FlatList, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import Toast from 'react-native-root-toast';
 import CustomInput from '../../../components/CustomInput';
-import LoadingState from '../../../components/LoadingState';
 import MonthDayYearPicker from '../../../components/MonthDayYearPicker';
+import ScreenState from '../../../components/ScreenState';
 import ScreenWrapper from '../../../components/ScreenWrapper';
-import { TAG_COLOR_OPTIONS } from '../../../constants/tagColors';
+import CreateTagModal from '../../../components/tags/CreateTagModal';
 import { theme } from '../../../constants/theme';
 import { ENDPOINTS, apiFetch } from '../../../helpers/api';
-import { formatDateLocal, parseDateLocal, wp } from '../../../helpers/common';
+import { formatDateForDisplay, wp } from '../../../helpers/common';
 import { useOneShot, useSubmitGuard } from '../../../helpers/useSubmitGuard';
 import useConnection from '../../../helpers/useConnection';
-import { useCreateTag, useTags } from '../../../helpers/useTags';
+import { useTags } from '../../../helpers/useTags';
+
+const DEFAULT_THRESHOLD_DAYS = '30';
+const MAX_THRESHOLD_DAYS = 365;
 
 const EditContactScreen = () => {
   const { id } = useLocalSearchParams();
-  const { data: contact, isLoading } = useConnection(id);
+  const { data: contact, isLoading, isError, error, refetch } = useConnection(id);
   const person = contact?.target || {};
   const navigation = useNavigation();
 
@@ -31,15 +34,11 @@ const EditContactScreen = () => {
   }, [navigation]);
   const queryClient = useQueryClient();
   const { isSubmitting, run } = useSubmitGuard();
-  const { isSubmitting: isCreatingTag, run: runCreateTag } = useSubmitGuard();
   const goOnce = useOneShot();
   const { data: tagsList = [] } = useTags();
-  const createTagMutation = useCreateTag();
   const [modalVisible, setModalVisible] = useState(false);
-  const COLOR_OPTIONS = TAG_COLOR_OPTIONS;
-  const [newTag, setNewTag] = useState({ name: '', color: COLOR_OPTIONS[0] });
-  
-  // Form state
+
+  // Form state; no_contact_threshold is the raw digit string ('' allowed) or null when off.
   const [formData, setFormData] = useState({
     first_name: '',
     last_name: '',
@@ -62,31 +61,32 @@ const EditContactScreen = () => {
   
   // MonthDayYearPicker handles date selection
 
-  // Initialize form data when contact loads
+  // Initialize once: background refetches (e.g. app foreground) must not wipe in-progress edits.
+  const initializedRef = useRef(false);
   React.useEffect(() => {
-    if (contact) {
-      setFormData({
-        first_name: contact.target?.first_name || '',
-        last_name: person.last_name || '',
-        email: person.email || '',
-        phone: person.phone || '',
-        nickname: contact.nickname || '',
-        organization: contact.effective_organization || person.organization || '',
-        // Use parseDateLocal to construct the date in local timezone to avoid off-by-one errors
-        birthday: person.birthday ? parseDateLocal(person.birthday) : null,
-        no_contact_threshold: contact.no_contact_threshold,
-        notes: contact.notes || person.notes || '',
-        tags: contact.tags || [],
-        profile_picture: person.profile_picture_url || person.profile_picture || null,
-      });
+    if (!contact || initializedRef.current) return;
+    initializedRef.current = true;
+    const target = contact.target || {};
+    setFormData({
+      first_name: target.first_name || '',
+      last_name: target.last_name || '',
+      email: target.email || '',
+      phone: target.phone || '',
+      nickname: contact.nickname || '',
+      organization: contact.effective_organization || target.organization || '',
+      birthday: target.birthday || null,
+      no_contact_threshold:
+        contact.no_contact_threshold == null ? null : String(contact.no_contact_threshold),
+      notes: contact.notes || target.notes || '',
+      tags: contact.tags || [],
+      profile_picture: target.profile_picture_url || target.profile_picture || null,
+    });
 
-      // Populate contact rows
-      setContactRows([
-        { type: 'Phone', value: person.phone || '' },
-        { type: 'Email', value: person.email || '' },
-        ...(Array.isArray(person.extra_contacts) ? person.extra_contacts : []),
-      ]);
-    }
+    setContactRows([
+      { type: 'Phone', value: target.phone || '' },
+      { type: 'Email', value: target.email || '' },
+      ...(Array.isArray(target.extra_contacts) ? target.extra_contacts : []),
+    ]);
   }, [contact]);
 
   const isAppUser = Boolean(contact?.target?.is_app_user);
@@ -114,9 +114,18 @@ const EditContactScreen = () => {
   };
 
   const handleSave = () => run(async () => {
+    let threshold = null;
+    if (formData.no_contact_threshold) {
+      threshold = parseInt(formData.no_contact_threshold, 10);
+      if (!(threshold >= 1 && threshold <= MAX_THRESHOLD_DAYS)) {
+        Alert.alert('Invalid reminder', `Enter a number of days between 1 and ${MAX_THRESHOLD_DAYS}.`);
+        return;
+      }
+    }
+
     try {
       // Build payload from formData and contactRows similar to profile edit logic
-      const payload = { ...formData };
+      const payload = { ...formData, no_contact_threshold: threshold };
 
       // Remove potential stale keys—we will rebuild from contactRows
       delete payload.phone;
@@ -137,12 +146,7 @@ const EditContactScreen = () => {
       if (!payload.organization?.trim()) delete payload.organization;
       if (!payload.nickname?.trim()) delete payload.nickname;
 
-      // Format date for API
-      payload.birthday = formData.birthday
-        ? formData.birthday instanceof Date
-          ? formatDateLocal(formData.birthday)
-          : formData.birthday
-        : null;
+      payload.birthday = formData.birthday || null;
 
       const hasLocalImage = typeof formData.profile_picture === 'string' && (
         formData.profile_picture.startsWith('file://') || formData.profile_picture.startsWith('content://')
@@ -209,13 +213,12 @@ const EditContactScreen = () => {
         delay: 0,
       });
 
-      // Invalidate queries to refresh data
+      // Dashboard/events depend on the threshold and (virtual) birthdays.
       queryClient.invalidateQueries({ queryKey: ['connections'] });
       queryClient.invalidateQueries({ queryKey: ['connection', id] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+      queryClient.invalidateQueries({ queryKey: ['events'] });
 
-      // Navigate back (keep the guard active during the toast delay so a
-      // second tap can't fire another PATCH before we leave the screen).
-      await new Promise((resolve) => setTimeout(resolve, 500));
       goOnce(() => router.back());
     } catch (error) {
       const pictureError = error?.data?.profile_picture;
@@ -226,8 +229,14 @@ const EditContactScreen = () => {
     }
   });
 
-  if (isLoading || !contact) {
-    return <LoadingState />;
+  if (isLoading) {
+    return <ScreenState loading title="Edit Contact" />;
+  }
+  if (isError && !contact) {
+    return <ScreenState title="Edit Contact" error={error} onRetry={refetch} />;
+  }
+  if (!contact) {
+    return <ScreenState title="Edit Contact" message="This contact no longer exists." />;
   }
 
   const toggleTag = (tag) => {
@@ -239,27 +248,41 @@ const EditContactScreen = () => {
     }));
   };
 
-  const handleSaveTag = () => {
-    if (!newTag.name.trim()) return;
-    runCreateTag(async () => {
-      const data = await createTagMutation.mutateAsync(newTag);
-      setModalVisible(false);
-      setNewTag({ name: '', color: '#ff8c00' });
-      // auto-select
-      toggleTag(data.name);
-    });
+  const handleTagCreated = (tag) => {
+    setFormData((prev) => (
+      prev.tags.includes(tag.name) ? prev : { ...prev, tags: [...prev.tags, tag.name] }
+    ));
   };
+
+  const thresholdEnabled = formData.no_contact_threshold !== null;
+  const thresholdDays = parseInt(formData.no_contact_threshold, 10);
+  const thresholdHelper = !thresholdEnabled || !formData.no_contact_threshold
+    ? 'No reminders for this contact.'
+    : `You'll see a reminder on your Home screen after ${thresholdDays} ${thresholdDays === 1 ? 'day' : 'days'} without contact with ${person.first_name}.`;
 
   return (
     <ScreenWrapper>
       {/* Custom Header – mirrors profile edit header */}
       <View style={styles.header}>
-        <Pressable style={styles.backButton} onPress={() => goOnce(() => router.back())} disabled={isSubmitting}>
+        <Pressable
+          style={styles.backButton}
+          onPress={() => goOnce(() => router.back())}
+          disabled={isSubmitting}
+          hitSlop={8}
+          accessibilityRole="button"
+        >
           <Ionicons name="arrow-back" size={wp(5)} color={theme.colors.primary} />
           <Text style={styles.backButtonLabel}>Cancel</Text>
         </Pressable>
         <Text style={styles.headerTitle}>Edit Contact</Text>
-        <Pressable style={styles.saveButtonHeader} onPress={handleSave} disabled={isSubmitting}>
+        <Pressable
+          style={styles.saveButtonHeader}
+          onPress={handleSave}
+          disabled={isSubmitting}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityState={{ disabled: isSubmitting, busy: isSubmitting }}
+        >
           <Text style={styles.saveButtonHeaderText}>{isSubmitting ? 'Saving…' : 'Save'}</Text>
         </Pressable>
       </View>
@@ -285,6 +308,12 @@ const EditContactScreen = () => {
               <View style={styles.readOnlyField}>
                 <Text style={styles.label}>Email</Text>
                 <Text style={styles.value}>{person.email}</Text>
+              </View>
+            ) : null}
+            {person.birthday ? (
+              <View style={styles.readOnlyField}>
+                <Text style={styles.label}>Birthday</Text>
+                <Text style={styles.value}>{formatDateForDisplay(person.birthday)}</Text>
               </View>
             ) : null}
             <CustomInput
@@ -402,61 +431,65 @@ const EditContactScreen = () => {
             <View style={styles.thresholdHeader}>
               <Text style={styles.label}>No Contact Alert</Text>
               <Switch
-                value={formData.no_contact_threshold !== null}
+                value={thresholdEnabled}
                 onValueChange={(enabled) => {
                   setFormData(prev => ({
                     ...prev,
-                    no_contact_threshold: enabled ? 30 : null
+                    no_contact_threshold: enabled ? DEFAULT_THRESHOLD_DAYS : null
                   }));
                 }}
                 trackColor={{ false: theme.colors.border, true: theme.colors.primary + '40' }}
-                thumbColor={formData.no_contact_threshold !== null ? theme.colors.primary : theme.colors.textLight}
+                thumbColor={thresholdEnabled ? theme.colors.primary : theme.colors.textLight}
+                accessibilityLabel="No contact alert"
               />
             </View>
-            {formData.no_contact_threshold !== null && (
+            {thresholdEnabled && (
               <View style={styles.thresholdContent}>
-                <Text style={styles.thresholdLabel}>Alert me after</Text>
+                <Text style={styles.thresholdLabel}>Remind me after</Text>
                 <View style={styles.thresholdInputContainer}>
                   <CustomInput
-                    value={formData.no_contact_threshold.toString()}
+                    value={formData.no_contact_threshold}
                     onChangeText={(text) => {
-                      const value = text.trim() === '' ? 30 : parseInt(text, 10);
-                      setFormData(prev => ({ ...prev, no_contact_threshold: value }));
+                      const digits = text.replace(/\D/g, '').slice(0, 3);
+                      setFormData(prev => ({ ...prev, no_contact_threshold: digits }));
                     }}
                     keyboardType="number-pad"
+                    maxLength={3}
+                    placeholder={DEFAULT_THRESHOLD_DAYS}
                     style={styles.thresholdInput}
+                    accessibilityLabel="Days without contact before a reminder"
                   />
-                  <Text style={styles.thresholdUnit}>days</Text>
+                  <Text style={styles.thresholdUnit}>days (1–{MAX_THRESHOLD_DAYS})</Text>
                 </View>
               </View>
             )}
-            <Text style={styles.helper}>
-              {formData.no_contact_threshold === null 
-                ? "No alerts will be generated for this contact" 
-                : `You'll be notified if you haven't contacted ${person.first_name} in ${formData.no_contact_threshold} days`}
-            </Text>
+            <Text style={styles.helper}>{thresholdHelper}</Text>
           </View>
         </View>
-          
-          {/* Birthday */}
+
+        {/* Birthday (app users manage their own, shown read-only above) */}
+        {!isAppUser ? (
           <View style={styles.section}>
             <MonthDayYearPicker
               label="Birthday"
-              date={(() => {
-                if (!formData.birthday) return new Date();
-                return typeof formData.birthday === 'string'
-                  ? parseDateLocal(formData.birthday)
-                  : new Date(formData.birthday);
-              })()}
-              onChange={(d)=>setFormData(prev=>({...prev,birthday:d}))}
+              value={formData.birthday || null}
+              onChange={(v) => setFormData((prev) => ({ ...prev, birthday: v }))}
+              allowClear
             />
           </View>
+        ) : null}
 
         {/* Tags Section */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Tags</Text>
           <View style={styles.tagsRow}>
-            <TouchableOpacity style={styles.plusButton} onPress={() => setModalVisible(true)}>
+            <TouchableOpacity
+              style={styles.plusButton}
+              onPress={() => setModalVisible(true)}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel="Create tag"
+            >
               <Text style={{ color: '#fff', fontSize: wp(5) }}>＋</Text>
             </TouchableOpacity>
 
@@ -481,29 +514,12 @@ const EditContactScreen = () => {
             />
           </View>
 
-          {/* Modal copied from main screen */}
-          <Modal visible={modalVisible} transparent animationType="fade" onRequestClose={()=>setModalVisible(false)}>
-            <View style={styles.modalBackdrop}>
-              <View style={styles.modalContent}>
-                <Text style={styles.modalTitle}>Create Tag</Text>
-                <TextInput style={styles.modalInput} placeholder="Tag name" value={newTag.name} onChangeText={(text)=>setNewTag(prev=>({...prev,name:text}))}/>
-                <View style={styles.colorsRow}>
-                  {COLOR_OPTIONS.map(c=> (
-                    <TouchableOpacity key={c} style={[styles.colorDot,{backgroundColor:c},newTag.color===c&&styles.colorDotSelected]} onPress={()=>setNewTag(prev=>({...prev,color:c}))}/>
-                  ))}
-                </View>
-                <View style={styles.modalActions}>
-                  <TouchableOpacity style={styles.modalBtn} onPress={()=>setModalVisible(false)} disabled={isCreatingTag}><Text style={styles.cancelText}>Cancel</Text></TouchableOpacity>
-                  <TouchableOpacity style={styles.modalBtn} onPress={handleSaveTag} disabled={isCreatingTag}>
-                    <Text style={[styles.saveText, isCreatingTag && { opacity: 0.5 }]}>
-                      {isCreatingTag ? 'Saving…' : 'Save'}
-                    </Text>
-                  </TouchableOpacity>
-                </View>
-              </View>
-            </View>
-          </Modal>
-          </View>
+          <CreateTagModal
+            visible={modalVisible}
+            onClose={() => setModalVisible(false)}
+            onCreated={handleTagCreated}
+          />
+        </View>
 
         <View style={styles.divider} />
 
@@ -724,64 +740,6 @@ const styles = StyleSheet.create({
     width: wp(8),
     height: wp(8),
     borderRadius: wp(4),
-  },
-
-  /* Modal */
-  modalBackdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.4)',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  modalContent: {
-    backgroundColor: '#fff',
-    borderRadius: wp(3),
-    padding: wp(5),
-    width: '80%',
-  },
-  modalTitle: {
-    fontSize: wp(5),
-    fontWeight: '600',
-    marginBottom: wp(3),
-    color: theme.colors.text,
-  },
-  modalInput: {
-    backgroundColor: theme.colors.backgroundSecondary,
-    borderRadius: wp(2),
-    padding: wp(3),
-    marginBottom: wp(3),
-    color: theme.colors.text,
-  },
-  modalActions: {
-    flexDirection: 'row',
-    gap: wp(3),
-  },
-  modalBtn: {
-    flex: 1,
-  },
-  colorsRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: wp(2),
-    marginBottom: wp(4),
-  },
-  colorDot: {
-    width: wp(7),
-    height: wp(7),
-    borderRadius: wp(3.5),
-    borderWidth: 2,
-    borderColor: 'transparent',
-  },
-  colorDotSelected: {
-    borderColor: theme.colors.text,
-  },
-  cancelText: {
-    color: theme.colors.text,
-    fontSize: wp(4),
-  },
-  saveText: {
-    color: theme.colors.primary,
-    fontSize: wp(4),
   },
 
   divider: {

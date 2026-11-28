@@ -1,38 +1,37 @@
 import { Picker } from '@react-native-picker/picker';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import Toast from 'react-native-root-toast';
 import CustomButton from '../../../components/CustomButton';
 import CustomInput from '../../../components/CustomInput';
-import LoadingState from '../../../components/LoadingState';
 import MonthDayYearPicker from '../../../components/MonthDayYearPicker';
+import ScreenState from '../../../components/ScreenState';
 import ScreenWrapper from '../../../components/ScreenWrapper';
 import { theme } from '../../../constants/theme';
 import { ENDPOINTS, apiFetch } from '../../../helpers/api';
-import { wp } from '../../../helpers/common';
+import { todayLocalISO, wp } from '../../../helpers/common';
 import useConnection from '../../../helpers/useConnection';
 import { useOneShot, useSubmitGuard } from '../../../helpers/useSubmitGuard';
 
 const LogInteractionScreen = () => {
   const { id } = useLocalSearchParams();
-  const { data: contact, isLoading: isLoadingContact } = useConnection(id);
+  const {
+    data: contact,
+    isLoading: isLoadingContact,
+    isError: isContactError,
+    error: contactError,
+    refetch: refetchContact,
+  } = useConnection(id);
   const person = contact?.target || {};
   const queryClient = useQueryClient();
-  
-  // Get current user data
-  const { data: currentUser, isLoading: isLoadingUser } = useQuery({
-    queryKey: ['user'],
-    queryFn: () => apiFetch(ENDPOINTS.USER),
-  });
   const { isSubmitting, run } = useSubmitGuard();
   const goOnce = useOneShot();
-  // MonthDayYearPicker handles date selection
-  
+
   // Form state
   const [formData, setFormData] = useState({
-    date: new Date(new Date().setHours(0, 0, 0, 0)),  // Initialize to start of today
+    date: todayLocalISO(),
     type: 'call',  // default to call
     notes: '',
   });
@@ -54,7 +53,7 @@ const LogInteractionScreen = () => {
         body: JSON.stringify({
           actor_person_id: contact.owner.id,
           target_person_id: person.id,
-          date: formData.date.toISOString().split('T')[0],
+          date: formData.date,
           type: formData.type,
           notes: formData.notes,
         }),
@@ -71,15 +70,12 @@ const LogInteractionScreen = () => {
         delay: 0,
       });
 
-      // Invalidate queries to refresh data
-      // Contact detail caches interactions by person id, not connection id.
-      queryClient.invalidateQueries({ queryKey: ['interactions', person.id] });
+      // ['interactions'] prefix covers the per-person list and profile stats.
+      queryClient.invalidateQueries({ queryKey: ['interactions'] });
       queryClient.invalidateQueries({ queryKey: ['connection', id] });
       queryClient.invalidateQueries({ queryKey: ['connections'] });
       queryClient.invalidateQueries({ queryKey: ['dashboard'] });
 
-      // Navigate back (keep the guard active during the toast delay).
-      await new Promise((resolve) => setTimeout(resolve, 500));
       goOnce(() => router.back());
     } catch (error) {
       Toast.show(error.message || 'Failed to log interaction', {
@@ -94,8 +90,14 @@ const LogInteractionScreen = () => {
     }
   });
 
-  if (isLoadingContact || isLoadingUser || !contact || !currentUser) {
-    return <LoadingState />;
+  if (isLoadingContact) {
+    return <ScreenState loading title="Log Interaction" />;
+  }
+  if (isContactError && !contact) {
+    return <ScreenState title="Log Interaction" error={contactError} onRetry={refetchContact} />;
+  }
+  if (!contact) {
+    return <ScreenState title="Log Interaction" message="This contact no longer exists." />;
   }
 
   return (
@@ -116,8 +118,8 @@ const LogInteractionScreen = () => {
         <View style={styles.section}>
           <MonthDayYearPicker
             label="Date"
-            date={formData.date}
-            onChange={(d)=>setFormData(prev=>({...prev,date:d}))}
+            value={formData.date}
+            onChange={(v) => v && setFormData((prev) => ({ ...prev, date: v }))}
           />
         </View>
 

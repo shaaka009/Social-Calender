@@ -5,7 +5,7 @@ import React from 'react';
 import { Alert, StyleSheet, Text, View } from 'react-native';
 import Toast from 'react-native-root-toast';
 import CustomButton from '../../../components/CustomButton';
-import LoadingState from '../../../components/LoadingState';
+import ScreenState from '../../../components/ScreenState';
 import ScreenWrapper from '../../../components/ScreenWrapper';
 import { theme } from '../../../constants/theme';
 import { ENDPOINTS, apiFetch } from '../../../helpers/api';
@@ -15,7 +15,7 @@ import { useOneShot, useSubmitGuard } from '../../../helpers/useSubmitGuard';
 
 const DeleteContactScreen = () => {
   const { id } = useLocalSearchParams();
-  const { data: contact, isLoading } = useConnection(id);
+  const { data: contact, isLoading, isError, error, refetch } = useConnection(id);
   const person = contact?.target || {};
   const queryClient = useQueryClient();
   const { isSubmitting, run } = useSubmitGuard();
@@ -27,13 +27,10 @@ const DeleteContactScreen = () => {
         method: 'DELETE',
       });
       
-      // Remove the specific contact query from cache
-      queryClient.removeQueries(['connection', id]);
-      
-      // Invalidate contacts queries to refresh the list
       queryClient.invalidateQueries({ queryKey: ['connections'] });
-      
-      // Show success toast
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+      queryClient.invalidateQueries({ queryKey: ['events'] });
+
       Toast.show('Contact deleted successfully', {
         duration: Toast.durations.LONG,
         position: Toast.positions.BOTTOM,
@@ -44,15 +41,23 @@ const DeleteContactScreen = () => {
         delay: 0,
       });
 
-      // Navigate back to contacts list immediately
-      goOnce(() => router.replace('/contacts'));
+      // Pop the delete + detail screens instead of pushing a second tabs instance.
+      // ['connection', id] is left to gcTime: removing it while this screen and the
+      // detail screen are still mounted would refetch the deleted contact (404).
+      goOnce(() => router.dismissTo('/contacts'));
     } catch (error) {
       Alert.alert('Error', error.message || 'Failed to delete contact');
     }
   });
 
-  if (isLoading || !contact) {
-    return <LoadingState />;
+  if (isLoading) {
+    return <ScreenState loading />;
+  }
+  if (isError && !contact) {
+    return <ScreenState error={error} onRetry={refetch} />;
+  }
+  if (!contact) {
+    return <ScreenState message="This contact no longer exists." />;
   }
 
   const isAppUser = Boolean(contact.target?.is_app_user);

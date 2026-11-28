@@ -1,21 +1,34 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Alert, FlatList, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, FlatList, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import Toast from 'react-native-root-toast';
 import CustomButton from '../../components/CustomButton';
 import CustomInput from '../../components/CustomInput';
-import LoadingState from '../../components/LoadingState';
 import MonthDayYearPicker from '../../components/MonthDayYearPicker';
 import ScreenWrapper from '../../components/ScreenWrapper';
+import CreateTagModal from '../../components/tags/CreateTagModal';
 import { theme } from '../../constants/theme';
 import { ENDPOINTS, apiFetch } from '../../helpers/api';
-import { formatDateLocal, parseDateLocal, wp } from '../../helpers/common';
+import { wp } from '../../helpers/common';
 import { useOneShot, useSubmitGuard } from '../../helpers/useSubmitGuard';
-import { useCreateTag, useTags } from '../../helpers/useTags';
+import { useTags } from '../../helpers/useTags';
 
 const MIN_SEARCH_LENGTH = 3;
+
+const showSuccessToast = (message) => {
+  Toast.show(message, {
+    duration: Toast.durations.LONG,
+    position: Toast.positions.BOTTOM,
+    backgroundColor: theme.colors.success,
+    shadow: true,
+    animation: true,
+    hideOnPress: true,
+    delay: 0,
+  });
+};
 
 const AddContactScreen = () => {
   const [searchQuery, setSearchQuery] = useState('');
@@ -33,7 +46,13 @@ const AddContactScreen = () => {
   const normalizedSearchQuery = useMemo(() => debouncedSearchQuery.trim(), [debouncedSearchQuery]);
   
   // User search results
-  const { data: searchResults = [], isLoading: isSearching, isFetching } = useQuery({
+  const queryClient = useQueryClient();
+  const {
+    data: searchResults = [],
+    isLoading: isSearching,
+    isError: isSearchError,
+    refetch: refetchSearch,
+  } = useQuery({
     queryKey: ['userSearch', normalizedSearchQuery],
     queryFn: () => apiFetch(`${ENDPOINTS.USER_SEARCH}?q=${encodeURIComponent(normalizedSearchQuery)}`),
     enabled: normalizedSearchQuery.length >= MIN_SEARCH_LENGTH,
@@ -45,7 +64,7 @@ const AddContactScreen = () => {
     last_name: '',
     email: '',
     phone: '',
-    birthday: '',
+    birthday: null,
     notes: '',
     profile_picture: null,
   });
@@ -56,27 +75,17 @@ const AddContactScreen = () => {
   ]);
   const [selectedTags, setSelectedTags] = useState([]);
   const { data: tags = [] } = useTags();
-  const createTagMutation = useCreateTag();
-
-  const COLOR_OPTIONS = ['#ff8c00', '#ff4d4f', '#40a9ff', '#52c41a', '#faad14', '#722ed1', '#13c2c2'];
   const [modalVisible, setModalVisible] = useState(false);
-  const [newTag, setNewTag] = useState({ name: '', color: COLOR_OPTIONS[0] });
 
   const { isSubmitting, run } = useSubmitGuard();
-  const { isSubmitting: isCreatingTag, run: runCreateTag } = useSubmitGuard();
   const goOnce = useOneShot();
   const [errors, ] = useState({});
   const handleChange = (key, value) => {
     setForm(prev => ({ ...prev, [key]: value }));
   };
 
-  const handleSaveTag = () => {
-    if (!newTag.name.trim()) return;
-    runCreateTag(async () => {
-      await createTagMutation.mutateAsync(newTag);
-      setModalVisible(false);
-      setNewTag({ name: '', color: COLOR_OPTIONS[0] });
-    });
+  const handleTagCreated = (tag) => {
+    setSelectedTags(prev => (prev.includes(tag.name) ? prev : [...prev, tag.name]));
   };
 
   const handleImagePick = async () => {
@@ -95,7 +104,7 @@ const AddContactScreen = () => {
       if (!result.canceled) {
         handleChange('profile_picture', result.assets[0].uri);
       }
-    } catch (err) {
+    } catch (_err) {
       Alert.alert('Error', 'Failed to pick image');
     }
   };
@@ -112,8 +121,10 @@ const AddContactScreen = () => {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ target_person_id: id }),
       });
-      Alert.alert('Success', 'Contact request sent!');
-      goOnce(() => router.replace('/contacts'));
+      queryClient.invalidateQueries({ queryKey: ['connections'] });
+      queryClient.invalidateQueries({ queryKey: ['userSearch'] });
+      showSuccessToast('Contact request sent');
+      goOnce(() => router.back());
     } catch (err) {
       Alert.alert(
         'Error',
@@ -122,7 +133,7 @@ const AddContactScreen = () => {
           : err.message || 'Failed to add contact'
       );
     }
-  }), [run, goOnce]);
+  }), [run, goOnce, queryClient]);
 
   const handleManualSubmit = () => run(async () => {
     if (!form.first_name.trim()) {
@@ -148,6 +159,7 @@ const AddContactScreen = () => {
         }
       });
       if (selectedTags.length) payload.tags = selectedTags;
+      if (!payload.birthday) delete payload.birthday;
 
       let body = null;
       if (hasLocalImage) {
@@ -181,7 +193,12 @@ const AddContactScreen = () => {
         method: 'POST',
         body,
       });
-      goOnce(() => router.replace('/contacts'));
+      // Birthdays show up as virtual events on the dashboard/calendar.
+      queryClient.invalidateQueries({ queryKey: ['connections'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+      queryClient.invalidateQueries({ queryKey: ['events'] });
+      showSuccessToast('Contact added');
+      goOnce(() => router.back());
     } catch (err) {
       const pictureError = err?.data?.profile_picture;
       Alert.alert(
@@ -203,7 +220,20 @@ const AddContactScreen = () => {
     }
 
     if (isSearching) {
-      return <LoadingState />;
+      return (
+        <View style={styles.emptyState}>
+          <ActivityIndicator color={theme.colors.primary} accessibilityLabel="Searching" />
+        </View>
+      );
+    }
+
+    if (isSearchError && searchResults.length === 0) {
+      return (
+        <View style={styles.emptyState}>
+          <Text style={styles.emptyStateText}>Couldn&apos;t search right now.</Text>
+          <CustomButton title="Try again" variant="text" onPress={() => refetchSearch()} />
+        </View>
+      );
     }
 
     if (searchResults.length === 0) {
@@ -251,13 +281,23 @@ const AddContactScreen = () => {
           style={styles.backButton} 
           onPress={() => goOnce(() => router.back())}
           disabled={isSubmitting}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel="Back"
         >
           <Text style={styles.backButtonText}>←</Text>
           <Text style={styles.backButtonLabel}>Back</Text>
         </Pressable>
         <Text style={styles.headerTitle}>Add Contact</Text>
         {showManualForm ? (
-          <Pressable onPress={handleManualSubmit} disabled={isSubmitting} style={styles.saveButtonHeader}>
+          <Pressable
+            onPress={handleManualSubmit}
+            disabled={isSubmitting}
+            style={styles.saveButtonHeader}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityState={{ disabled: isSubmitting, busy: isSubmitting }}
+          >
             <Text style={styles.saveButtonHeaderText}>{isSubmitting ? 'Saving...' : 'Save'}</Text>
           </Pressable>
         ) : (
@@ -361,8 +401,9 @@ const AddContactScreen = () => {
             {/* Birthday Picker */}
             <MonthDayYearPicker
               label="Birthday"
-              date={form.birthday ? parseDateLocal(form.birthday) : new Date()}
-              onChange={(d)=>handleChange('birthday', formatDateLocal(d))}
+              value={form.birthday || null}
+              onChange={(v) => handleChange('birthday', v)}
+              allowClear
             />
 
             <CustomInput
@@ -378,7 +419,13 @@ const AddContactScreen = () => {
             <Text style={styles.sectionLabel}>Tags</Text>
             {/* Tags Row */}
             <View style={styles.tagsRow}>
-              <Pressable style={styles.plusButton} onPress={() => setModalVisible(true)}>
+              <Pressable
+                style={styles.plusButton}
+                onPress={() => setModalVisible(true)}
+                hitSlop={8}
+                accessibilityRole="button"
+                accessibilityLabel="Create tag"
+              >
                 <Text style={styles.plusText}>+</Text>
               </Pressable>
 
@@ -407,49 +454,11 @@ const AddContactScreen = () => {
               />
             </View>
 
-            {/* Create Tag Modal */}
-            <Modal
+            <CreateTagModal
               visible={modalVisible}
-              transparent
-              animationType="fade"
-              onRequestClose={() => setModalVisible(false)}
-            >
-              <View style={styles.modalBackdrop}>
-                <View style={styles.modalContent}>
-                  <Text style={styles.modalTitle}>Create Tag</Text>
-                  <TextInput
-                    style={styles.modalInput}
-                    placeholder="Tag name"
-                    value={newTag.name}
-                    onChangeText={(text) => setNewTag((prev) => ({ ...prev, name: text }))}
-                  />
-                  <View style={styles.colorsRow}>
-                    {COLOR_OPTIONS.map((c) => (
-                      <Pressable
-                        key={c}
-                        style={[styles.colorDot, { backgroundColor: c }, newTag.color === c && styles.colorDotSelected]}
-                        onPress={() => setNewTag((prev) => ({ ...prev, color: c }))}
-                      />
-                    ))}
-                  </View>
-                  <View style={styles.modalActions}>
-                    <Pressable style={styles.modalBtn} onPress={() => setModalVisible(false)}>
-                      <Text style={styles.cancelText}>Cancel</Text>
-                    </Pressable>
-                    <Pressable
-                      style={styles.modalBtn}
-                      onPress={handleSaveTag}
-                      disabled={isCreatingTag}
-                    >
-                      <Text style={[styles.saveText, isCreatingTag && { opacity: 0.5 }]}>
-                        {isCreatingTag ? 'Saving…' : 'Save'}
-                      </Text>
-                    </Pressable>
-                  </View>
-                </View>
-              </View>
-            </Modal>
-            {/* Save button moved to header */}
+              onClose={() => setModalVisible(false)}
+              onCreated={handleTagCreated}
+            />
           </>
         )}
       </ScrollView>
@@ -629,66 +638,6 @@ const styles = StyleSheet.create({
     fontSize: wp(3.5),
   },
 
-  /* Modal */
-  modalBackdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.4)',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  modalContent: {
-    backgroundColor: '#fff',
-    borderRadius: wp(3),
-    padding: wp(5),
-    width: '80%',
-  },
-  modalTitle: {
-    fontSize: wp(5),
-    fontWeight: '600',
-    marginBottom: wp(3),
-    color: theme.colors.text,
-  },
-  modalInput: {
-    backgroundColor: theme.colors.backgroundSecondary,
-    borderRadius: wp(2),
-    padding: wp(3),
-    marginBottom: wp(3),
-    color: theme.colors.text,
-  },
-  colorsRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: wp(2),
-    marginBottom: wp(4),
-  },
-  colorDot: {
-    width: wp(7),
-    height: wp(7),
-    borderRadius: wp(3.5),
-    borderWidth: 2,
-    borderColor: 'transparent',
-  },
-  colorDotSelected: {
-    borderColor: theme.colors.text,
-  },
-  modalActions: {
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
-    gap: wp(3),
-  },
-  modalBtn: {
-    paddingHorizontal: wp(3),
-    paddingVertical: wp(1),
-  },
-  cancelText: {
-    color: theme.colors.text,
-    fontSize: wp(4),
-  },
-  saveText: {
-    color: theme.colors.primary,
-    fontSize: wp(4),
-    fontWeight: '600',
-  },
   rowInputs: {
     flexDirection: 'row',
     gap: wp(2),

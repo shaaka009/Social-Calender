@@ -19,6 +19,13 @@ const ACCOUNT_OPTIONS = [
     icon: "key-outline",
     route: "/profile/settings/change-password",
   },
+  {
+    key: "delete_account",
+    label: "Delete Account",
+    icon: "trash-outline",
+    route: "/profile/settings/delete-account",
+    destructive: true,
+  },
 ];
 
 const AccountSettingsScreen = () => {
@@ -30,16 +37,23 @@ const AccountSettingsScreen = () => {
         data={ACCOUNT_OPTIONS}
         keyExtractor={(item) => item.key}
         contentContainerStyle={styles.container}
-        ListHeaderComponent={<Text style={styles.sectionTitle}>Account</Text>}
-        renderItem={({ item }) => (
-          <TouchableOpacity style={styles.optionRow} onPress={() => router.push(item.route)}>
-            <View style={styles.optionLeft}>
-              <Ionicons name={item.icon} size={wp(5.2)} color={theme.colors.text} />
-              <Text style={styles.optionText}>{item.label}</Text>
-            </View>
-            <Ionicons name="chevron-forward" size={wp(5)} color={theme.colors.textLight} />
-          </TouchableOpacity>
-        )}
+        renderItem={({ item }) => {
+          const color = item.destructive ? theme.colors.error : theme.colors.text;
+          return (
+            <TouchableOpacity
+              style={styles.optionRow}
+              onPress={() => router.push(item.route)}
+              accessibilityRole="button"
+              accessibilityLabel={item.label}
+            >
+              <View style={styles.optionLeft}>
+                <Ionicons name={item.icon} size={wp(5.2)} color={color} />
+                <Text style={[styles.optionText, { color }]}>{item.label}</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={wp(5)} color={theme.colors.textLight} />
+            </TouchableOpacity>
+          );
+        }}
       />
     </ScreenWrapper>
   );
@@ -49,12 +63,6 @@ const styles = StyleSheet.create({
   container: {
     padding: wp(5),
     paddingBottom: wp(8),
-  },
-  sectionTitle: {
-    fontSize: wp(7),
-    fontWeight: "600",
-    color: theme.colors.text,
-    marginBottom: wp(2),
   },
   optionRow: {
     flexDirection: "row",

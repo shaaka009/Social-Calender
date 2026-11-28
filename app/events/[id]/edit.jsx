@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Dimensions, FlatList, Image, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
@@ -7,24 +7,25 @@ import Toast from 'react-native-root-toast';
 import CustomButton from '../../../components/CustomButton';
 import CustomInput from '../../../components/CustomInput';
 import DateRangePicker from '../../../components/DateRangePicker';
-import LoadingState from '../../../components/LoadingState';
+import { acceptedPeopleOptions, personFullName } from '../../../components/events/eventPeople';
+import useEventDetail, { eventDetailKey, isVirtualEventId } from '../../../components/events/useEventDetail';
+import ScreenState from '../../../components/ScreenState';
 import ScreenWrapper from '../../../components/ScreenWrapper';
+import CreateTagModal from '../../../components/tags/CreateTagModal';
 import { EVENT_TYPES } from '../../../constants/eventTypes';
-import { TAG_COLOR_OPTIONS } from '../../../constants/tagColors';
 import { theme } from '../../../constants/theme';
 import { ENDPOINTS, apiFetch } from '../../../helpers/api';
 import { getPersonAvatarColors, getPersonInitials } from '../../../helpers/avatar';
 import { parseDateLocal, wp } from '../../../helpers/common';
 import useContacts from '../../../helpers/useContacts';
 import { useOneShot, useSubmitGuard } from '../../../helpers/useSubmitGuard';
-import { useCreateTag, useTags } from '../../../helpers/useTags';
+import { useTags } from '../../../helpers/useTags';
 
 const EditEventScreen = () => {
   const { id } = useLocalSearchParams();
   const eventId = Array.isArray(id) ? id[0] : id;
   const queryClient = useQueryClient();
   const { isSubmitting, run } = useSubmitGuard();
-  const { isSubmitting: isCreatingTag, run: runCreateTag } = useSubmitGuard();
   const goOnce = useOneShot();
 
   // Form state (declare BEFORE using in displayedContacts)
@@ -41,22 +42,38 @@ const EditEventScreen = () => {
   // Contacts & tags data
   const { data: contacts = [] } = useContacts();
   const { data: tags = [] } = useTags();
-  const createTagMutation = useCreateTag();
+  const { data: event, isLoading, error, refetch } = useEventDetail(eventId);
+
+  // Accepted connections, plus anyone already on the event who no longer is
+  // (so they stay visible and can be removed).
+  const peopleOptions = useMemo(() => {
+    const options = acceptedPeopleOptions(contacts);
+    const known = new Set(options.map((o) => o.personId));
+    (event?.people || []).forEach((person) => {
+      if (person?.id == null || known.has(person.id)) return;
+      known.add(person.id);
+      options.push({ key: String(person.id), personId: person.id, person, name: personFullName(person) });
+    });
+    return options;
+  }, [contacts, event?.people]);
 
   // UI states
   const [searchQuery, setSearchQuery] = useState('');
   const [showContacts, setShowContacts] = useState(false);
-  const filteredContacts = useMemo(() => contacts.filter(conn => {
-    const searchLower = searchQuery.toLowerCase();
-    const name = `${conn.target.first_name} ${conn.target.last_name}`.toLowerCase();
-    return !searchQuery || name.includes(searchLower);
-  }), [contacts, searchQuery]);
+  const filteredContacts = useMemo(() => {
+    const searchLower = searchQuery.trim().toLowerCase();
+    if (!searchLower) return peopleOptions;
+    return peopleOptions.filter((option) => (
+      option.name.toLowerCase().includes(searchLower)
+      || personFullName(option.person).toLowerCase().includes(searchLower)
+    ));
+  }, [peopleOptions, searchQuery]);
 
   // Contacts to display in grid: if user is actively searching (showContacts) use filtered list,
   // otherwise show currently selected contacts so they are visible on initial load.
   const displayedContacts = useMemo(
-    () => (showContacts ? filteredContacts : contacts.filter((conn) => formData.people_ids.includes(conn.target.id))),
-    [contacts, filteredContacts, formData.people_ids, showContacts]
+    () => (showContacts ? filteredContacts : peopleOptions.filter((o) => formData.people_ids.includes(o.personId))),
+    [peopleOptions, filteredContacts, formData.people_ids, showContacts]
   );
 
   const togglePersonSelection = useCallback((personId, currentlySelected) => {
@@ -68,15 +85,18 @@ const EditEventScreen = () => {
     }));
   }, []);
 
-  const renderContactItem = useCallback(({ item: conn }) => {
-    const selected = formData.people_ids.includes(conn.target.id);
-    const person = conn.target;
+  const renderContactItem = useCallback(({ item: option }) => {
+    const selected = formData.people_ids.includes(option.personId);
+    const person = option.person;
     const avatarColors = getPersonAvatarColors(person);
     const initials = getPersonInitials(person);
     return (
       <TouchableOpacity
         style={styles.gridItem}
-        onPress={() => togglePersonSelection(conn.target.id, selected)}
+        onPress={() => togglePersonSelection(option.personId, selected)}
+        accessibilityRole="checkbox"
+        accessibilityState={{ checked: selected }}
+        accessibilityLabel={option.name}
       >
         <View style={styles.avatarWrapper}>
           {person.profile_picture_url ? (
@@ -90,14 +110,18 @@ const EditEventScreen = () => {
             <Ionicons name="checkmark-circle" size={wp(6)} color={theme.colors.success} style={styles.checkIcon} />
           )}
         </View>
-        <Text style={styles.gridName} numberOfLines={1}>{person.first_name}</Text>
+        <Text style={styles.gridName} numberOfLines={1}>{option.name}</Text>
       </TouchableOpacity>
     );
   }, [formData.people_ids, togglePersonSelection]);
 
-  const COLOR_OPTIONS = TAG_COLOR_OPTIONS;
   const [modalVisible, setModalVisible] = useState(false);
-  const [newTag, setNewTag] = useState({ name: '', color: COLOR_OPTIONS[0] });
+  const handleTagCreated = useCallback((tag) => {
+    if (tag?.id == null) return;
+    setFormData((prev) => (
+      prev.tag_ids.includes(tag.id) ? prev : { ...prev, tag_ids: [...prev.tag_ids, tag.id] }
+    ));
+  }, []);
 
   // Bottom sheet for event type selection (same as AddEvent)
   const [typeSheetVisible, setTypeSheetVisible] = useState(false);
@@ -122,27 +146,20 @@ const EditEventScreen = () => {
     }).start(() => setTypeSheetVisible(false));
   };
 
-  // Fetch event data
-  const { data: event, isLoading } = useQuery({
-    queryKey: ['event', eventId],
-    queryFn: () => apiFetch(`${ENDPOINTS.EVENTS}${eventId}/`),
-    enabled: Boolean(eventId),
-    staleTime: 60 * 1000,
-  });
-
-  // Update form when event data is loaded
+  // Populate the form once per event so background refetches don't wipe edits.
+  const initializedForId = useRef(null);
   useEffect(() => {
-    if (event) {
-      setFormData({
-        title: event.title,
-        start_date: parseDateLocal(event.start_date),
-        end_date: event.end_date ? parseDateLocal(event.end_date) : null,
-        type: event.type,
-        people_ids: event.people?.map(p=>p.id) || [],
-        tag_ids: event.tags?.map(t=>t.id) || [],
-        notes: event.notes || '',
-      });
-    }
+    if (!event || initializedForId.current === String(event.id)) return;
+    initializedForId.current = String(event.id);
+    setFormData({
+      title: event.title || '',
+      start_date: parseDateLocal(event.start_date) || new Date(),
+      end_date: event.end_date ? parseDateLocal(event.end_date) : null,
+      type: event.type || 'general',
+      people_ids: (event.people || []).map((p) => p?.id).filter((pid) => pid != null),
+      tag_ids: (event.tags || []).map((t) => t?.id).filter((tid) => tid != null),
+      notes: event.notes || '',
+    });
   }, [event]);
 
   const handleSave = () => run(async () => {
@@ -175,7 +192,7 @@ const EditEventScreen = () => {
         tag_ids: formData.tag_ids,
       };
 
-      await apiFetch(`${ENDPOINTS.EVENTS}${eventId}/`, {
+      await apiFetch(ENDPOINTS.EVENT_DETAIL(eventId), {
         method: 'PATCH',
         body: JSON.stringify(apiData),
       });
@@ -189,13 +206,14 @@ const EditEventScreen = () => {
 
       // Invalidate queries to refresh data
       queryClient.invalidateQueries({ queryKey: ['events'] });
-      queryClient.invalidateQueries({ queryKey: ['event', eventId] });
+      queryClient.invalidateQueries({ queryKey: eventDetailKey(eventId) });
       queryClient.invalidateQueries({ queryKey: ['dashboard'] });
 
       // Navigate back
       goOnce(() => router.back());
-    } catch (error) {
-      Toast.show(error.message || 'Failed to update event', {
+    } catch (err) {
+      const peopleError = Array.isArray(err?.data?.people_ids) ? err.data.people_ids[0] : err?.data?.people_ids;
+      Toast.show(peopleError || err.message || 'Failed to update event', {
         duration: Toast.durations.LONG,
         position: Toast.positions.BOTTOM,
         backgroundColor: theme.colors.error,
@@ -203,8 +221,24 @@ const EditEventScreen = () => {
     }
   });
 
-  if (isLoading || !event) {
-    return <LoadingState />;
+  if (isLoading) {
+    return <ScreenState loading title="Edit Event" />;
+  }
+  if (error && (error.status === 404 || !event)) {
+    return error.status === 404
+      ? <ScreenState message="This event no longer exists." title="Edit Event" />
+      : <ScreenState error={error} onRetry={refetch} title="Edit Event" />;
+  }
+  if (!event) {
+    return <ScreenState message="This event no longer exists." title="Edit Event" />;
+  }
+  if (event.is_virtual || isVirtualEventId(eventId)) {
+    return (
+      <ScreenState
+        title="Edit Event"
+        message="Birthday events are generated from contacts. Edit the birthday from the contact's profile."
+      />
+    );
   }
 
   return (
@@ -278,7 +312,7 @@ const EditEventScreen = () => {
             <View style={styles.gridContainer}>
               <FlatList
                 data={displayedContacts}
-                keyExtractor={(item) => item.id.toString()}
+                keyExtractor={(item) => item.key}
                 renderItem={renderContactItem}
                 numColumns={3}
                 scrollEnabled={false}
@@ -294,7 +328,13 @@ const EditEventScreen = () => {
         <View style={styles.section}>
           <Text style={styles.label}>Tags</Text>
           <View style={styles.tagsRow}>
-            <Pressable style={styles.plusButton} onPress={() => setModalVisible(true)}>
+            <Pressable
+              style={styles.plusButton}
+              onPress={() => setModalVisible(true)}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel="Create tag"
+            >
               <Ionicons name="add" size={wp(6)} color="#fff" />
             </Pressable>
 
@@ -307,6 +347,8 @@ const EditEventScreen = () => {
               {tags.map(tag => (
                 <Pressable
                   key={tag.id}
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: formData.tag_ids.includes(tag.id) }}
                   onPress={() => setFormData(prev => ({
                     ...prev,
                     tag_ids: prev.tag_ids.includes(tag.id)
@@ -326,62 +368,11 @@ const EditEventScreen = () => {
             </ScrollView>
           </View>
 
-          {/* Create Tag Modal */}
-          <Modal
+          <CreateTagModal
             visible={modalVisible}
-            transparent
-            animationType="fade"
-            onRequestClose={() => setModalVisible(false)}
-          >
-            <View style={styles.modalBackdrop}>
-              <View style={styles.modalContent}>
-                <Text style={styles.modalTitle}>Create Tag</Text>
-                <TextInput
-                  style={styles.modalInput}
-                  placeholder="Tag name"
-                  value={newTag.name}
-                  onChangeText={(text) => setNewTag((prev) => ({ ...prev, name: text }))}
-                />
-                <View style={styles.colorsRow}>
-                  {COLOR_OPTIONS.map((c) => (
-                    <Pressable
-                      key={c}
-                      style={[styles.colorDot, { backgroundColor: c }, newTag.color === c && styles.colorDotSelected]}
-                      onPress={() => setNewTag((prev) => ({ ...prev, color: c }))}
-                    />
-                  ))}
-                </View>
-                <View style={styles.modalActions}>
-                  <Pressable style={styles.modalBtn} onPress={() => setModalVisible(false)}>
-                    <Text style={styles.cancelText}>Cancel</Text>
-                  </Pressable>
-                  <Pressable
-                    style={styles.modalBtn}
-                    onPress={() => {
-                      if (!newTag.name.trim()) return;
-                      runCreateTag(async () => {
-                        const newTagData = await createTagMutation.mutateAsync(newTag);
-                        setModalVisible(false);
-                        setNewTag({ name: '', color: COLOR_OPTIONS[0] });
-                        // Add the new tag to the selected tags
-                        if (newTagData?.id) {
-                          setFormData(prev => ({
-                            ...prev,
-                            tag_ids: [...prev.tag_ids, newTagData.id]
-                          }));
-                        }
-                      });
-                    }}
-                    disabled={isCreatingTag}
-                  >
-                    <Text style={[styles.saveText, isCreatingTag && { opacity: 0.5 }]}>
-                      {isCreatingTag ? 'Saving…' : 'Save'}
-                    </Text>
-                  </Pressable>
-                </View>
-              </View>
-            </View>
-          </Modal>
+            onClose={() => setModalVisible(false)}
+            onCreated={handleTagCreated}
+          />
         </View>
 
         {/* Notes */}
@@ -476,24 +467,6 @@ const styles = StyleSheet.create({
     fontSize: wp(4),
     color: theme.colors.text,
   },
-  dateButton: {
-    marginBottom: wp(3),
-  },
-  datePickerContainer: {
-    backgroundColor: theme.colors.card,
-    borderRadius: theme.radius.md,
-    padding: wp(4),
-    marginTop: wp(2),
-  },
-  datePickerButtons: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginTop: wp(4),
-  },
-  datePickerButton: {
-    flex: 1,
-    marginHorizontal: wp(2),
-  },
   searchInput: {
     backgroundColor: theme.colors.backgroundSecondary,
     borderRadius: wp(2),
@@ -575,66 +548,6 @@ const styles = StyleSheet.create({
     borderRadius: wp(4),
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  /* Modal */
-  modalBackdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.4)',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  modalContent: {
-    backgroundColor: theme.colors.background,
-    borderRadius: wp(3),
-    padding: wp(5),
-    width: '80%',
-  },
-  modalTitle: {
-    fontSize: wp(5),
-    fontWeight: '600',
-    marginBottom: wp(3),
-    color: theme.colors.text,
-  },
-  modalInput: {
-    backgroundColor: theme.colors.backgroundSecondary,
-    borderRadius: wp(2),
-    padding: wp(3),
-    marginBottom: wp(3),
-    color: theme.colors.text,
-  },
-  colorsRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: wp(2),
-    marginBottom: wp(4),
-  },
-  colorDot: {
-    width: wp(7),
-    height: wp(7),
-    borderRadius: wp(3.5),
-    borderWidth: 2,
-    borderColor: 'transparent',
-  },
-  colorDotSelected: {
-    borderColor: theme.colors.text,
-  },
-  modalActions: {
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
-    gap: wp(3),
-  },
-  modalBtn: {
-    paddingHorizontal: wp(3),
-    paddingVertical: wp(1),
-  },
-  cancelText: {
-    color: theme.colors.text,
-    fontSize: wp(4),
-  },
-  saveText: {
-    color: theme.colors.primary,
-    fontSize: wp(4),
-    fontWeight: '600',
   },
   notesInput: {
     height: wp(40),

@@ -4,6 +4,16 @@ import { TAG_COLOR_OPTIONS } from "../../constants/tagColors";
 import { theme } from "../../constants/theme";
 import { wp } from "../../helpers/common";
 
+const COLOR_NAMES = {
+  "#ff8c00": "Orange",
+  "#ff4d4f": "Red",
+  "#40a9ff": "Blue",
+  "#52c41a": "Green",
+  "#faad14": "Yellow",
+  "#722ed1": "Purple",
+  "#13c2c2": "Teal",
+};
+
 const TagFormFields = ({
   name,
   color,
@@ -29,6 +39,10 @@ const TagFormFields = ({
             key={c}
             style={[styles.colorDot, { backgroundColor: c }, color === c && styles.colorDotSelected]}
             onPress={() => onSelectColor(c)}
+            hitSlop={6}
+            accessibilityRole="radio"
+            accessibilityLabel={COLOR_NAMES[c] || c}
+            accessibilityState={{ selected: color === c }}
           />
         ))}
       </View>

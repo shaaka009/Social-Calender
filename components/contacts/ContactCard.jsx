@@ -4,11 +4,11 @@ import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { theme } from '../../constants/theme';
 import { getPersonAvatarColors, getPersonInitials } from '../../helpers/avatar';
-import { wp } from '../../helpers/common';
+import { daysSinceLocal, wp } from '../../helpers/common';
 
 const ContactCard = ({ contact, onPress }) => {
   const person = contact.target || {};
-  const daysSinceContact = contact.last_contact_date ? Math.floor((new Date() - new Date(contact.last_contact_date)) / (1000 * 60 * 60 * 24)) : null;
+  const daysSinceContact = daysSinceLocal(contact.last_contact_date);
   const avatarColors = getPersonAvatarColors(person);
   const initials = getPersonInitials(person);
 
@@ -16,6 +16,7 @@ const ContactCard = ({ contact, onPress }) => {
     <TouchableOpacity 
       style={styles.container}
       onPress={() => onPress(contact)}
+      accessibilityRole="button"
     >
       <View style={[styles.avatarContainer, !person.profile_picture_url && { backgroundColor: avatarColors.bg }]}>
         {person.profile_picture_url ? (

@@ -21,13 +21,21 @@ const TagsListScreen = () => {
   return (
     <ScreenWrapper>
       <View style={styles.headerRow}>
-        <TouchableOpacity style={styles.backButton} onPress={() => router.back()} accessibilityLabel="Go back">
+        <TouchableOpacity
+          style={styles.backButton}
+          onPress={() => router.back()}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel="Go back"
+        >
           <Ionicons name="chevron-back" size={wp(7)} color={theme.colors.text} />
         </TouchableOpacity>
-        <Text style={styles.title}>Tags</Text>
+        <Text style={styles.title} accessibilityRole="header">Tags</Text>
         <TouchableOpacity
           style={styles.addHeader}
           onPress={() => router.push("/profile/tags/new")}
+          hitSlop={8}
+          accessibilityRole="button"
           accessibilityLabel="New tag"
         >
           <Ionicons name="add" size={wp(7)} color={theme.colors.primary} />
@@ -57,6 +65,8 @@ const TagsListScreen = () => {
             <Pressable
               style={styles.row}
               onPress={() => router.push(`/profile/tags/${item.id}`)}
+              accessibilityRole="button"
+              accessibilityLabel={`Edit tag ${item.name}`}
             >
               <View style={styles.rowChipWrap}>
                 <View

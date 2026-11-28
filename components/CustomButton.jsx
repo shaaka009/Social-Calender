@@ -1,5 +1,6 @@
+import { Ionicons } from "@expo/vector-icons";
 import React from "react";
-import { StyleSheet, Text, TouchableOpacity } from "react-native";
+import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { theme } from "../constants/theme";
 import { wp } from "../helpers/common";
 
@@ -8,10 +9,13 @@ const CustomButton = ({
   onPress,
   variant = "primary", // primary, secondary, outline, danger, text
   disabled = false,
+  loading = false,
+  icon, // Ionicons name, rendered before the title
   style,
   textStyle,
   ...props
 }) => {
+  const isDisabled = disabled || loading;
   const getButtonStyle = () => {
     switch (variant) {
       case "secondary":
@@ -40,6 +44,9 @@ const CustomButton = ({
     }
   };
 
+  const resolvedTextStyle = [getTextStyle(), disabled && styles.buttonTextDisabled, textStyle];
+  const contentColor = StyleSheet.flatten(resolvedTextStyle)?.color;
+
   return (
     <TouchableOpacity
       style={[
@@ -49,12 +56,19 @@ const CustomButton = ({
         style,
       ]}
       onPress={onPress}
-      disabled={disabled}
+      disabled={isDisabled}
+      accessibilityRole="button"
+      accessibilityState={{ disabled: isDisabled, busy: loading }}
       {...props}
     >
-      <Text style={[getTextStyle(), disabled && styles.buttonTextDisabled, textStyle]}>
-        {title}
-      </Text>
+      <View style={styles.content}>
+        {loading ? (
+          <ActivityIndicator size="small" color={contentColor} />
+        ) : icon ? (
+          <Ionicons name={icon} size={wp(4.5)} color={contentColor} />
+        ) : null}
+        <Text style={resolvedTextStyle}>{title}</Text>
+      </View>
     </TouchableOpacity>
   );
 };
@@ -62,9 +76,16 @@ const CustomButton = ({
 const styles = StyleSheet.create({
   button: {
     padding: wp(4),
+    minHeight: 44,
     borderRadius: wp(3),
     alignItems: "center",
     justifyContent: "center",
+  },
+  content: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: wp(2),
   },
   buttonPrimary: {
     backgroundColor: theme.colors.primary,
