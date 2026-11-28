@@ -357,7 +357,11 @@ const CalendarPreview = ({ events = [] }) => {
                 pointerEvents="none"
                 style={[
                   styles.customDayDot,
-                  hasPillStartTitle ? styles.customDayDotCorner : styles.customDayDotBelow,
+                  styles.customDayDotBelow,
+                  hasRange && {
+                    top: undefined,
+                    bottom: (dayPills.some((p) => p.tier !== 'small') ? -PILL_BAND : 0) - DOT_SIZE - spacing.xxs,
+                  },
                   { backgroundColor: marking?.dotColor || theme.colors.primary },
                 ]}
               />
@@ -634,10 +638,6 @@ const styles = StyleSheet.create({
     top: spacing.xxs + DAY_CIRCLE_SIZE + spacing.xs,
     left: '50%',
     marginLeft: -(DOT_SIZE / 2),
-  },
-  customDayDotCorner: {
-    top: spacing.xs,
-    right: spacing.xs,
   },
   moreText: {
     position: 'absolute',
