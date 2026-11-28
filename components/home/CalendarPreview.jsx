@@ -548,12 +548,12 @@ const styles = StyleSheet.create({
   },
   // Inner pill: wraps the lower half of the day number plus one title band.
   pillBlockSmall: {
-    top: spacing.sm,
+    top: spacing.xs,
     bottom: DAY_CELL_HEIGHT - (spacing.xxs + DAY_CIRCLE_SIZE + PILL_BAND),
   },
   // Outer pill: one more title band below the inner pill.
   pillBlockMiddle: {
-    top: spacing.xs,
+    top: 0,
     bottom: DAY_CELL_HEIGHT - (spacing.xxs + DAY_CIRCLE_SIZE + 2 * PILL_BAND),
   },
   pillInsetStartSmall: {
