@@ -1,4 +1,4 @@
-import { useNavigation, usePreventRemove } from "@react-navigation/native";
+import { useNavigation, usePreventRemove } from "expo-router";
 import { useCallback, useRef } from "react";
 import { Alert } from "react-native";
 
