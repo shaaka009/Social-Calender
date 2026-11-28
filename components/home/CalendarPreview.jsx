@@ -629,7 +629,6 @@ const styles = StyleSheet.create({
     width: DOT_SIZE,
     height: DOT_SIZE,
     borderRadius: DOT_SIZE / 2,
-    zIndex: 3,
   },
   customDayDotBelow: {
     top: spacing.xxs + DAY_CIRCLE_SIZE + spacing.xs,
