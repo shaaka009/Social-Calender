@@ -5,7 +5,6 @@ import * as Location from 'expo-location';
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Alert, Linking, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
-import MapView, { Marker } from 'react-native-maps';
 import Toast from 'react-native-root-toast';
 import CustomButton from '../../../components/CustomButton';
 import EmptyState from '../../../components/EmptyState';
@@ -19,7 +18,7 @@ import { getPersonAvatarColors, getPersonInitials } from '../../../helpers/avata
 import { readableTextOn } from '../../../helpers/color';
 import { daysSinceLocal, formatDate } from '../../../helpers/common';
 import { confirmDestructive } from '../../../helpers/confirm';
-import { canShowMap } from '../../../helpers/maps';
+import { canShowMap, getMapComponents } from '../../../helpers/maps';
 import useConnection from '../../../helpers/useConnection';
 import { useInteractions } from '../../../helpers/useInteractions';
 import useRefresh from '../../../helpers/useRefresh';
@@ -33,6 +32,7 @@ const openLink = (url) => {
 };
 
 const ContactProfileScreen = () => {
+  const { MapView, Marker } = getMapComponents();
   const { id } = useLocalSearchParams();
   const { data: contact, isLoading, isError, error, refetch } = useConnection(id);
   const person = contact?.target || {};
@@ -255,7 +255,7 @@ const ContactProfileScreen = () => {
                   {isInteractionsLoading ? '…' : interactions.length}
                 </Text>
                 <Text style={styles.statLabel} numberOfLines={1} maxFontSizeMultiplier={1.3}>
-                  Interactions
+                  {interactions.length === 1 ? 'Interaction' : 'Interactions'}
                 </Text>
               </View>
               <View style={styles.statCard}>
@@ -263,7 +263,7 @@ const ContactProfileScreen = () => {
                   {contact.tags?.length ?? 0}
                 </Text>
                 <Text style={styles.statLabel} numberOfLines={1} maxFontSizeMultiplier={1.3}>
-                  Tags
+                  {(contact.tags?.length ?? 0) === 1 ? 'Tag' : 'Tags'}
                 </Text>
               </View>
               <View style={styles.statCard}>

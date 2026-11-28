@@ -151,7 +151,7 @@ const styles = StyleSheet.create({
   },
   typeInput: {
     ...inputBase,
-    width: 120,
+    width: 132,
   },
   fixedType: {
     flexDirection: "row",

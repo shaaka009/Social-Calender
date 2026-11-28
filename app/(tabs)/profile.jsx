@@ -5,7 +5,6 @@ import * as Location from "expo-location";
 import { useRouter } from "expo-router";
 import React from "react";
 import { FlatList, Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, useWindowDimensions, View } from "react-native";
-import MapView, { Marker } from "react-native-maps";
 import IconButton from "../../components/IconButton";
 import ScreenHeader from "../../components/ScreenHeader";
 import ScreenState from "../../components/ScreenState";
@@ -14,7 +13,7 @@ import { screenPadding, spacing, theme } from "../../constants/theme";
 import { apiFetch, ENDPOINTS } from "../../helpers/api";
 import { getPersonAvatarColors, getPersonInitials } from "../../helpers/avatar";
 import { formatDate } from "../../helpers/common";
-import { canShowMap } from "../../helpers/maps";
+import { canShowMap, getMapComponents } from "../../helpers/maps";
 import useContacts from "../../helpers/useContacts";
 import useDashboard from "../../helpers/useDashboard";
 import useProfile from "../../helpers/useProfile";
@@ -27,6 +26,7 @@ const TAG_CHIP_HEIGHT = 32;
 const AVATAR_SIZE = 110;
 
 const ProfileScreen = () => {
+  const { MapView, Marker } = getMapComponents();
   const router = useRouter();
   const { width: windowWidth } = useWindowDimensions();
   const { data, isLoading, isError, error, refetch } = useProfile();

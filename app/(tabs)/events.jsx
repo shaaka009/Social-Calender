@@ -841,7 +841,7 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.primary,
   },
   listContent: {
-    paddingBottom: 112,
+    paddingBottom: 160,
   },
   addEventFabContainer: {
     position: 'absolute',
