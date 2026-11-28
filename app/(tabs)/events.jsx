@@ -60,7 +60,7 @@ const Events = () => {
   const [selectedIndex, setSelectedIndex] = useState(0);
   const eventTypes = ['Upcoming', 'Past'];
   const [pagerWidth, setPagerWidth] = useState(0);
-  const pagerTranslateX = useRef(new Animated.Value(0)).current;
+  const pagerTranslateX = useState(() => new Animated.Value(0))[0];
   const dragStartTranslateX = useRef(0);
   const clampTranslateX = useCallback((value) => {
     if (!pagerWidth) return 0;

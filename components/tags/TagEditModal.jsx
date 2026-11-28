@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -25,8 +25,8 @@ const TagEditModal = ({ visible, tag, onClose, onAfterChange }) => {
   const deleteMutation = useDeleteTag();
   const { isSubmitting, run } = useSubmitGuard();
 
-  const cardScale = useRef(new Animated.Value(1)).current;
-  const cardOpacity = useRef(new Animated.Value(1)).current;
+  const cardScale = useState(() => new Animated.Value(1))[0];
+  const cardOpacity = useState(() => new Animated.Value(1))[0];
 
   useEffect(() => {
     if (visible && tag) {

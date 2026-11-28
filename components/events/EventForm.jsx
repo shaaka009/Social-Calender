@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
-import React, { useCallback, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { Animated, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { EVENT_TYPES } from '../../constants/eventTypes';
 import { screenPadding, spacing, theme } from '../../constants/theme';
@@ -94,7 +94,7 @@ const EventForm = ({ form, setForm, extraPeople }) => {
   }, [setForm]);
 
   const [typeSheetVisible, setTypeSheetVisible] = useState(false);
-  const sheetAnim = useRef(new Animated.Value(screenHeight)).current;
+  const sheetAnim = useState(() => new Animated.Value(screenHeight))[0];
   const openTypeSheet = () => {
     sheetAnim.setValue(screenHeight);
     setTypeSheetVisible(true);

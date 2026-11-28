@@ -11,7 +11,7 @@ const LoadingState = ({
   subtle = false,
   delay = 500, // only show loader if loading exceeds this duration (ms)
 }) => {
-  const fadeAnim = React.useRef(new Animated.Value(0)).current;
+  const fadeAnim = React.useState(() => new Animated.Value(0))[0];
   const [show, setShow] = React.useState(false);
 
   // The cleanup cancels the timer as soon as loading ends, so it never fires stale.

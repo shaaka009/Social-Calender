@@ -1,5 +1,5 @@
 import * as Haptics from "expo-haptics";
-import React, { useRef } from "react";
+import React, { useRef, useState } from "react";
 import { Animated, Easing, Pressable, StyleSheet, Text } from "react-native";
 import { spacing, theme } from "../../constants/theme";
 import { readableTextOn } from "../../helpers/color";
@@ -61,7 +61,7 @@ const AnimatedTagFilterChip = ({
   onLongPress: onLongPressEdit,
   delayLongPress = 300,
 }) => {
-  const scale = useRef(new Animated.Value(1)).current;
+  const scale = useState(() => new Animated.Value(1))[0];
   const longPressHandledRef = useRef(false);
   const modalOpenedRef = useRef(false);
 

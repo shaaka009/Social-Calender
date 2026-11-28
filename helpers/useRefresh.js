@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 /**
  * Pull-to-refresh state for a React Query `refetch` (or several).
@@ -10,16 +10,19 @@ import { useCallback, useState } from "react";
  */
 export default function useRefresh(...refetchers) {
   const [refreshing, setRefreshing] = useState(false);
+  const latest = useRef(refetchers);
+  useEffect(() => {
+    latest.current = refetchers;
+  });
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
     try {
-      await Promise.all(refetchers.filter(Boolean).map((fn) => fn()));
+      await Promise.all(latest.current.filter(Boolean).map((fn) => fn()));
     } finally {
       setRefreshing(false);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, refetchers);
+  }, []);
 
   return { refreshing, onRefresh };
 }
