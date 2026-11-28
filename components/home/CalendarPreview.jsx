@@ -570,7 +570,7 @@ const styles = StyleSheet.create({
   },
   // Border drawn via padding + background (not borderWidth) so start pills stay open on the right.
   pillChrome: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     paddingTop: PILL_BORDER_WIDTH,
     paddingBottom: PILL_BORDER_WIDTH,
     paddingLeft: 0,
