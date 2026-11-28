@@ -27,6 +27,19 @@ from rest_framework import status
 from rest_framework.decorators import action
 from rest_framework.generics import RetrieveUpdateAPIView
 from rest_framework_simplejwt.tokens import RefreshToken
+from rest_framework_simplejwt.exceptions import TokenError
+from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken, OutstandingToken
+from rest_framework.decorators import authentication_classes, throttle_classes
+from rest_framework.exceptions import ParseError
+from collections.abc import Mapping
+from .throttles import (
+    AuthCodeRateThrottle,
+    AuthEmailRateThrottle,
+    EmailTargetRateThrottle,
+    NewLoginEmailTargetRateThrottle,
+    SigninEmailRateThrottle,
+    SigninRateThrottle,
+)
 from datetime import date, timedelta
 from django.views.decorators.http import require_http_methods
 
@@ -63,12 +76,63 @@ def _tokens_for_user(user):
     }
 
 
+def _revoke_all_refresh_tokens(user):
+    """Blacklist every outstanding refresh token for `user` (signs out all devices)."""
+    pending = OutstandingToken.objects.filter(user=user).exclude(blacklistedtoken__isnull=False)
+    BlacklistedToken.objects.bulk_create(
+        [BlacklistedToken(token=token) for token in pending],
+        ignore_conflicts=True,
+    )
+
+
+def _request_data(request):
+    """request.data as a mapping; a JSON array/scalar body is a 400, like malformed JSON."""
+    data = request.data
+    if not isinstance(data, Mapping):
+        raise ParseError("Request body must be a JSON object.")
+    return data
+
+
+def _str_field(data, key):
+    value = data.get(key)
+    return value.strip() if isinstance(value, str) else ""
+
+
 def _generate_verification_code():
     return "".join(secrets.choice(string.digits) for _ in range(6))
 
 
+MAX_CODE_ATTEMPTS = 5
+CODE_LOCKED_MESSAGE = "Too many incorrect attempts. Please request a new code."
+
+
+def _consume_code_attempt(account, code_field, attempts_field, submitted_code):
+    """Check a 6-digit code against `account`, counting the attempt.
+
+    Returns "ok", "invalid", or "locked". The attempt is reserved atomically
+    before comparing, so parallel guesses can't exceed MAX_CODE_ATTEMPTS. On
+    the last failed attempt the stored code is wiped and a new one is needed.
+    """
+    reserved = Account.objects.filter(
+        pk=account.pk, **{f"{attempts_field}__lt": MAX_CODE_ATTEMPTS}
+    ).update(**{attempts_field: models.F(attempts_field) + 1})
+    if not reserved:
+        Account.objects.filter(pk=account.pk).update(**{code_field: ""})
+        return "locked"
+
+    stored_code = getattr(account, code_field) or ""
+    if stored_code and secrets.compare_digest(stored_code.encode(), submitted_code.encode()):
+        return "ok"
+
+    account.refresh_from_db(fields=[attempts_field])
+    if getattr(account, attempts_field) >= MAX_CODE_ATTEMPTS:
+        Account.objects.filter(pk=account.pk).update(**{code_field: ""})
+        return "locked"
+    return "invalid"
+
+
 def _send_verification_email(user, verification_code):
-    """Send 6-digit verification code. Fail silently in development."""
+    """Send 6-digit verification code. Failures are logged, never raised to the client."""
     subject = "Verify your email address"
     message = (
         f"Hi {user.first_name or 'there'},\n\n"
@@ -81,7 +145,7 @@ def _send_verification_email(user, verification_code):
     try:
         send_mail(subject, message, settings.DEFAULT_FROM_EMAIL, [user.email])
     except Exception:
-        pass
+        logger.exception("Verification email failed for user_id=%s", user.pk)
 
 
 def _send_login_email_change_code(first_name, new_email, verification_code):
@@ -97,7 +161,7 @@ def _send_login_email_change_code(first_name, new_email, verification_code):
     try:
         send_mail(subject, message, settings.DEFAULT_FROM_EMAIL, [new_email])
     except Exception:
-        pass
+        logger.exception("Login email change code failed to send")
 
 
 def _send_password_reset_email(user, web_reset_url, app_reset_url=None):
@@ -110,6 +174,8 @@ def _send_password_reset_email(user, web_reset_url, app_reset_url=None):
         "",
         "Open this link in your browser to choose a new password:",
         web_reset_url,
+        "",
+        "This link expires in 1 hour.",
         "",
         "Then sign in to the Social Calendar app with your new password.",
         "",
@@ -159,139 +225,137 @@ def get_or_create_person_for_user(user):
 # AUTHENTICATION VIEWS (function based)
 # =========================================================================
 
-@csrf_exempt
+# Public auth endpoints use authentication_classes([]) so a stale Bearer token
+# the app still sends can't turn them into a 401.
+
+@api_view(["POST"])
+@permission_classes([AllowAny])
+@authentication_classes([])
+@throttle_classes([AuthEmailRateThrottle, EmailTargetRateThrottle])
 def signup(request):
-    if request.method == "POST":
-        form = UserRegistrationForm(json.loads(request.body))
-        if form.is_valid():
-            try:
-                with transaction.atomic():
-                    user = form.save()
-                    user.is_active = False
-                    user.save(update_fields=["is_active"])
-                    verification_code = _generate_verification_code()
-                    verification_expiry = timezone.now() + timedelta(minutes=15)
-                    
-                    # Create a Person and Account for this user
-                    person = Person.objects.create(
-                        first_name=user.first_name,
-                        last_name=user.last_name,
-                        email=user.email,
-                        contact_email=user.email,
-                    )
-                    Account.objects.create(
-                        user=user,
-                        person=person,
-                        verification_code=verification_code,
-                        verification_code_expires_at=verification_expiry,
-                    )
-                    _send_verification_email(user, verification_code)
-                    return JsonResponse(
-                        {
-                            "message": "Account created. Please verify your email to continue.",
-                            "success": True,
-                            "requires_verification": True,
-                            "user": {
-                                "id": user.id,
-                                "email": user.email,
-                                "first_name": user.first_name,
-                                "last_name": user.last_name,
-                            },
-                        },
-                        status=201,
-                    )
-            except IntegrityError:
-                return JsonResponse(
-                    {"message": "Invalid form data", "errors": {"email": ["An account with this email already exists."]}},
-                    status=400,
-                )
-        else:
-            return JsonResponse(
-                {"message": "Invalid form data", "errors": form.errors}, status=400
+    form = UserRegistrationForm(_request_data(request))
+    if not form.is_valid():
+        return Response({"message": "Invalid form data", "errors": form.errors}, status=400)
+    try:
+        with transaction.atomic():
+            user = form.save()
+            user.is_active = False
+            user.save(update_fields=["is_active"])
+            verification_code = _generate_verification_code()
+            verification_expiry = timezone.now() + timedelta(minutes=15)
+
+            # Create a Person and Account for this user
+            person = Person.objects.create(
+                first_name=user.first_name,
+                last_name=user.last_name,
+                email=user.email,
+                contact_email=user.email,
             )
+            Account.objects.create(
+                user=user,
+                person=person,
+                verification_code=verification_code,
+                verification_code_expires_at=verification_expiry,
+            )
+            _send_verification_email(user, verification_code)
+    except IntegrityError:
+        return Response(
+            {"message": "Invalid form data", "errors": {"email": ["An account with this email already exists."]}},
+            status=400,
+        )
+    return Response(
+        {
+            "message": "Account created. Please verify your email to continue.",
+            "success": True,
+            "requires_verification": True,
+            "user": {
+                "id": user.id,
+                "email": user.email,
+                "first_name": user.first_name,
+                "last_name": user.last_name,
+            },
+        },
+        status=201,
+    )
 
-    return JsonResponse({"message": "Method not allowed"}, status=405)
 
-
-@csrf_exempt
+@api_view(["POST"])
+@permission_classes([AllowAny])
+@authentication_classes([])
+@throttle_classes([SigninRateThrottle, SigninEmailRateThrottle])
 def signin(request):
-    if request.method == "POST":
-        data = json.loads(request.body)
-        email = data.get("email")
-        password = data.get("password")
+    data = _request_data(request)
+    email = data.get("email")
+    password = data.get("password")
 
-        if not email or not password:
-            return JsonResponse(
-                {"success": False, "message": "Email and password are required"},
-                status=400,
-            )
+    if not email or not password or not isinstance(email, str) or not isinstance(password, str):
+        return Response(
+            {"success": False, "message": "Email and password are required"},
+            status=400,
+        )
 
-        # Try authenticating with the provided value as both username and email
-        user = authenticate(username=email, password=password)  # Try direct username auth
-        
-        if user is None:
-            # If username auth failed, try to find user by email
-            try:
-                user_obj = get_user_model().objects.get(email=email)
-                if user_obj.check_password(password) and not user_obj.is_active:
-                    return JsonResponse(
-                        {
-                            "success": False,
-                            "message": "Please verify your email before signing in.",
-                            "requires_verification": True,
-                        },
-                        status=403,
-                    )
-                user = authenticate(username=user_obj.username, password=password)
-            except (get_user_model().DoesNotExist, get_user_model().MultipleObjectsReturned):
-                user = None
+    # Try authenticating with the provided value as both username and email
+    user = authenticate(username=email, password=password)  # Try direct username auth
 
-        if user is not None:
-            tokens = _tokens_for_user(user)
-            return JsonResponse(
-                {
-                    "success": True,
-                    "message": "Login successful!",
-                    "tokens": tokens,
-                    "user": {
-                        "id": user.id,
-                        "email": user.email,
-                        "first_name": user.first_name,
-                        "last_name": user.last_name,
+    if user is None:
+        # If username auth failed, try to find user by email
+        try:
+            user_obj = get_user_model().objects.get(email=email)
+            if user_obj.check_password(password) and not user_obj.is_active:
+                return Response(
+                    {
+                        "success": False,
+                        "message": "Please verify your email before signing in.",
+                        "requires_verification": True,
                     },
-                }
-            )
-        else:
-            return JsonResponse(
-                {"success": False, "message": "Invalid username/email or password"},
-                status=401,
-            )
+                    status=403,
+                )
+            user = authenticate(username=user_obj.username, password=password)
+        except (get_user_model().DoesNotExist, get_user_model().MultipleObjectsReturned):
+            user = None
 
-    return JsonResponse({"message": "Method not allowed"}, status=405)
+    if user is None:
+        return Response(
+            {"success": False, "message": "Invalid username/email or password"},
+            status=401,
+        )
+    return Response(
+        {
+            "success": True,
+            "message": "Login successful!",
+            "tokens": _tokens_for_user(user),
+            "user": {
+                "id": user.id,
+                "email": user.email,
+                "first_name": user.first_name,
+                "last_name": user.last_name,
+            },
+        }
+    )
 
 
-@csrf_exempt
+@api_view(["POST"])
+@permission_classes([AllowAny])
+@authentication_classes([])
+@throttle_classes([AuthCodeRateThrottle])
 def verify_email(request):
-    if request.method != "POST":
-        return JsonResponse({"message": "Method not allowed"}, status=405)
-
-    data = json.loads(request.body or "{}")
-    email = (data.get("email") or "").strip().lower()
-    code = (data.get("code") or "").strip()
+    data = _request_data(request)
+    email = _str_field(data, "email").lower()
+    code = _str_field(data, "code")
 
     if not email or not code:
-        return JsonResponse({"success": False, "message": "Email and code are required."}, status=400)
+        return Response({"success": False, "message": "Email and code are required."}, status=400)
 
     try:
         user = get_user_model().objects.get(email__iexact=email)
     except get_user_model().DoesNotExist:
-        return JsonResponse({"success": False, "message": "Invalid verification code."}, status=400)
+        return Response({"success": False, "message": "Invalid verification code."}, status=400)
 
     # Already-active accounts must sign in with a password. Never mint JWTs
     # here — that would let anyone with a known email bypass authentication
     # by posting any non-empty verification code.
     if user.is_active:
-        return JsonResponse(
+        return Response(
             {
                 "success": False,
                 "message": "This email is already verified. Please sign in.",
@@ -302,38 +366,46 @@ def verify_email(request):
     try:
         account = user.account
     except Account.DoesNotExist:
-        return JsonResponse({"success": False, "message": "Unable to verify account."}, status=400)
+        return Response({"success": False, "message": "Unable to verify account."}, status=400)
 
-    if not account.verification_code or account.verification_code != code:
-        return JsonResponse({"success": False, "message": "Invalid verification code."}, status=400)
+    if not account.verification_code:
+        if account.verification_code_attempts >= MAX_CODE_ATTEMPTS:
+            return Response({"success": False, "message": CODE_LOCKED_MESSAGE}, status=400)
+        return Response({"success": False, "message": "Invalid verification code."}, status=400)
     if not account.verification_code_expires_at or timezone.now() > account.verification_code_expires_at:
-        return JsonResponse({"success": False, "message": "Verification code expired. Please request a new code."}, status=400)
+        return Response({"success": False, "message": "Verification code expired. Please request a new code."}, status=400)
+
+    result = _consume_code_attempt(account, "verification_code", "verification_code_attempts", code)
+    if result == "locked":
+        return Response({"success": False, "message": CODE_LOCKED_MESSAGE}, status=400)
+    if result != "ok":
+        return Response({"success": False, "message": "Invalid verification code."}, status=400)
 
     user.is_active = True
     user.save(update_fields=["is_active"])
     account.verification_code = ""
     account.verification_code_expires_at = None
-    account.save(update_fields=["verification_code", "verification_code_expires_at"])
+    account.verification_code_attempts = 0
+    account.save(update_fields=["verification_code", "verification_code_expires_at", "verification_code_attempts"])
 
-    tokens = _tokens_for_user(user)
-    return JsonResponse(
+    return Response(
         {
             "success": True,
             "message": "Email verified successfully.",
-            "tokens": tokens,
+            "tokens": _tokens_for_user(user),
         }
     )
 
 
-@csrf_exempt
+@api_view(["POST"])
+@permission_classes([AllowAny])
+@authentication_classes([])
+@throttle_classes([AuthEmailRateThrottle, EmailTargetRateThrottle])
 def resend_verification_email(request):
-    if request.method != "POST":
-        return JsonResponse({"message": "Method not allowed"}, status=405)
-
-    data = json.loads(request.body or "{}")
-    email = (data.get("email") or "").strip().lower()
+    data = _request_data(request)
+    email = _str_field(data, "email").lower()
     if not email:
-        return JsonResponse({"success": False, "message": "Email is required."}, status=400)
+        return Response({"success": False, "message": "Email is required."}, status=400)
 
     try:
         user = get_user_model().objects.get(email__iexact=email)
@@ -342,7 +414,10 @@ def resend_verification_email(request):
             verification_code = _generate_verification_code()
             account.verification_code = verification_code
             account.verification_code_expires_at = timezone.now() + timedelta(minutes=15)
-            account.save(update_fields=["verification_code", "verification_code_expires_at"])
+            account.verification_code_attempts = 0
+            account.save(
+                update_fields=["verification_code", "verification_code_expires_at", "verification_code_attempts"]
+            )
             _send_verification_email(user, verification_code)
     except get_user_model().DoesNotExist:
         # Avoid leaking account existence.
@@ -350,7 +425,7 @@ def resend_verification_email(request):
     except Account.DoesNotExist:
         pass
 
-    return JsonResponse(
+    return Response(
         {
             "success": True,
             "message": "If this email exists and is unverified, a verification code has been sent.",
@@ -360,9 +435,11 @@ def resend_verification_email(request):
 
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
+@throttle_classes([AuthEmailRateThrottle, NewLoginEmailTargetRateThrottle])
 def request_login_email_change(request):
-    current_password = (request.data.get("current_password") or "").strip()
-    new_email = (request.data.get("new_email") or "").strip().lower()
+    data = _request_data(request)
+    current_password = _str_field(data, "current_password")
+    new_email = _str_field(data, "new_email").lower()
     user = request.user
 
     if not current_password or not new_email:
@@ -400,8 +477,14 @@ def request_login_email_change(request):
     account.pending_login_email = new_email
     account.login_email_change_code = verification_code
     account.login_email_change_code_expires_at = timezone.now() + timedelta(minutes=15)
+    account.login_email_change_code_attempts = 0
     account.save(
-        update_fields=["pending_login_email", "login_email_change_code", "login_email_change_code_expires_at"]
+        update_fields=[
+            "pending_login_email",
+            "login_email_change_code",
+            "login_email_change_code_expires_at",
+            "login_email_change_code_attempts",
+        ]
     )
     _send_login_email_change_code(user.first_name, new_email, verification_code)
     return Response(
@@ -414,8 +497,9 @@ def request_login_email_change(request):
 
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
+@throttle_classes([AuthCodeRateThrottle])
 def verify_login_email_change(request):
-    code = (request.data.get("code") or "").strip()
+    code = _str_field(_request_data(request), "code")
     if not code:
         return Response(
             {"success": False, "message": "Verification code is required."},
@@ -431,14 +515,16 @@ def verify_login_email_change(request):
             status=status.HTTP_400_BAD_REQUEST,
         )
 
+    if account.pending_login_email and not account.login_email_change_code and (
+        account.login_email_change_code_attempts >= MAX_CODE_ATTEMPTS
+    ):
+        return Response(
+            {"success": False, "message": CODE_LOCKED_MESSAGE},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
     if not account.pending_login_email or not account.login_email_change_code:
         return Response(
             {"success": False, "message": "No login email change is pending."},
-            status=status.HTTP_400_BAD_REQUEST,
-        )
-    if account.login_email_change_code != code:
-        return Response(
-            {"success": False, "message": "Invalid verification code."},
             status=status.HTTP_400_BAD_REQUEST,
         )
     if (
@@ -447,6 +533,17 @@ def verify_login_email_change(request):
     ):
         return Response(
             {"success": False, "message": "Verification code expired. Request a new code."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+    result = _consume_code_attempt(account, "login_email_change_code", "login_email_change_code_attempts", code)
+    if result == "locked":
+        return Response(
+            {"success": False, "message": CODE_LOCKED_MESSAGE},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+    if result != "ok":
+        return Response(
+            {"success": False, "message": "Invalid verification code."},
             status=status.HTTP_400_BAD_REQUEST,
         )
 
@@ -472,8 +569,14 @@ def verify_login_email_change(request):
     account.pending_login_email = None
     account.login_email_change_code = ""
     account.login_email_change_code_expires_at = None
+    account.login_email_change_code_attempts = 0
     account.save(
-        update_fields=["pending_login_email", "login_email_change_code", "login_email_change_code_expires_at"]
+        update_fields=[
+            "pending_login_email",
+            "login_email_change_code",
+            "login_email_change_code_expires_at",
+            "login_email_change_code_attempts",
+        ]
     )
     return Response(
         {
@@ -484,13 +587,30 @@ def verify_login_email_change(request):
     )
 
 
-@csrf_exempt
+@api_view(["POST"])
+@permission_classes([AllowAny])
+@authentication_classes([])
 def signout(request):
-    """With JWT the client simply discards its tokens.
-    This endpoint exists for symmetry / future token blacklisting."""
-    if request.method == "POST":
-        return JsonResponse({"message": "Logged out successfully!"})
-    return JsonResponse({"message": "Method not allowed"}, status=405)
+    """Blacklist the refresh token in `{"refresh": "..."}`, if any.
+
+    Always 200: the client discards its tokens either way, and an expired or
+    unknown token is already unusable.
+    """
+    refresh = _str_field(_request_data(request), "refresh")
+    if refresh:
+        try:
+            RefreshToken(refresh).blacklist()
+        except TokenError:
+            pass
+    return Response({"message": "Logged out successfully!"})
+
+
+@api_view(["GET"])
+@permission_classes([AllowAny])
+@authentication_classes([])
+@throttle_classes([])
+def healthz(request):
+    return Response({"status": "ok"})
 
 @api_view(['GET'])
 @permission_classes([IsAuthenticated])
@@ -512,25 +632,20 @@ def get_user(request):
         }
     })
 
-@csrf_exempt
+@api_view(["POST"])
+@permission_classes([AllowAny])
+@authentication_classes([])
+@throttle_classes([AuthEmailRateThrottle, EmailTargetRateThrottle])
 def password_reset(request):
-    if request.method != "POST":
-        return JsonResponse({"message": "Method not allowed"}, status=405)
-
-    try:
-        data = json.loads(request.body.decode("utf-8") or "{}")
-    except (json.JSONDecodeError, UnicodeDecodeError):
-        return JsonResponse({"message": "Invalid JSON"}, status=400)
-
-    email = (data.get("email") or "").strip().lower()
+    email = _str_field(_request_data(request), "email").lower()
     if not email:
-        return JsonResponse({"message": "Email is required"}, status=400)
+        return Response({"message": "Email is required"}, status=400)
 
     User = get_user_model()
     try:
         user = User.objects.get(email__iexact=email)
     except User.DoesNotExist:
-        return JsonResponse({"message": "Password reset email sent if account exists"})
+        return Response({"message": "Password reset email sent if account exists"})
 
     token = default_token_generator.make_token(user)
     uid = urlsafe_base64_encode(force_bytes(user.pk))
@@ -554,37 +669,32 @@ def password_reset(request):
             out = dict(generic_ok)
             out["reset_link"] = dev_reset_link
             out["email_error"] = True
-            return JsonResponse(out)
-        return JsonResponse(generic_ok)
+            return Response(out)
+        return Response(generic_ok)
 
     response_data = dict(generic_ok)
     if settings.DEBUG:
         response_data["reset_link"] = dev_reset_link
-    return JsonResponse(response_data)
+    return Response(response_data)
 
-@csrf_exempt
+@api_view(["POST"])
+@permission_classes([AllowAny])
+@authentication_classes([])
+@throttle_classes([AuthCodeRateThrottle])
 def password_reset_confirm(request, uid, token):
-    if request.method != "POST":
-        return JsonResponse({"message": "Method not allowed"}, status=405)
-
-    try:
-        data = json.loads(request.body.decode("utf-8") or "{}")
-    except (json.JSONDecodeError, UnicodeDecodeError):
-        return JsonResponse({"message": "Invalid JSON"}, status=400)
-
-    new_password = data.get("password")
+    new_password = _request_data(request).get("password")
     if not new_password or not isinstance(new_password, str):
-        return JsonResponse({"message": "Password is required."}, status=400)
+        return Response({"message": "Password is required."}, status=400)
 
     User = get_user_model()
     try:
         user_id = force_str(urlsafe_base64_decode(uid))
         user = User.objects.get(pk=user_id)
     except (ValueError, TypeError, OverflowError, User.DoesNotExist):
-        return JsonResponse({"message": "Invalid request"}, status=400)
+        return Response({"message": "Invalid request"}, status=400)
 
     if not default_token_generator.check_token(user, token):
-        return JsonResponse(
+        return Response(
             {"message": "Invalid or expired reset link. Please request a new one."},
             status=400,
         )
@@ -592,11 +702,13 @@ def password_reset_confirm(request, uid, token):
     try:
         validate_password(new_password, user=user)
     except DjangoValidationError as exc:
-        return JsonResponse({"message": " ".join(exc.messages)}, status=400)
+        return Response({"message": " ".join(exc.messages)}, status=400)
 
-    user.set_password(new_password)
-    user.save()
-    return JsonResponse({"message": "Password reset successful"})
+    with transaction.atomic():
+        user.set_password(new_password)
+        user.save()
+        _revoke_all_refresh_tokens(user)
+    return Response({"message": "Password reset successful"})
 
 # =========================================================================
 # API VIEWS (class based)
@@ -716,22 +828,46 @@ class DashboardAPIView(APIView):
 
 
 class UserSearchViewSet(viewsets.ReadOnlyModelViewSet):
-    """Search for users to add as contacts."""
+    """Search for users to add as contacts.
+
+    Queries containing '@' only match an exact (case-insensitive) email;
+    other queries match names only, so emails cannot be enumerated.
+    """
     serializer_class = UserSearchSerializer
     permission_classes = [IsAuthenticated]
+    throttle_scope = "search"
+    MIN_QUERY_LENGTH = 3
+    MAX_RESULTS = 20
 
     def get_queryset(self):
+        User = get_user_model()
         query = self.request.query_params.get('q', '').strip()
-        if not query:
-            return get_user_model().objects.none()
+        if len(query) < self.MIN_QUERY_LENGTH:
+            return User.objects.none()
 
-        return get_user_model().objects.filter(
-            Q(first_name__icontains=query) |
-            Q(last_name__icontains=query) |
-            Q(email__icontains=query)
-        ).exclude(
-            id=self.request.user.id  # Don't show current user
-        ).select_related("account")
+        queryset = User.objects.filter(
+            is_active=True,
+            account__isnull=False,
+        ).exclude(id=self.request.user.id)
+
+        if '@' in query:
+            queryset = queryset.filter(email__iexact=query)
+        else:
+            queryset = queryset.filter(
+                Q(first_name__icontains=query) |
+                Q(last_name__icontains=query) |
+                Q(account__person__first_name__icontains=query) |
+                Q(account__person__last_name__icontains=query)
+            )
+
+        return queryset.select_related("account").order_by(
+            "account__person__first_name", "account__person__last_name", "id"
+        )
+
+    def list(self, request, *args, **kwargs):
+        queryset = self.filter_queryset(self.get_queryset())[:self.MAX_RESULTS]
+        serializer = self.get_serializer(queryset, many=True)
+        return Response(serializer.data)
 
 
 # =========================================================================
@@ -833,18 +969,17 @@ class InteractionViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         user_person = get_or_create_person_for_user(self.request.user)
-        queryset = Interaction.objects.filter(
-            Q(actor=user_person) | Q(target=user_person)
-        ).order_by('-date')
-        
-        # Filter by specific target person if provided
+        # Interactions (and their notes) are private to the person who logged them.
+        queryset = Interaction.objects.filter(actor=user_person).select_related(
+            'actor', 'target'
+        ).order_by('-date', '-created_at')
+
         target_person_id = self.request.query_params.get('target')
         if target_person_id:
-            queryset = queryset.filter(
-                Q(actor=user_person, target_id=target_person_id) |
-                Q(target=user_person, actor_id=target_person_id)
-            )
-        
+            if not target_person_id.isdigit():
+                return queryset.none()
+            queryset = queryset.filter(target_id=int(target_person_id))
+
         return queryset
 
     def perform_create(self, serializer):
@@ -947,15 +1082,20 @@ class UserProfileAPIView(APIView):
 
 
 class ChangePasswordAPIView(APIView):
-    """Update password for the authenticated user (settings flow)."""
+    """Update password for the authenticated user (settings flow).
+
+    Signs out every other device and returns a fresh token pair for this one.
+    """
 
     permission_classes = [IsAuthenticated]
+    # Guesses at the current password are limited like sign-in attempts.
+    throttle_scope = "auth_signin"
 
     def post(self, request):
         user = request.user
-        current_password = (request.data.get("current_password") or "").strip()
-        new_password = request.data.get("new_password")
-        new_password = new_password.strip() if isinstance(new_password, str) else ""
+        data = _request_data(request)
+        current_password = _str_field(data, "current_password")
+        new_password = _str_field(data, "new_password")
 
         if not current_password or not new_password:
             return Response(
@@ -980,10 +1120,13 @@ class ChangePasswordAPIView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        user.set_password(new_password)
-        user.save(update_fields=["password"])
+        with transaction.atomic():
+            user.set_password(new_password)
+            user.save(update_fields=["password"])
+            _revoke_all_refresh_tokens(user)
+            tokens = _tokens_for_user(user)
         return Response(
-            {"success": True, "message": "Your password has been updated."},
+            {"success": True, "message": "Your password has been updated.", "tokens": tokens},
             status=status.HTTP_200_OK,
         )
 
@@ -993,11 +1136,12 @@ class DeleteAccountAPIView(APIView):
     Required by Apple App Store guidelines for apps that support account creation.
     """
     permission_classes = [IsAuthenticated]
+    throttle_scope = "auth_signin"
 
     def delete(self, request):
         user = request.user
         password = request.data.get("password") if isinstance(request.data, dict) else None
-        if not password:
+        if not password or not isinstance(password, str):
             return Response(
                 {"message": "Password is required to delete account."},
                 status=status.HTTP_400_BAD_REQUEST,
@@ -1029,6 +1173,9 @@ class DeleteAccountAPIView(APIView):
 
             # Delete events owned by this user
             Event.objects.filter(user=user).delete()
+
+            # Token rows outlive the user (user FK is SET_NULL), so revoke first.
+            _revoke_all_refresh_tokens(user)
 
             # Delete the auth User itself (cascades remaining FKs)
             user.delete()

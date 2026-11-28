@@ -13,6 +13,7 @@ router.register("events", views.EventViewSet, basename="event")
 router.register("tags", views.TagViewSet, basename="tag")
 
 urlpatterns = [
+    path("healthz/", views.healthz, name="healthz"),
     path("signup/", views.signup, name="signup"),
     path("verify-email/", views.verify_email, name="verify_email"),
     path("verify-email/resend/", views.resend_verification_email, name="resend_verification_email"),

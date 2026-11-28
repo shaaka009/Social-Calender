@@ -4,6 +4,7 @@ connection photos later)."""
 import os
 from io import BytesIO
 
+from django.core.exceptions import ValidationError
 from django.core.files.base import ContentFile
 
 try:
@@ -11,6 +12,21 @@ try:
 except ImportError:  # pragma: no cover - Pillow is a hard dependency, but be safe
     Image = None
     ImageOps = None
+
+
+MAX_IMAGE_UPLOAD_MB = 10
+MAX_IMAGE_UPLOAD_BYTES = MAX_IMAGE_UPLOAD_MB * 1024 * 1024
+
+
+def validate_image_upload(file):
+    """Reject uploaded images larger than ``MAX_IMAGE_UPLOAD_BYTES``."""
+    size = getattr(file, "size", None) if file else None
+    if size is not None and size > MAX_IMAGE_UPLOAD_BYTES:
+        raise ValidationError(
+            f"Image is too large ({size / (1024 * 1024):.1f} MB). "
+            f"Maximum size is {MAX_IMAGE_UPLOAD_MB} MB."
+        )
+    return file
 
 
 def resize_profile_picture(field_file, *, max_size=512, quality=85):

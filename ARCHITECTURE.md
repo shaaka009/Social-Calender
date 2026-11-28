@@ -134,7 +134,7 @@ app/
 2. **`useRequireAuth`** (root layout) treats segments `welcome`, `(auth)`, `onboarding`, `reset-password`, `verify-email` as public; everything else requires a valid JWT session.
 3. **`apiFetch`** attaches `Authorization: Bearer <access>`, refreshes on **401** via `/api/token/refresh/`, and on hard failure clears tokens and invokes `setOnSessionExpired` → clear React Query cache → `/welcome`.
 
-Token lifetimes (backend): access **30 minutes**, refresh **7 days**, refresh rotation enabled.
+Token lifetimes (backend): access **30 minutes**, refresh **7 days**, refresh rotation enabled. Rotated refresh tokens are **blacklisted** (SimpleJWT `token_blacklist`); sign-out, password change, and password reset also revoke the user's refresh tokens, so other devices are signed out once their access token expires.
 
 ### 3.4 API base URL resolution (`helpers/api.js`)
 
@@ -187,7 +187,7 @@ djangoproject/
 ├── manage.py
 ├── djangoproject/              # Project package
 │   ├── settings.py             # Env-driven config (DB, CORS, email, R2, JWT)
-│   ├── urls.py                 # admin/ + api/ + media in DEBUG
+│   ├── urls.py                 # admin (DJANGO_ADMIN_PATH) + api/ + media in DEBUG
 │   ├── wsgi.py / asgi.py
 └── accounts/                   # Sole domain app
     ├── models.py
@@ -206,7 +206,7 @@ djangoproject/
         └── seed_sample_data.py
 ```
 
-Root URL mount: **`/api/`** → `accounts.urls`. Django admin at **`/admin/`**.
+Root URL mount: **`/api/`** → `accounts.urls`. Django admin at **`DJANGO_ADMIN_PATH`** (default `/admin/`; production uses a hard-to-guess prefix such as `/manage-<random>/`).
 
 ### 4.2 Domain model
 
@@ -242,15 +242,16 @@ Registered in `accounts/urls.py`:
 
 | Method / path | Handler | Notes |
 |---------------|---------|--------|
+| `GET /api/healthz/` | `healthz` | Unauthenticated, unthrottled `{"status": "ok"}`; Render health check |
 | `POST /api/signup/` | `signup` | Creates user + person + account; sends verification email |
 | `POST /api/verify-email/` | `verify_email` | |
 | `POST /api/verify-email/resend/` | `resend_verification_email` | |
 | `POST /api/signin/` | `signin` | Returns JWT access + refresh |
-| `POST /api/signout/` | `signout` | |
+| `POST /api/signout/` | `signout` | Revokes refresh tokens |
 | `GET /api/user/` | `get_user` | |
 | `POST /api/token/refresh/` | SimpleJWT `TokenRefreshView` | |
 | `POST /api/password-reset/` | `password_reset` | Emails web + app deep links |
-| `POST /api/password-reset/<uid>/<token>/` | `password_reset_confirm` | |
+| `POST /api/password-reset/<uid>/<token>/` | `password_reset_confirm` | Links expire after 1 hour (`PASSWORD_RESET_TIMEOUT`) |
 | `POST /api/login-email/change/request/` | Request login email change | |
 | `POST /api/login-email/change/verify/` | Verify login email change | |
 | `GET /api/dashboard/` | Aggregated home: events (+ virtual birthdays), notifications | Refresh of notifications throttled ~1h/user in memory |
@@ -258,18 +259,20 @@ Registered in `accounts/urls.py`:
 | `POST /api/account/change-password/` | | |
 | `DELETE /api/account/delete/` | Full account teardown | |
 | ViewSet `/api/connections/` | CRUD + accept/decline-style flows | |
-| ViewSet `/api/users/search/` | Find app users to connect | |
+| ViewSet `/api/users/search/` | Find app users to connect | 3+ chars; names or exact email; max 20; never returns emails |
 | ViewSet `/api/interactions/` | Log / list interactions | |
 | ViewSet `/api/events/` | Event CRUD | |
 | ViewSet `/api/tags/` | Tag list/create/update/delete | |
 
-Default DRF auth: **JWT only** (`REST_FRAMEWORK.DEFAULT_AUTHENTICATION_CLASSES`).
+Default DRF auth: **JWT only** (`REST_FRAMEWORK.DEFAULT_AUTHENTICATION_CLASSES`). Default permission is **`IsAuthenticated`**; public endpoints (signup, signin, verification, password reset, health) opt out explicitly with `AllowAny`.
 
 ### 4.4 Cross-cutting backend behavior
 
 - **Signals** (`signals.py`): sync null Person identity fields from `User`; clear no-contact notifications when a new interaction brings the pair under threshold.
-- **Images:** uploads resized via Pillow (`image_utils.py`); old files deleted on replace/clear/person delete (local FS or R2).
-- **Management commands:** seed sample data, reset DB, batch no-contact notification generation (complement to dashboard on-demand refresh).
+- **Rate limiting:** DRF throttling on every endpoint — global `anon` / `user` rates plus scoped `auth_signin`, `auth_email`, `auth_code` (per client IP or user) and per-target-email limits on auth flows, and `search`. Counters live in Django's **local-memory cache**, so they are per gunicorn process and reset on deploy. Client IP comes from `CF-Connecting-IP` when `TRUST_CF_CONNECTING_IP=True`, else `X-Forwarded-For` with `NUM_PROXIES` (see `settings.py`).
+- **Verification codes** (email verification, login-email change) lock after **5 wrong attempts**; request a new code to continue.
+- **Images:** uploads capped at **10 MB**, resized via Pillow (`image_utils.py`); old files deleted on replace/clear/person delete (local FS or R2).
+- **Management commands:** seed sample data, reset DB, batch no-contact notification generation (complement to dashboard on-demand refresh). In production, schedule `generate_no_contact_notifications` and SimpleJWT's `flushexpiredtokens` (prunes blacklist tables) as periodic jobs.
 - **Tests:** `accounts/test_main.py` exercised via `make test-backend` / `manage.py test`.
 
 ### 4.5 Configuration model (`settings.py`)
@@ -283,7 +286,8 @@ All production secrets and hosts come from **environment variables** (see README
 | Static | WhiteNoise compressed manifest | Same, collected in `build.sh` |
 | Email | Console backend | Resend HTTPS API (`RESEND_API_KEY` + anymail), else SMTP |
 | CORS | Permissive when `DEBUG` | `CORS_ALLOWED_ORIGINS` or `FRONTEND_BASE_URL` |
-| Security | Dev-friendly | HSTS, secure cookies, proxy SSL headers for Render |
+| Security | Dev-friendly | HSTS, secure cookies, proxy SSL headers for Render; admin at `DJANGO_ADMIN_PATH` |
+| Throttling | Same rates, LocMem cache | Same; client IP via `TRUST_CF_CONNECTING_IP` / `NUM_PROXIES` |
 
 ---
 
@@ -293,7 +297,7 @@ All production secrets and hosts come from **environment variables** (see README
 
 | Service | What it hosts | How it’s wired |
 |---------|---------------|----------------|
-| **[Render](https://render.com)** | Django API web service + managed Postgres | `render.yaml` Blueprint; `build.sh`; Gunicorn `djangoproject.wsgi`; health check `/admin/login/` |
+| **[Render](https://render.com)** | Django API web service + managed Postgres | `render.yaml` Blueprint; `build.sh`; Gunicorn `djangoproject.wsgi`; health check `/api/healthz/`. Web service on the paid **starter** plan (free tier sleeps after 15 min → ~30s cold starts). Postgres is still **free** in the Blueprint — it expires after 30 days with no backups and must be upgraded before launch. |
 | **[Cloudflare Workers + Static Assets](https://developers.cloudflare.com/workers/)** | `website/` → join-social.com | `website/wrangler.toml`; deploy `npx wrangler deploy` from `/website` |
 | **[Expo Application Services (EAS)](https://expo.dev/eas)** | Native iOS/Android builds & store submit | `eas.json` profiles |
 
@@ -350,16 +354,18 @@ Local development typically runs Django on `0.0.0.0:8000` (`make run-backend`) a
 2. Email includes:
    - **Web:** `FRONTEND_BASE_URL/reset.html?uid=…&token=…` (static page on Cloudflare)
    - **App:** `socialcalendar://…` deep link into `app/reset-password/[uid]/[token].jsx`
-3. Confirm endpoint sets the new password.
+3. Confirm endpoint sets the new password and revokes existing refresh tokens. Links expire after **1 hour**.
 
-CORS must allow the website origin so `reset.html` can POST to the API.
+CORS must allow the website origin so `reset.html` can POST to the API (the site's CSP `connect-src` also allows `https://api.join-social.com`).
 
 ### 6.3 Connections & privacy
 
-- Searching `/api/users/search/` finds **app users**.
+- Searching `/api/users/search/` finds **app users**: query must be 3+ characters, matches names or an exact email address, returns at most 20 results, and never includes emails.
 - Creating a connection typically starts **pending**; acceptance establishes the reverse edge as needed by view logic.
 - **Manual contacts** are `Person` rows owned by the user (`owner` set)—they are not shared accounts.
+- An app user's **profile details** (email, phone, birthday, location, extra contacts) are visible only to **mutually accepted** connections. The email shown is the user's chosen contact email, never their login email.
 - Connection-scoped fields (nickname, org label, notes, tags, thresholds) are **private to the owner**, even when the target is an app user.
+- **Interactions** are visible only to the person who logged them.
 
 ### 6.4 Home dashboard & notifications
 
@@ -382,14 +388,19 @@ Static marketing and compliance surface for **join-social.com**:
 |------|---------|
 | `index.html` | Landing |
 | `privacy/`, `terms/`, `support/` | Legal / support pages |
-| `reset.html` | Browser password-reset form posting to API |
-| `reset-password/` | Related reset routing assets |
+| `reset.html` | Browser password-reset form posting to API (served at `/reset`) |
+| `reset-password/` | Same form at `/reset-password/` |
+| `reset.js`, `reset.css` | Reset page logic and styles (shared by both reset pages) |
+| `year.js` | Footer copyright year |
+| `styles.css` | Shared site styles |
 | `.well-known/apple-app-site-association` | iOS Universal Links |
 | `.well-known/assetlinks.json` | Android App Links |
-| `_headers` | Cloudflare header rules |
+| `_headers` | Cloudflare header rules (security headers, `.well-known` content types) |
 | `wrangler.toml` | Worker name `join-social`, assets directory `.` |
 
 No Expo/Django build step; deploy from the `website/` directory only.
+
+**Security headers (`_headers`):** every response gets HSTS (1 year, `includeSubDomains`), `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, a `Permissions-Policy` disabling camera/microphone/geolocation/etc., and a Content-Security-Policy that allows only same-origin scripts (no `'unsafe-inline'`), Google Fonts (`fonts.googleapis.com` / `fonts.gstatic.com`), and `connect-src` to `https://api.join-social.com`. Pages must therefore keep **no inline `<script>`, `<style>`, or `style=""`** — put code in `.js` / `.css` files. Reset routes (`/reset`, `/reset.html`, `/reset-password*`) override with `Referrer-Policy: no-referrer` and `Cache-Control: no-store` because the URL carries the reset token.
 
 ---
 
@@ -412,7 +423,7 @@ Virtualenv path: **`backendVenv/`** at repo root (gitignored).
 
 ### 8.2 Environment variables (summary)
 
-**Backend:** `DJANGO_SECRET_KEY`, `DJANGO_DEBUG`, `DJANGO_ALLOWED_HOSTS`, `DATABASE_URL`, `CORS_ALLOWED_ORIGINS`, `CSRF_TRUSTED_ORIGINS`, `FRONTEND_BASE_URL`, `PASSWORD_RESET_APP_SCHEME`, email / Resend vars, R2/S3 vars.
+**Backend:** `DJANGO_SECRET_KEY`, `DJANGO_DEBUG`, `DJANGO_ALLOWED_HOSTS`, `DJANGO_ADMIN_PATH`, `DATABASE_URL`, `CORS_ALLOWED_ORIGINS`, `CSRF_TRUSTED_ORIGINS`, `FRONTEND_BASE_URL`, `PASSWORD_RESET_APP_SCHEME`, `RESEND_API_KEY` (+ optional SMTP vars), R2 `AWS_*` vars, `TRUST_CF_CONNECTING_IP`, `NUM_PROXIES`.
 
 **Frontend:** `EXPO_PUBLIC_API_URL` (mandatory for release builds).
 
@@ -434,6 +445,7 @@ Do not commit `.env` files or credentials; secrets on Render are `sync: false` i
 - **No separate realtime layer** (no WebSockets/push notification service in-repo yet); notifications are polled via dashboard/API.
 - **No Google/iCal sync** in the current codebase (mentioned in early product notes only).
 - **Dashboard notification refresh** uses an **in-process** throttle dict—resets on deploy and is not shared across multiple dynos.
+- **API rate limits** use the per-process local-memory cache, so effective limits scale with the number of gunicorn workers/instances; move to a shared cache (e.g. Redis) if stricter limits are needed.
 - **Frontend tests** are lint-only; backend has `test_main.py`.
 - **Brand / domains:** app name “Social Calendar”, package `com.socialcalendar.app`, public site join-social.com, API often `api.join-social.com` in docs/config examples.
 

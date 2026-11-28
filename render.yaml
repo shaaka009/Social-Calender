@@ -7,16 +7,24 @@ databases:
   - name: social-calendar-db
     databaseName: social_calendar
     user: social_calendar
+    # !!! LAUNCH BLOCKER !!!
+    # Free Render Postgres EXPIRES 30 days after creation (data is deleted) and
+    # has NO backups. Before launch, upgrade this database to a paid instance
+    # type in the Render dashboard (which also enables point-in-time recovery),
+    # then update this `plan` value to match what the dashboard shows.
     plan: free
 
 services:
   - type: web
     name: social-calendar-api
     runtime: python
-    plan: free
+    # Paid plan: the free tier spins down after 15 min idle, and we observed
+    # ~30s cold starts on the first request in production (sign-in timeouts).
+    plan: starter
     buildCommand: "./build.sh"
     startCommand: "cd djangoproject && gunicorn djangoproject.wsgi:application --bind 0.0.0.0:$PORT"
-    healthCheckPath: /admin/login/
+    # Unauthenticated, DB-free endpoint returning {"status": "ok"}.
+    healthCheckPath: /api/healthz/
     envVars:
       - key: PYTHON_VERSION
         value: "3.12.4"
@@ -32,6 +40,10 @@ services:
       # API domain, e.g. "api.join-social.com,social-calendar-api.onrender.com"
       - key: DJANGO_ALLOWED_HOSTS
         sync: false
+      # URL prefix for the Django admin. Defaults to "admin/" if unset; set a
+      # hard-to-guess value in production, e.g. "manage-<random>/".
+      - key: DJANGO_ADMIN_PATH
+        sync: false
       # e.g. "https://join-social.com"
       - key: CORS_ALLOWED_ORIGINS
         sync: false
@@ -41,6 +53,16 @@ services:
       # e.g. "https://join-social.com" (password-reset / deep-link base URL)
       - key: FRONTEND_BASE_URL
         sync: false
+      # Client IP resolution for rate limiting (see settings.py).
+      # Traffic is Client -> Cloudflare -> Render, so trust Cloudflare's
+      # CF-Connecting-IP header. Caveat: requests sent straight to the
+      # *.onrender.com origin can forge it (per-email limits still apply).
+      - key: TRUST_CF_CONNECTING_IP
+        value: "True"
+      # X-Forwarded-For hops to trust when CF-Connecting-IP is not used.
+      # 1 = the peer Render's proxy saw (unforgeable); 0 = REMOTE_ADDR only.
+      - key: NUM_PROXIES
+        value: "1"
       - key: DEFAULT_FROM_EMAIL
         sync: false
       # Preferred: Resend HTTPS API (works on Render free tier; SMTP ports are blocked).
@@ -57,7 +79,8 @@ services:
       - key: EMAIL_HOST_USER
         sync: false
       - key: EMAIL_HOST_PASSWORD
-        sync: false      # Cloudflare R2 (private bucket, signed URLs) for user-uploaded media.
+        sync: false
+      # Cloudflare R2 (private bucket, signed URLs) for user-uploaded media.
       - key: AWS_STORAGE_BUCKET_NAME
         sync: false
       - key: AWS_S3_ENDPOINT_URL

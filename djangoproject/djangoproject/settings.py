@@ -56,6 +56,20 @@ FRONTEND_BASE_URL = os.environ.get("FRONTEND_BASE_URL", "http://localhost:8081")
 # Scheme for app deep links in reset emails (must match app.json "scheme", e.g. socialcalendar)
 PASSWORD_RESET_APP_SCHEME = os.environ.get("PASSWORD_RESET_APP_SCHEME", "socialcalendar")
 
+# Password reset links (default_token_generator) stay valid for 1 hour.
+PASSWORD_RESET_TIMEOUT = 3600
+
+
+def normalize_admin_path(raw):
+    """Return a URL prefix with no leading slash and exactly one trailing slash."""
+    cleaned = (raw or "").strip().strip("/")
+    return f"{cleaned}/" if cleaned else "admin/"
+
+
+# Mount the Django admin somewhere non-obvious in production,
+# e.g. DJANGO_ADMIN_PATH=manage-7f3k2/
+DJANGO_ADMIN_PATH = normalize_admin_path(os.environ.get("DJANGO_ADMIN_PATH", "admin/"))
+
 # Origins trusted for CSRF (needed for the Django admin login over HTTPS on a
 # custom domain). Comma-separated, e.g. "https://api.join-social.com".
 _csrf_trusted = os.environ.get("CSRF_TRUSTED_ORIGINS")
@@ -92,6 +106,7 @@ INSTALLED_APPS = [
     "corsheaders",
     "accounts",
     "rest_framework",
+    "rest_framework_simplejwt.token_blacklist",
 ]
 
 MIDDLEWARE = [
@@ -253,11 +268,55 @@ MEDIA_ROOT = os.path.join(BASE_DIR, 'media')
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
+# ---------------------------------------------------------------------------
+# Client IP for rate limiting
+# ---------------------------------------------------------------------------
+# Production traffic is Client -> Cloudflare -> Render proxy -> gunicorn, so
+# REMOTE_ADDR is always a proxy. accounts.throttles.get_client_ip resolves it:
+#
+# * TRUST_CF_CONNECTING_IP=True: use Cloudflare's CF-Connecting-IP header when
+#   it holds a valid IP. Only safe if requests can't reach the app without
+#   passing through Cloudflare; anyone hitting the *.onrender.com origin
+#   directly can forge the header and dodge per-IP limits (per-email limits
+#   still apply). Recommended in production behind Cloudflare.
+# * Otherwise DRF's X-Forwarded-For handling with NUM_PROXIES: the address
+#   NUM_PROXIES hops from the end of X-Forwarded-For. The default of 1 is the
+#   peer Render's proxy saw, which a client can't forge. Behind Cloudflare that
+#   peer is a Cloudflare edge IP (shared by many users), so limits are coarser.
+#   Set NUM_PROXIES=0 to use REMOTE_ADDR only (no proxy in front).
+TRUST_CF_CONNECTING_IP = os.environ.get("TRUST_CF_CONNECTING_IP", "False").lower() in ("true", "1", "yes")
+NUM_PROXIES = int(os.environ.get("NUM_PROXIES", "1"))
+
 # Django REST Framework
 REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': (
         'rest_framework_simplejwt.authentication.JWTAuthentication',
     ),
+    # Public endpoints must opt out explicitly with AllowAny.
+    'DEFAULT_PERMISSION_CLASSES': (
+        'rest_framework.permissions.IsAuthenticated',
+    ),
+    'DEFAULT_THROTTLE_CLASSES': (
+        'accounts.throttles.AnonRateThrottle',
+        'accounts.throttles.UserRateThrottle',
+        'rest_framework.throttling.ScopedRateThrottle',
+    ),
+    # Throttle history lives in the default cache (per-process LocMemCache),
+    # so with several gunicorn workers each worker counts separately.
+    'DEFAULT_THROTTLE_RATES': {
+        'anon': '60/min',
+        'user': '300/min',
+        'search': '30/min',
+        # Per client IP (or per user when authenticated).
+        'auth_signin': '10/min',
+        'auth_email': '5/min',
+        'auth_code': '10/min',
+        # Per target email address, across all client IPs.
+        'auth_signin_email': '20/hour',
+        'auth_email_target': '6/hour',
+    },
+    'NUM_PROXIES': NUM_PROXIES,
+    'EXCEPTION_HANDLER': 'accounts.exceptions.api_exception_handler',
 }
 
 # SimpleJWT settings
@@ -265,9 +324,14 @@ SIMPLE_JWT = {
     'ACCESS_TOKEN_LIFETIME': timedelta(minutes=30),
     'REFRESH_TOKEN_LIFETIME': timedelta(days=7),
     'ROTATE_REFRESH_TOKENS': True,       # Issue new refresh token on each refresh
-    'BLACKLIST_AFTER_ROTATION': False,    # Enable if you add the blacklist app
+    # Requires rest_framework_simplejwt.token_blacklist. Run
+    # `manage.py flushexpiredtokens` periodically to prune the tables.
+    'BLACKLIST_AFTER_ROTATION': True,
     'AUTH_HEADER_TYPES': ('Bearer',),
 }
+
+# Clears the cache before every test so throttle history can't leak between tests.
+TEST_RUNNER = "accounts.test_runner.ThrottleSafeTestRunner"
 
 # ---------------------------------------------------------------------------
 # CORS

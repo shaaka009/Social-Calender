@@ -67,9 +67,9 @@ const ContactRequestsScreen = () => {
     <View style={styles.requestCard}>
       <View>
         <Text style={styles.userName}>
-          {contact.owner.first_name} {contact.owner.last_name}
+          {`${contact.owner?.first_name || ''} ${contact.owner?.last_name || ''}`.trim() || 'Someone'}
         </Text>
-        <Text style={styles.userEmail}>{contact.owner.email}</Text>
+        <Text style={styles.userEmail}>wants to connect with you</Text>
       </View>
       
       <View style={styles.actionButtons}>

@@ -5,8 +5,7 @@ import React, { useMemo, useState } from "react";
 import { Alert, FlatList, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import ScreenWrapper from "../../../components/ScreenWrapper";
 import { theme } from "../../../constants/theme";
-import { ENDPOINTS, apiFetch } from "../../../helpers/api";
-import { clearTokens } from "../../../helpers/auth";
+import { signOut } from "../../../helpers/api";
 import { wp } from "../../../helpers/common";
 import { useOneShot, useSubmitGuard } from "../../../helpers/useSubmitGuard";
 
@@ -38,9 +37,8 @@ const SettingsScreen = () => {
         onPress: () => {
           runSignOut(async () => {
             try {
-              await apiFetch(ENDPOINTS.SIGN_OUT, { method: "POST" }).catch(() => {});
+              await signOut();
             } finally {
-              await clearTokens();
               await queryClient.cancelQueries();
               queryClient.clear();
               goOnce(() => router.replace("/welcome"));

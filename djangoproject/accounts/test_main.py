@@ -240,7 +240,9 @@ class ConnectionAPITests(APITestCase):
 
     def test_connection_notes_representation_falls_back_to_legacy_person_notes(self):
         """If connection.notes is empty, serializer should fall back to target.notes."""
-        legacy_person = Person.objects.create(first_name="Legacy", notes="Legacy note source")
+        legacy_person = Person.objects.create(
+            owner=self.alice_person, first_name="Legacy", notes="Legacy note source"
+        )
         conn = Connection.objects.create(
             owner=self.alice_person,
             target=legacy_person,
@@ -404,23 +406,19 @@ class InteractionAPITests(APITestCase):
         self.assertEqual(len(alice_interactions), 1)
         self.assertEqual(alice_interactions[0]["id"], interaction1.id)
         
-        # Test Bob's view - should see interaction1 (Alice->Bob) and interactions 2,3 (Bob<->Charlie)
+        # Bob only sees interactions he logged (Bob->Charlie), not ones logged about him
         self.client.force_authenticate(self.bob_user)
         resp = self.client.get(self.interaction_list_url)
         self.assertEqual(resp.status_code, status.HTTP_200_OK)
-        bob_interactions = resp.data
-        self.assertEqual(len(bob_interactions), 3)
-        bob_interaction_ids = {i["id"] for i in bob_interactions}
-        self.assertEqual(bob_interaction_ids, {interaction1.id, interaction2.id, interaction3.id})
+        bob_interaction_ids = {i["id"] for i in resp.data}
+        self.assertEqual(bob_interaction_ids, {interaction2.id})
         
-        # Test Charlie's view - should see only interactions 2,3 (Bob<->Charlie)
+        # Charlie only sees Charlie->Bob
         self.client.force_authenticate(charlie_user)
         resp = self.client.get(self.interaction_list_url)
         self.assertEqual(resp.status_code, status.HTTP_200_OK)
-        charlie_interactions = resp.data
-        self.assertEqual(len(charlie_interactions), 2)
-        charlie_interaction_ids = {i["id"] for i in charlie_interactions}
-        self.assertEqual(charlie_interaction_ids, {interaction2.id, interaction3.id})
+        charlie_interaction_ids = {i["id"] for i in resp.data}
+        self.assertEqual(charlie_interaction_ids, {interaction3.id})
 
     def test_interactions_filtered_by_target_parameter(self):
         """Test that interactions can be filtered by target query parameter."""
@@ -455,14 +453,13 @@ class InteractionAPITests(APITestCase):
             notes="Bob to Alice"
         )
         
-        # Test Alice filtering by Bob - should see interactions 1,3 (Alice<->Bob)
+        # Test Alice filtering by Bob - only her own Alice->Bob log, not Bob->Alice
         self.client.force_authenticate(self.alice_user)
         resp = self.client.get(f"{self.interaction_list_url}?target={self.bob_person.id}")
         self.assertEqual(resp.status_code, status.HTTP_200_OK)
-        alice_bob_interactions = resp.data
-        self.assertEqual(len(alice_bob_interactions), 2)
-        alice_bob_ids = {i["id"] for i in alice_bob_interactions}
-        self.assertEqual(alice_bob_ids, {interaction1.id, interaction3.id})
+        alice_bob_ids = {i["id"] for i in resp.data}
+        self.assertEqual(alice_bob_ids, {interaction1.id})
+        self.assertNotIn(interaction3.id, alice_bob_ids)
         
         # Test Alice filtering by Charlie - should see only interaction2 (Alice->Charlie)
         resp = self.client.get(f"{self.interaction_list_url}?target={charlie_person.id}")
@@ -611,12 +608,12 @@ class EventAPITests(APITestCase):
         _, past_person = create_user_with_person(
             "past-bday@example.com",
             first_name="Past",
-            birthday=date(1993, past_day.month, past_day.day),
+            birthday=date(1992, past_day.month, past_day.day),
         )
         _, upcoming_person = create_user_with_person(
             "upcoming-bday@example.com",
             first_name="Upcoming",
-            birthday=date(1995, upcoming_day.month, upcoming_day.day),
+            birthday=date(1996, upcoming_day.month, upcoming_day.day),
         )
 
         Connection.objects.create(owner=self.person, target=past_person, status=Connection.ACCEPTED)
@@ -627,8 +624,9 @@ class EventAPITests(APITestCase):
 
         virtual_birthdays = [e for e in resp.data if e.get("is_virtual") and e.get("source") == "person_birthday"]
         ids = {e["id"] for e in virtual_birthdays}
-        self.assertIn(f"virtual-birthday-{past_person.id}-{date(today.year, past_day.month, past_day.day).isoformat()}", ids)
-        self.assertIn(f"virtual-birthday-{upcoming_person.id}-{date(today.year, upcoming_day.month, upcoming_day.day).isoformat()}", ids)
+        # The occurrence falls on the target date itself, which may be in a different year than today.
+        self.assertIn(f"virtual-birthday-{past_person.id}-{past_day.isoformat()}", ids)
+        self.assertIn(f"virtual-birthday-{upcoming_person.id}-{upcoming_day.isoformat()}", ids)
 
         # Ensure they are clearly birthday events and include metadata required by UI.
         for event in virtual_birthdays:
@@ -650,7 +648,7 @@ class EventAPITests(APITestCase):
         _, upcoming_boundary_person = create_user_with_person(
             "upcoming-boundary@example.com",
             first_name="UpcomingBoundary",
-            birthday=date(1989, six_months_upcoming.month, six_months_upcoming.day),
+            birthday=date(1984, six_months_upcoming.month, six_months_upcoming.day),
         )
 
         Connection.objects.create(owner=self.person, target=past_boundary_person, status=Connection.ACCEPTED)
@@ -660,8 +658,8 @@ class EventAPITests(APITestCase):
         self.assertEqual(resp.status_code, status.HTTP_200_OK)
         virtual_birthdays = [e for e in resp.data if e.get("is_virtual")]
 
-        expected_past_id = f"virtual-birthday-{past_boundary_person.id}-{date(today.year, six_months_past.month, six_months_past.day).isoformat()}"
-        expected_upcoming_id = f"virtual-birthday-{upcoming_boundary_person.id}-{date(today.year, six_months_upcoming.month, six_months_upcoming.day).isoformat()}"
+        expected_past_id = f"virtual-birthday-{past_boundary_person.id}-{six_months_past.isoformat()}"
+        expected_upcoming_id = f"virtual-birthday-{upcoming_boundary_person.id}-{six_months_upcoming.isoformat()}"
         returned_ids = {e["id"] for e in virtual_birthdays}
 
         self.assertIn(expected_past_id, returned_ids)

@@ -6,6 +6,7 @@ import CustomInput from "../../../components/CustomInput";
 import LoadingState from "../../../components/LoadingState";
 import ScreenWrapper from "../../../components/ScreenWrapper";
 import { theme } from "../../../constants/theme";
+import { storeTokens } from "../../../helpers/auth";
 import { wp } from "../../../helpers/common";
 import { useOneShot, useSubmitGuard } from "../../../helpers/useSubmitGuard";
 import { useChangePasswordMutation } from "../../../helpers/useProfile";
@@ -35,6 +36,10 @@ const ChangePasswordScreen = () => {
         current_password: currentPassword,
         new_password: newPassword,
       });
+      // The server revoked every existing session; keep this device signed in.
+      if (result?.tokens?.access && result?.tokens?.refresh) {
+        await storeTokens(result.tokens);
+      }
       Alert.alert("Success", result?.message || "Your password has been updated.", [
         { text: "OK", onPress: () => goOnce(() => router.back()) },
       ]);

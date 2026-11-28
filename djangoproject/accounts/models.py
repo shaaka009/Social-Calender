@@ -267,9 +267,11 @@ class Account(models.Model):
     )
     verification_code = models.CharField(max_length=6, blank=True, default="")
     verification_code_expires_at = models.DateTimeField(null=True, blank=True)
+    verification_code_attempts = models.PositiveSmallIntegerField(default=0)
     pending_login_email = models.EmailField(blank=True, null=True)
     login_email_change_code = models.CharField(max_length=6, blank=True, default="")
     login_email_change_code_expires_at = models.DateTimeField(null=True, blank=True)
+    login_email_change_code_attempts = models.PositiveSmallIntegerField(default=0)
 
     def __str__(self):
         return str(self.user)

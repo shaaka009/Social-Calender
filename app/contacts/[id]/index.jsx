@@ -103,11 +103,13 @@ const ContactProfileScreen = () => {
     snapToIndex(selectedIndex);
   }, [pagerWidth, selectedIndex, snapToIndex]);
 
-  const displayName = contact
-    ? contact.nickname || `${person.first_name} ${person.last_name}`.trim()
-    : '';
-
-  const legalName = `${person.first_name} ${person.last_name}`.trim();
+  const legalName = `${person.first_name || ''} ${person.last_name || ''}`.trim();
+  const displayName = contact ? contact.nickname || legalName : '';
+  // App-user details are only shared once both sides have accepted.
+  const detailsHidden = Boolean(person.is_app_user) && person.details_visible === false;
+  const detailsHiddenMessage = contact?.status === 'pending'
+    ? "Request pending. Details visible once you're connected."
+    : "Details visible once you're connected.";
 
   const daysSinceContact = contact?.last_contact_date
     ? Math.floor((Date.now() - new Date(contact.last_contact_date).getTime()) / (1000 * 60 * 60 * 24))
@@ -116,31 +118,19 @@ const ContactProfileScreen = () => {
   const contactInfoItems = useMemo(() => {
     if (!contact) return [];
     const p = contact.target || {};
-    const legal = `${p.first_name} ${p.last_name}`.trim();
+    const legal = `${p.first_name || ''} ${p.last_name || ''}`.trim();
     const rows = [
       {
         id: 'name',
         label: 'Name',
         value: contact.nickname ? `${legal} (${contact.nickname})` : legal || '—',
       },
+      { id: 'org', label: 'Organization', value: contact.effective_organization || p.organization },
+      { id: 'email', label: 'Email', value: p.email },
+      { id: 'phone', label: 'Phone', value: p.phone },
+      { id: 'birthday', label: 'Birthday', value: p.birthday ? formatDateForDisplay(p.birthday) : '' },
     ];
-    if (contact.effective_organization || p.organization) {
-      rows.push({
-        id: 'org',
-        label: 'Organization',
-        value: contact.effective_organization || p.organization,
-      });
-    }
-    rows.push(
-      { id: 'email', label: 'Email', value: p.email || '—' },
-      { id: 'phone', label: 'Phone', value: p.phone || '—' },
-      {
-        id: 'birthday',
-        label: 'Birthday',
-        value: p.birthday ? formatDateForDisplay(p.birthday) : '—',
-      },
-    );
-    return rows;
+    return rows.filter((row) => row.id === 'name' || Boolean(row.value));
   }, [contact]);
 
   const lastContactSummary = useMemo(() => {
@@ -308,6 +298,9 @@ const ContactProfileScreen = () => {
                   ) : null}
 
                   <Text style={styles.subSectionTitle}>Contact info</Text>
+                  {detailsHidden ? (
+                    <Text style={styles.detailsHiddenText}>{detailsHiddenMessage}</Text>
+                  ) : null}
                   <FlatList
                     data={contactInfoItems}
                     keyExtractor={(item) => item.id}
@@ -379,7 +372,9 @@ const ContactProfileScreen = () => {
                       <Text style={styles.mapFallbackSubtitle}>
                         {person.location
                           ? person.location
-                          : 'Add a location when editing this contact to see it here.'}
+                          : detailsHidden
+                            ? detailsHiddenMessage
+                            : 'Add a location when editing this contact to see it here.'}
                       </Text>
                     </View>
                   )}
@@ -667,6 +662,11 @@ const styles = StyleSheet.create({
   },
   notesHeading: {
     marginTop: wp(1),
+  },
+  detailsHiddenText: {
+    fontSize: wp(3.2),
+    color: theme.colors.textLight,
+    fontStyle: 'italic',
   },
   flatInfoRow: {
     flexDirection: 'column',

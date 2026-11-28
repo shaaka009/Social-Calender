@@ -15,6 +15,8 @@ import { formatDateLocal, parseDateLocal, wp } from '../../helpers/common';
 import { useOneShot, useSubmitGuard } from '../../helpers/useSubmitGuard';
 import { useCreateTag, useTags } from '../../helpers/useTags';
 
+const MIN_SEARCH_LENGTH = 3;
+
 const AddContactScreen = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedSearchQuery, setDebouncedSearchQuery] = useState('');
@@ -33,10 +35,8 @@ const AddContactScreen = () => {
   // User search results
   const { data: searchResults = [], isLoading: isSearching, isFetching } = useQuery({
     queryKey: ['userSearch', normalizedSearchQuery],
-    queryFn: () => normalizedSearchQuery
-      ? apiFetch(`${ENDPOINTS.USER_SEARCH}?q=${encodeURIComponent(normalizedSearchQuery)}`)
-      : [],
-    enabled: normalizedSearchQuery.length >= 2,
+    queryFn: () => apiFetch(`${ENDPOINTS.USER_SEARCH}?q=${encodeURIComponent(normalizedSearchQuery)}`),
+    enabled: normalizedSearchQuery.length >= MIN_SEARCH_LENGTH,
     placeholderData: keepPreviousData
   });
 
@@ -183,26 +183,20 @@ const AddContactScreen = () => {
       });
       goOnce(() => router.replace('/contacts'));
     } catch (err) {
-      Alert.alert('Error', err.message || 'Failed to save contact');
+      const pictureError = err?.data?.profile_picture;
+      Alert.alert(
+        'Error',
+        (Array.isArray(pictureError) ? pictureError[0] : pictureError) || err.message || 'Failed to save contact'
+      );
     }
   });
 
   const renderSearchResults = () => {
-    if (!searchQuery.trim()) {
+    if (searchQuery.trim().length < MIN_SEARCH_LENGTH) {
       return (
         <View style={styles.emptyState}>
           <Text style={styles.emptyStateText}>
-            Search for users by name or email
-          </Text>
-        </View>
-      );
-    }
-
-    if (searchQuery.trim().length < 2) {
-      return (
-        <View style={styles.emptyState}>
-          <Text style={styles.emptyStateText}>
-            Enter at least 2 characters to search
+            Type at least 3 characters of a name, or an exact email address
           </Text>
         </View>
       );
@@ -228,7 +222,6 @@ const AddContactScreen = () => {
           <Text style={styles.userName}>
             {user.first_name} {user.last_name}
           </Text>
-          <Text style={styles.userEmail}>{user.email}</Text>
         </View>
         
         {user.connection_status?.status === 'none' && (
@@ -283,7 +276,9 @@ const AddContactScreen = () => {
               label="Search Users"
               value={searchQuery}
               onChangeText={setSearchQuery}
-              placeholder="Enter name or email"
+              placeholder="Name or exact email"
+              autoCapitalize="none"
+              autoCorrect={false}
             />
             
             <View style={styles.searchResults}>
@@ -540,11 +535,6 @@ const styles = StyleSheet.create({
     fontSize: wp(4),
     fontWeight: '600',
     color: theme.colors.text,
-  },
-  userEmail: {
-    fontSize: wp(3.5),
-    color: theme.colors.textLight,
-    marginTop: wp(1),
   },
   statusText: {
     fontSize: wp(3.5),

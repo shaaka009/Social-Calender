@@ -12,9 +12,20 @@ Set runtime secrets and deployment-specific values via environment variables (do
 - `DJANGO_DEBUG` - defaults to `True` locally
 - `DJANGO_ALLOWED_HOSTS` - comma-separated hostnames
 - `DATABASE_URL` - Postgres URL for production (optional locally)
+- `DJANGO_ADMIN_PATH` - URL prefix for the Django admin (default `admin/`); set a hard-to-guess value in production, e.g. `manage-<random>/`
 - `CORS_ALLOWED_ORIGINS` - comma-separated frontend origins
+- `CSRF_TRUSTED_ORIGINS` - comma-separated origins trusted for CSRF (e.g. `https://api.join-social.com`, needed for admin login over HTTPS)
 - `FRONTEND_BASE_URL` - app base URL for deep links/password reset
-- `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_USE_TLS`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `DEFAULT_FROM_EMAIL` - optional email config
+- `PASSWORD_RESET_APP_SCHEME` - deep link scheme in reset emails (default `socialcalendar`)
+- `RESEND_API_KEY` - Resend HTTPS API key for transactional email (preferred; Render blocks outbound SMTP)
+- `DEFAULT_FROM_EMAIL` - sender address (default `noreply@join-social.com`)
+- `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_USE_TLS`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD` - optional SMTP fallback (ignored when `RESEND_API_KEY` is set)
+- `AWS_STORAGE_BUCKET_NAME`, `AWS_S3_ENDPOINT_URL`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_S3_REGION_NAME` (`auto`), `AWS_QUERYSTRING_EXPIRE` (signed URL lifetime, default 6h) - Cloudflare R2 media storage; local filesystem is used when `AWS_STORAGE_BUCKET_NAME` is unset
+- `TRUST_CF_CONNECTING_IP` - `True` to rate-limit by Cloudflare's `CF-Connecting-IP` header (recommended behind Cloudflare; default `False`)
+- `NUM_PROXIES` - trusted `X-Forwarded-For` hops for client IP when the Cloudflare header is not used (default `1`; `0` = `REMOTE_ADDR` only)
+- `SECURE_SSL_REDIRECT`, `SECURE_HSTS_SECONDS` - optional production HTTPS overrides (defaults `False` / 1 year)
+
+Periodic jobs to schedule in production: `python manage.py flushexpiredtokens` (prunes the JWT blacklist tables) and `python manage.py generate_no_contact_notifications`.
 
 ### Frontend (Expo)
 

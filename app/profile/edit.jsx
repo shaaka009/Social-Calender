@@ -161,7 +161,11 @@ const EditProfileScreen = () => {
       Alert.alert("Success", "Profile updated successfully");
       goOnce(() => router.back());
     } catch (error) {
-      Alert.alert("Error", "Failed to update profile");
+      const pictureError = error?.data?.profile_picture;
+      Alert.alert(
+        "Error",
+        (Array.isArray(pictureError) ? pictureError[0] : pictureError) || "Failed to update profile"
+      );
     }
   });
 

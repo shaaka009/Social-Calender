@@ -120,12 +120,14 @@ async function _refreshAccessToken() {
         body: JSON.stringify({ refresh: refreshToken }),
       });
 
-      if (!res.ok) {
-        // Refresh token is also expired / invalid → force logout
+      if (res.status === 400 || res.status === 401) {
+        // Refresh token expired, revoked, or invalid → force logout
         await clearTokens();
         _onSessionExpired?.();
         return false;
       }
+      // Throttled (429) or server trouble: keep the session and let the caller retry later.
+      if (!res.ok) return false;
 
       const data = await res.json();
       await storeTokens({
@@ -141,6 +143,33 @@ async function _refreshAccessToken() {
   })();
 
   return _refreshPromise;
+}
+
+// -----------------------------------------------------------------
+// Sign out: ask the server to revoke the refresh token (best effort,
+// bounded by a timeout), then always clear local tokens.
+// -----------------------------------------------------------------
+const SIGN_OUT_TIMEOUT_MS = 5000;
+
+export async function signOut() {
+  const refresh = await getRefreshToken();
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), SIGN_OUT_TIMEOUT_MS);
+  try {
+    if (refresh) {
+      await fetch(ENDPOINTS.SIGN_OUT, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ refresh }),
+        signal: controller.signal,
+      });
+    }
+  } catch {
+    // Offline or timed out: the token still expires on its own.
+  } finally {
+    clearTimeout(timer);
+    await clearTokens();
+  }
 }
 
 // -----------------------------------------------------------------

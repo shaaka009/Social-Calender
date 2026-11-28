@@ -4,6 +4,7 @@ from datetime import date
 from django.contrib.auth.models import User
 from django.db.models import Q
 from django.utils import timezone
+from django.utils.datastructures import MultiValueDict
 from rest_framework import serializers
 from .models import (
     Person,
@@ -14,18 +15,128 @@ from .models import (
     Notification,
     Tag,
 )
+from .image_utils import validate_image_upload
+
+
+# -------------------------------------------------------------------
+# Visibility helpers
+# -------------------------------------------------------------------
+_REQUESTER_PERSON_KEY = "_requester_person"
+_MUTUAL_PERSON_IDS_KEY = "_mutual_person_ids"
+
+
+def get_requester_person(context):
+    """Return (and cache on the context) the requesting user's Person, or None."""
+    if _REQUESTER_PERSON_KEY in context:
+        return context[_REQUESTER_PERSON_KEY]
+    request = context.get("request")
+    user = getattr(request, "user", None)
+    person = None
+    if user is not None and user.is_authenticated:
+        account = getattr(user, "account", None)
+        person = getattr(account, "person", None) if account else None
+    context[_REQUESTER_PERSON_KEY] = person
+    return person
+
+
+def _mutual_person_ids(context, requester):
+    """Ids of people with an accepted connection in BOTH directions with requester."""
+    cached = context.get(_MUTUAL_PERSON_IDS_KEY)
+    if cached is None:
+        cached = set(
+            Connection.objects.filter(
+                owner=requester,
+                status=Connection.ACCEPTED,
+                target__connections__target=requester,
+                target__connections__status=Connection.ACCEPTED,
+            ).values_list("target_id", flat=True)
+        )
+        context[_MUTUAL_PERSON_IDS_KEY] = cached
+    return cached
+
+
+def can_view_person_details(context, person):
+    """Full person details are visible to: themself, the owner of a manual
+    contact, and mutually accepted connections."""
+    requester = get_requester_person(context)
+    if requester is None or person is None:
+        return False
+    if person.id == requester.id or person.owner_id == requester.id:
+        return True
+    return person.id in _mutual_person_ids(context, requester)
+
+
+def _copy_input_data(data):
+    """Mutable copy of request data that doesn't deep-copy uploaded files.
+
+    ``QueryDict.copy()`` deep-copies values, which crashes on uploads large
+    enough to be spooled to a temporary file.
+    """
+    if hasattr(data, "lists"):
+        return MultiValueDict({key: list(values) for key, values in data.lists()})
+    return dict(data)
+
+
+def _decode_json_list(mutable_data, key):
+    """Multipart clients send list fields as a single JSON string; expand it."""
+    value = mutable_data.get(key)
+    if not isinstance(value, str):
+        return
+    try:
+        parsed = json.loads(value)
+    except (TypeError, ValueError):
+        return
+    if not isinstance(parsed, list):
+        return
+    if isinstance(mutable_data, MultiValueDict):
+        mutable_data.setlist(key, parsed)
+    else:
+        mutable_data[key] = parsed
+
+
+def _profile_picture_url(context, person):
+    if not person.profile_picture:
+        return None
+    request = context.get("request")
+    if request is not None:
+        return request.build_absolute_uri(person.profile_picture.url)
+    return person.profile_picture.url
+
 
 # -------------------------------------------------------------------
 # Person / Account
 # -------------------------------------------------------------------
 class PersonSerializer(serializers.ModelSerializer):
+    """Person representation that hides contact details from non-connections.
+
+    Limited shape keeps every key (blanked) so clients can render safely;
+    ``details_visible`` tells the client which shape it received.
+    """
+
     is_app_user = serializers.BooleanField(read_only=True)
     profile_picture_url = serializers.SerializerMethodField()
 
     def get_profile_picture_url(self, obj):
-        if obj.profile_picture:
-            return self.context['request'].build_absolute_uri(obj.profile_picture.url)
-        return None
+        return _profile_picture_url(self.context, obj)
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        visible = can_view_person_details(self.context, instance)
+        if visible:
+            if instance.is_app_user and instance.contact_email is not None:
+                data["email"] = instance.contact_email
+            data["email"] = data.get("email") or ""
+        else:
+            data.update({
+                "email": "",
+                "phone": "",
+                "organization": "",
+                "location": "",
+                "birthday": None,
+                "extra_contacts": [],
+            })
+        data["details_visible"] = visible
+        return data
 
     class Meta:
         model = Person
@@ -111,7 +222,6 @@ class UserSearchSerializer(serializers.ModelSerializer):
             'person_id',
             'first_name',
             'last_name',
-            'email',
             'connection_status',
         )
         read_only_fields = fields
@@ -145,7 +255,9 @@ class TagSerializer(serializers.ModelSerializer):
 class ConnectionSerializer(serializers.ModelSerializer):
     # Fields for app user connection
     target_person_id = serializers.IntegerField(write_only=True, required=False)
-    profile_picture = serializers.ImageField(required=False, allow_null=True)
+    profile_picture = serializers.ImageField(
+        required=False, allow_null=True, validators=[validate_image_upload]
+    )
     
     # Fields for manual contact creation
     first_name = serializers.CharField(write_only=True, required=False)
@@ -170,22 +282,17 @@ class ConnectionSerializer(serializers.ModelSerializer):
             "id": obj.owner.id,
             "first_name": obj.owner.first_name,
             "last_name": obj.owner.last_name,
-            "email": obj.owner.email,
+            "profile_picture_url": _profile_picture_url(self.context, obj.owner),
         }
 
     def to_internal_value(self, data):
         """Ignore URL-like profile_picture strings; only accept file uploads."""
-        mutable_data = data.copy() if hasattr(data, "copy") else dict(data)
+        mutable_data = _copy_input_data(data)
         profile_picture = mutable_data.get("profile_picture")
         if isinstance(profile_picture, str):
             mutable_data.pop("profile_picture", None)
         for key in ("extra_contacts", "tags"):
-            value = mutable_data.get(key)
-            if isinstance(value, str):
-                try:
-                    mutable_data[key] = json.loads(value)
-                except (TypeError, ValueError):
-                    pass
+            _decode_json_list(mutable_data, key)
         return super().to_internal_value(mutable_data)
 
     def validate(self, attrs):
@@ -320,13 +427,30 @@ class ConnectionSerializer(serializers.ModelSerializer):
 
     def to_representation(self, instance):
         data = super().to_representation(instance)
+        requester = get_requester_person(self.context)
+        target = instance.target
+        target_org = (target.organization or "") if can_view_person_details(self.context, target) else ""
+
+        if requester is None or instance.owner_id != requester.id:
+            # Owner-scoped labels/notes are private to the connection owner.
+            data.update({
+                "notes": "",
+                "nickname": "",
+                "tags": [],
+                "organization": "",
+                "effective_organization": target_org,
+                "no_contact_threshold": None,
+                "last_contact_date": None,
+                "extra_contacts": [],
+            })
+            return data
+
         data["tags"] = [tag.name for tag in instance.tags.all()]
-        # Surface effective labels
-        data["effective_organization"] = instance.organization or getattr(instance.target, "organization", "")
+        data["effective_organization"] = instance.organization or target_org
         data["nickname"] = instance.nickname or ""
         # Backward compatibility for legacy manual contacts that stored notes on Person.
-        if not data.get("notes"):
-            data["notes"] = getattr(instance.target, "notes", "") or ""
+        if not data.get("notes") and target.owner_id == requester.id:
+            data["notes"] = target.notes or ""
         return data
 
     class Meta:
@@ -682,20 +806,17 @@ class UserProfileSerializer(serializers.Serializer):
     organization = serializers.CharField(required=False, allow_blank=True)
     location = serializers.CharField(required=False, allow_blank=True)
     extra_contacts = serializers.ListField(child=serializers.DictField(), required=False)
-    profile_picture = serializers.ImageField(required=False, allow_null=True)
+    profile_picture = serializers.ImageField(
+        required=False, allow_null=True, validators=[validate_image_upload]
+    )
 
     def to_internal_value(self, data):
         """Multipart uploads send JSON lists as strings; ignore URL-like profile_picture strings."""
-        mutable_data = data.copy() if hasattr(data, "copy") else dict(data)
+        mutable_data = _copy_input_data(data)
         profile_picture = mutable_data.get("profile_picture")
         if isinstance(profile_picture, str):
             mutable_data.pop("profile_picture", None)
-        value = mutable_data.get("extra_contacts")
-        if isinstance(value, str):
-            try:
-                mutable_data["extra_contacts"] = json.loads(value)
-            except (TypeError, ValueError):
-                pass
+        _decode_json_list(mutable_data, "extra_contacts")
         return super().to_internal_value(mutable_data)
 
     def to_representation(self, person):

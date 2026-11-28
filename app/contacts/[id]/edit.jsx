@@ -218,7 +218,11 @@ const EditContactScreen = () => {
       await new Promise((resolve) => setTimeout(resolve, 500));
       goOnce(() => router.back());
     } catch (error) {
-      Alert.alert('Error', error.message || 'Failed to update contact');
+      const pictureError = error?.data?.profile_picture;
+      Alert.alert(
+        'Error',
+        (Array.isArray(pictureError) ? pictureError[0] : pictureError) || error.message || 'Failed to update contact'
+      );
     }
   });
 
@@ -277,10 +281,12 @@ const EditContactScreen = () => {
               <Text style={styles.label}>Name</Text>
               <Text style={styles.value}>{person.first_name} {person.last_name}</Text>
             </View>
-            <View style={styles.readOnlyField}>
-              <Text style={styles.label}>Email</Text>
-              <Text style={styles.value}>{person.email}</Text>
-            </View>
+            {person.email ? (
+              <View style={styles.readOnlyField}>
+                <Text style={styles.label}>Email</Text>
+                <Text style={styles.value}>{person.email}</Text>
+              </View>
+            ) : null}
             <CustomInput
               label="Organization"
               value={formData.organization}
