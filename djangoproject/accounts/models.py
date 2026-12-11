@@ -272,6 +272,11 @@ class Account(models.Model):
     login_email_change_code = models.CharField(max_length=6, blank=True, default="")
     login_email_change_code_expires_at = models.DateTimeField(null=True, blank=True)
     login_email_change_code_attempts = models.PositiveSmallIntegerField(default=0)
+    timezone = models.CharField(
+        max_length=64,
+        default="UTC",
+        help_text="IANA name from the device. Used to decide which calendar day is today.",
+    )
 
     def __str__(self):
         return str(self.user)

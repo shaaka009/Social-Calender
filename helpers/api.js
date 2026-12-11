@@ -70,6 +70,14 @@ function resolveApiBaseUrl() {
 
 export const API_BASE_URL = resolveApiBaseUrl();
 
+function clientTimezone() {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+  } catch {
+    return 'UTC';
+  }
+}
+
 export const ENDPOINTS = {
   SIGN_IN: `${API_BASE_URL}/api/signin/`,
   SIGN_UP: `${API_BASE_URL}/api/signup/`,
@@ -197,6 +205,7 @@ export const apiFetch = async (url, options = {}, _retried = false) => {
   // Build headers
   const isFormData = options.body instanceof FormData;
   const headers = {
+    'X-Client-Timezone': clientTimezone(),
     ...(options.body && !isFormData ? { 'Content-Type': 'application/json' } : {}),
     ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
     ...options.headers,

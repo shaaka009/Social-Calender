@@ -7,12 +7,9 @@ databases:
   - name: social-calendar-db
     databaseName: social_calendar
     user: social_calendar
-    # !!! LAUNCH BLOCKER !!!
-    # Free Render Postgres EXPIRES 30 days after creation (data is deleted) and
-    # has NO backups. Before launch, upgrade this database to a paid instance
-    # type in the Render dashboard (which also enables point-in-time recovery),
-    # then update this `plan` value to match what the dashboard shows.
-    plan: free
+    # Smallest paid plan. The free plan is deleted 30 days after creation and has no backups.
+    # Syncing this blueprint changes the live database onto this plan and starts billing.
+    plan: 0.1c-256mb
 
 services:
   - type: web
@@ -91,3 +88,25 @@ services:
         sync: false
       - key: AWS_S3_REGION_NAME
         value: auto
+
+  - type: cron
+    name: social-calendar-reminders
+    runtime: python
+    plan: starter
+    schedule: "15 * * * *"
+    buildCommand: "./build.sh"
+    startCommand: "cd djangoproject && python manage.py generate_no_contact_notifications"
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.4"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: social-calendar-db
+          property: connectionString
+      - key: DJANGO_SECRET_KEY
+        fromService:
+          name: social-calendar-api
+          type: web
+          envVarKey: DJANGO_SECRET_KEY
+      - key: DJANGO_DEBUG
+        value: "False"

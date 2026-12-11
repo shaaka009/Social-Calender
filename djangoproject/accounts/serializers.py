@@ -1,9 +1,8 @@
 import json
-from datetime import date, timedelta
+from datetime import datetime, timedelta
 
 from django.contrib.auth.models import User
 from django.db.models import Q
-from django.utils import timezone
 from django.utils.datastructures import MultiValueDict
 from rest_framework import serializers
 from .models import (
@@ -15,6 +14,7 @@ from .models import (
     Notification,
     Tag,
 )
+from .dates import UTC, today_for_request
 from .image_utils import validate_image_upload
 
 
@@ -354,7 +354,7 @@ class ConnectionSerializer(serializers.ModelSerializer):
             target_person = Person.objects.get(id=target_id)
 
         # If the connection already exists, return it
-        conn, _ = Connection.objects.get_or_create(
+        conn, created = Connection.objects.get_or_create(
             owner=owner_person,
             target=target_person,
             defaults={
@@ -364,6 +364,11 @@ class ConnectionSerializer(serializers.ModelSerializer):
                 "nickname": validated_data.pop("nickname", ""),
             },
         )
+        # A declined row is the same pair. Re-adding must open it again.
+        if not created and conn.status == Connection.DECLINED:
+            conn.status = Connection.PENDING if target_person.is_app_user else Connection.ACCEPTED
+            conn.save(update_fields=["status"])
+
         # If connection existed and we provided a new organization override, update it
         if conn_org_override and conn.organization != conn_org_override:
             conn.organization = conn_org_override
@@ -497,8 +502,12 @@ class InteractionSerializer(serializers.ModelSerializer):
         return dict(Interaction.INTERACTION_TYPE_CHOICES).get(obj.get('type', obj) if isinstance(obj, dict) else obj, '')
 
     def validate_date(self, value):
-        # One day of slack for clients whose local date is ahead of the server's.
-        if value > timezone.localdate() + timedelta(days=1):
+        request = self.context.get("request")
+        if request is None:
+            return value
+        today = today_for_request(request)
+        # One day of slack so a save at midnight isn't rejected.
+        if value > today + timedelta(days=1):
             raise serializers.ValidationError("Interaction date cannot be in the future.")
         return value
 
@@ -575,7 +584,7 @@ class EventSerializer(serializers.ModelSerializer):
     title = serializers.CharField()
     start_date = serializers.DateField()
     end_date = serializers.DateField(allow_null=True, required=False)
-    display_title = serializers.SerializerMethodField()
+    display_title = serializers.CharField(source="title", read_only=True)
 
     def _get_owner_person(self):
         request = self.context.get("request")
@@ -601,17 +610,6 @@ class EventSerializer(serializers.ModelSerializer):
             return Tag.objects.none()
         return Tag.objects.filter(owner=owner_person, id__in=tag_ids)
 
-    def get_display_title(self, obj):
-        # For birthday events, check if we have a year and calculate age
-        if obj.type == 'birthday' and hasattr(obj, 'start_date') and obj.start_date:
-            # Calculate age
-            today = timezone.localdate()
-            age = today.year - obj.start_date.year
-            # Adjust age if birthday hasn't occurred this year
-            if today.month < obj.start_date.month or (today.month == obj.start_date.month and today.day < obj.start_date.day):
-                age -= 1
-            return f"{obj.title} (turning {age + 1})"
-        return obj.title
     def update(self, instance, validated_data):
         people = None
         tags = None
@@ -701,11 +699,17 @@ class NotificationSerializer(serializers.ModelSerializer):
                 owner_person = request.user.account.person
                 conn = Connection.objects.filter(owner=owner_person, target=obj.person).first()
                 if conn and conn.last_contact_date:
-                    return (timezone.localdate() - conn.last_contact_date).days
+                    return (self._today() - conn.last_contact_date).days
         # Fallback: use the notification's stored date
         if obj.date:
-            return (timezone.localdate() - obj.date).days
+            return (self._today() - obj.date).days
         return None
+
+    def _today(self):
+        request = self.context.get("request")
+        if request is None:
+            return datetime.now(UTC).date()
+        return today_for_request(request)
 
     def get_daysUntil(self, obj):
         """Return days until the event date for UPCOMING_EVENT notifications."""
@@ -717,7 +721,7 @@ class NotificationSerializer(serializers.ModelSerializer):
             elif obj.date:
                 event_date = obj.date  # legacy fallback
             if event_date:
-                return (event_date - timezone.localdate()).days
+                return (event_date - self._today()).days
         return None
 
     def get_connection_id(self, obj):

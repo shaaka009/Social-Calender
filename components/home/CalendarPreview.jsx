@@ -152,13 +152,17 @@ const CalendarPreview = ({ events = [] }) => {
       if (seenRecurringKeys.has(dedupeKey)) return;
       seenRecurringKeys.add(dedupeKey);
 
+      const birthYear = Number(String(event.person?.birthday || event.people?.[0]?.birthday || '').slice(0, 4));
+      const baseTitle = event.title || 'Birthday';
       for (let year = activeYear - 8; year <= activeYear + 8; year += 1) {
         const birthdayDate = toIsoDate(year, rawMonth, rawDay);
+        const age = birthYear > 0 ? year - birthYear : 0;
         expandedEvents.push({
           ...event,
-          // Keep the original ID so details routing keeps working with existing screens.
+          // Keep the original id so the detail screen can find this birthday in the list cache.
           start_date: birthdayDate,
           end_date: birthdayDate,
+          display_title: age > 0 ? `${baseTitle} (turning ${age})` : baseTitle,
         });
       }
     });
@@ -439,7 +443,7 @@ const CalendarPreview = ({ events = [] }) => {
         <Text style={styles.emptyText}>No upcoming events</Text>
       )}
 
-      {/* Event Modal */}
+      {/* Event Modal — dismiss is a sibling so children stay in the a11y tree */}
       <Modal
         visible={showEventModal}
         transparent={true}
@@ -447,12 +451,14 @@ const CalendarPreview = ({ events = [] }) => {
         onRequestClose={closeEventModal}
         onDismiss={() => setSelectedDate(null)}
       >
-        <Pressable
-          style={styles.modalOverlay}
-          onPress={closeEventModal}
-          accessibilityLabel="Close"
-        >
-          <Pressable style={styles.modalContent} onPress={() => {}} accessible={false}>
+        <View style={styles.modalOverlay} accessibilityViewIsModal>
+          <Pressable
+            style={StyleSheet.absoluteFillObject}
+            onPress={closeEventModal}
+            accessibilityRole="button"
+            accessibilityLabel="Dismiss"
+          />
+          <View style={styles.modalContent} accessibilityRole="summary">
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle} accessibilityRole="header">
                 Events on {formatDate(selectedDate, 'long')}
@@ -476,8 +482,8 @@ const CalendarPreview = ({ events = [] }) => {
                 />
               ))}
             </ScrollView>
-          </Pressable>
-        </Pressable>
+          </View>
+        </View>
       </Modal>
     </View>
   );

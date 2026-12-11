@@ -11,9 +11,12 @@ refactor.  It covers:
 6.  User Profile API – retrieve and update user profile data.
 """
 
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
+from unittest import mock
+from zoneinfo import ZoneInfo
 
 from django.contrib.auth import get_user_model
+from django.core.management import call_command
 from django.urls import reverse
 from rest_framework import status
 from rest_framework.test import APITestCase, APIClient
@@ -27,6 +30,7 @@ from .models import (
     Notification,
 )
 from .birthday_events import add_months
+from .dates import today_for_person
 
 User = get_user_model()
 
@@ -280,6 +284,19 @@ class ConnectionAPITests(APITestCase):
         conn.refresh_from_db()
         self.assertEqual(conn.status, Connection.DECLINED)
 
+    def test_recreate_after_decline_reopens_request(self):
+        Connection.objects.create(
+            owner=self.alice_person, target=self.bob_person, status=Connection.DECLINED
+        )
+        self.client.force_authenticate(self.alice_user)
+        resp = self.client.post(
+            self.connection_list_url, {"target_person_id": self.bob_person.id}, format="json"
+        )
+        self.assertEqual(resp.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(Connection.objects.count(), 1)
+        conn = Connection.objects.get()
+        self.assertEqual(conn.status, Connection.PENDING)
+
     def test_cannot_patch_status_to_accepted(self):
         """Status changes must go through accept/decline — not a raw PATCH."""
         conn = Connection.objects.create(
@@ -497,6 +514,27 @@ class DashboardAPITests(APITestCase):
         self.assertNotIn("Outside Past Year", returned_titles)
         self.assertNotIn("Outside Future Year", returned_titles)
 
+    def test_dashboard_keeps_event_that_overlaps_the_window(self):
+        today = date.today()
+        Event.objects.create(
+            user=self.user,
+            start_date=today - timedelta(days=400),
+            end_date=today - timedelta(days=1),
+            type=Event.GENERAL,
+            title="Overlaps Window",
+        )
+        Event.objects.create(
+            user=self.user,
+            start_date=today - timedelta(days=400),
+            end_date=today - timedelta(days=370),
+            type=Event.GENERAL,
+            title="Ended Before Window",
+        )
+        resp = self.client.get(self.dashboard_url)
+        returned_titles = {e["title"] for e in resp.data["events"]}
+        self.assertIn("Overlaps Window", returned_titles)
+        self.assertNotIn("Ended Before Window", returned_titles)
+
     def test_dashboard_notifications_order(self):
         Notification.objects.create(
             user=self.user,
@@ -617,7 +655,9 @@ class EventAPITests(APITestCase):
         )
 
         Connection.objects.create(owner=self.person, target=past_person, status=Connection.ACCEPTED)
+        Connection.objects.create(owner=past_person, target=self.person, status=Connection.ACCEPTED)
         Connection.objects.create(owner=self.person, target=upcoming_person, status=Connection.ACCEPTED)
+        Connection.objects.create(owner=upcoming_person, target=self.person, status=Connection.ACCEPTED)
 
         resp = self.client.get(self.event_list_url)
         self.assertEqual(resp.status_code, status.HTTP_200_OK)
@@ -652,7 +692,9 @@ class EventAPITests(APITestCase):
         )
 
         Connection.objects.create(owner=self.person, target=past_boundary_person, status=Connection.ACCEPTED)
+        Connection.objects.create(owner=past_boundary_person, target=self.person, status=Connection.ACCEPTED)
         Connection.objects.create(owner=self.person, target=upcoming_boundary_person, status=Connection.ACCEPTED)
+        Connection.objects.create(owner=upcoming_boundary_person, target=self.person, status=Connection.ACCEPTED)
 
         resp = self.client.get(self.event_list_url)
         self.assertEqual(resp.status_code, status.HTTP_200_OK)
@@ -675,6 +717,7 @@ class EventAPITests(APITestCase):
             birthday=date(1992, target_day.month, target_day.day),
         )
         Connection.objects.create(owner=self.person, target=birthday_person, status=Connection.ACCEPTED)
+        Connection.objects.create(owner=birthday_person, target=self.person, status=Connection.ACCEPTED)
 
         list_resp = self.client.get(self.event_list_url)
         self.assertEqual(list_resp.status_code, status.HTTP_200_OK)
@@ -1102,3 +1145,73 @@ class EmailVerificationFlowTests(APITestCase):
         body = verify_resp.json()
         self.assertFalse(body.get("success", False))
         self.assertNotIn("tokens", body)
+
+
+class ClientTimezoneTests(APITestCase):
+    def test_header_is_stored_and_used_for_today(self):
+        user, person = create_user_with_person("tz@example.com")
+        self.client.force_authenticate(user)
+        resp = self.client.get(reverse("dashboard"), HTTP_X_CLIENT_TIMEZONE="America/New_York")
+        self.assertEqual(resp.status_code, status.HTTP_200_OK)
+        user.account.refresh_from_db()
+        self.assertEqual(user.account.timezone, "America/New_York")
+        person.account.refresh_from_db()
+
+        # 02:00 UTC is still the previous evening in New York.
+        fixed = datetime(2026, 12, 11, 2, 0, tzinfo=ZoneInfo("UTC"))
+        with mock.patch("accounts.dates.datetime") as dt:
+            dt.now.side_effect = lambda tz: fixed.astimezone(tz)
+            self.assertEqual(today_for_person(person), date(2026, 12, 10))
+
+        self.client.get(reverse("dashboard"), HTTP_X_CLIENT_TIMEZONE="Not/AZone")
+        user.account.refresh_from_db()
+        self.assertEqual(user.account.timezone, "America/New_York")
+
+
+class NotificationCommandTests(APITestCase):
+    def test_command_creates_one_reminder_and_drops_orphans(self):
+        user, person = create_user_with_person("nudge@example.com")
+        _, friend = create_user_with_person("friend@example.com", first_name="Sam")
+        _, stranger = create_user_with_person("stranger@example.com")
+        today = today_for_person(person)
+        Connection.objects.create(
+            owner=person,
+            target=friend,
+            status=Connection.ACCEPTED,
+            last_contact_date=today - timedelta(days=10),
+            no_contact_threshold=5,
+        )
+        Notification.objects.create(
+            user=user,
+            type=Notification.NO_CONTACT,
+            message="stale",
+            person=stranger,
+            date=today,
+        )
+        Event.objects.create(
+            user=user,
+            start_date=today + timedelta(days=3),
+            type=Event.GENERAL,
+            title="Lunch",
+        )
+
+        call_command("generate_no_contact_notifications")
+
+        self.assertFalse(Notification.objects.filter(user=user, person=stranger).exists())
+        self.assertEqual(
+            Notification.objects.filter(
+                user=user, person=friend, type=Notification.NO_CONTACT
+            ).count(),
+            1,
+        )
+        self.assertEqual(
+            Notification.objects.filter(user=user, type=Notification.UPCOMING_EVENT).count(),
+            1,
+        )
+        call_command("generate_no_contact_notifications")
+        self.assertEqual(
+            Notification.objects.filter(
+                user=user, person=friend, type=Notification.NO_CONTACT
+            ).count(),
+            1,
+        )

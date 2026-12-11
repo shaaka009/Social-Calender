@@ -12,6 +12,7 @@ from rest_framework import status
 from rest_framework.test import APITestCase
 from rest_framework_simplejwt.tokens import RefreshToken
 
+from .birthday_events import add_months
 from .image_utils import MAX_IMAGE_UPLOAD_BYTES
 from .models import Account, Connection, Interaction, Person, Tag
 
@@ -126,6 +127,30 @@ class PersonVisibilityTests(PrivacyTestBase):
         self.assertEqual(target["extra_contacts"], [{"type": "Twitter", "value": "@bob"}])
         self.assertEqual(resp.data["effective_organization"], "Bob Org")
         self.assertNotIn("bob@example.com", str(resp.data))
+
+    def test_mutual_birthday_uses_contact_email(self):
+        upcoming = add_months(date.today(), 1)
+        self.bob.birthday = date(1991, upcoming.month, upcoming.day)
+        self.bob.save(update_fields=["birthday"])
+        Connection.objects.create(owner=self.alice, target=self.bob, status=Connection.ACCEPTED)
+        Connection.objects.create(owner=self.bob, target=self.alice, status=Connection.ACCEPTED)
+        self.auth(self.alice_user)
+        resp = self.client.get(reverse("event-list"))
+        birthday = next(
+            e for e in resp.data if e.get("is_virtual") and e.get("person_id") == self.bob.id
+        )
+        self.assertEqual(birthday["people"][0]["email"], "bob.public@example.com")
+        self.assertNotIn("bob@example.com", str(birthday))
+
+    def test_one_sided_accepted_has_no_birthday_event(self):
+        upcoming = add_months(date.today(), 1)
+        self.bob.birthday = date(1991, upcoming.month, upcoming.day)
+        self.bob.save(update_fields=["birthday"])
+        Connection.objects.create(owner=self.alice, target=self.bob, status=Connection.ACCEPTED)
+        self.auth(self.alice_user)
+        resp = self.client.get(reverse("event-list"))
+        virtual_people = [e.get("person_id") for e in resp.data if e.get("is_virtual")]
+        self.assertNotIn(self.bob.id, virtual_people)
 
     def test_blank_contact_email_does_not_fall_back_to_login_email(self):
         self.bob.contact_email = ""

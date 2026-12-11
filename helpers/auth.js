@@ -4,22 +4,38 @@ import { Platform } from 'react-native';
 const ACCESS_TOKEN_KEY = 'auth_access_token';
 const REFRESH_TOKEN_KEY = 'auth_refresh_token';
 
-// SecureStore works on iOS/Android; for web we fall back to in-memory (or localStorage).
+// SecureStore works on iOS/Android. Web uses localStorage so a reload keeps the session.
 const isNative = Platform.OS === 'ios' || Platform.OS === 'android';
 
-// In-memory fallback for web (or environments where SecureStore isn't available)
+// Used only when localStorage is missing (tests, or a render with no window).
 const _mem = {};
+
+function _browserStorage() {
+  try {
+    if (typeof localStorage !== 'undefined') return localStorage;
+  } catch {
+    // Private mode or a non-browser runtime.
+  }
+  return null;
+}
 
 async function _get(key) {
   if (isNative) {
     return SecureStore.getItemAsync(key);
   }
+  const store = _browserStorage();
+  if (store) return store.getItem(key);
   return _mem[key] ?? null;
 }
 
 async function _set(key, value) {
   if (isNative) {
     return SecureStore.setItemAsync(key, value);
+  }
+  const store = _browserStorage();
+  if (store) {
+    store.setItem(key, value);
+    return;
   }
   _mem[key] = value;
 }
@@ -28,6 +44,8 @@ async function _del(key) {
   if (isNative) {
     return SecureStore.deleteItemAsync(key);
   }
+  const store = _browserStorage();
+  if (store) store.removeItem(key);
   delete _mem[key];
 }
 

@@ -4,9 +4,9 @@ import calendar
 from datetime import date
 from typing import Dict, Iterable, List
 
-from django.utils import timezone
-
+from .dates import today_for_person
 from .models import Connection, Person
+from .serializers import PersonSerializer, can_view_person_details
 
 
 def add_months(value: date, months: int) -> date:
@@ -41,51 +41,35 @@ def _birthday_occurrences_around_today(birthday: date, today: date) -> tuple[dat
     return last_occurrence, next_occurrence
 
 
-def _person_payload(person: Person) -> Dict:
-    return {
-        "id": person.id,
-        "first_name": person.first_name,
-        "last_name": person.last_name,
-        "email": person.email,
-        "phone": person.phone,
-        "organization": person.organization,
-        "location": person.location,
-        "birthday": person.birthday.isoformat() if person.birthday else None,
-        "extra_contacts": person.extra_contacts,
-        "is_app_user": person.is_app_user,
-        "profile_picture_url": None,
-    }
+def _display_name(person_data: Dict, person_id: int) -> str:
+    full_name = f"{person_data.get('first_name') or ''} {person_data.get('last_name') or ''}".strip()
+    # email here is the shared contact email (or blank), never the login email.
+    return full_name or person_data.get("email") or f"Person {person_id}"
 
 
-def _display_name(person: Person) -> str:
-    full_name = f"{person.first_name or ''} {person.last_name or ''}".strip()
-    return full_name or person.email or f"Person {person.id}"
-
-
-def _birthday_title(person: Person) -> str:
-    name = _display_name(person)
+def _birthday_title(name: str) -> str:
     if name.endswith("s"):
         return f"{name}' Birthday"
     return f"{name}'s Birthday"
 
 
-def _build_virtual_birthday_event(person: Person, occurrence: date, source_today: date) -> Dict:
-    turning_age = None
-    if person.birthday:
+def _build_virtual_birthday_event(person: Person, occurrence: date, source_today: date, person_data: Dict) -> Dict:
+    name = _display_name(person_data, person.id)
+    title = _birthday_title(name)
+    display_title = title
+    # Age is private when the birthday itself is private.
+    if person_data.get("details_visible") and person.birthday:
         turning_age = occurrence.year - person.birthday.year
-
-    display_title = _birthday_title(person)
-    if turning_age is not None and turning_age > 0:
-        display_title = f"{display_title} (turning {turning_age})"
+        if turning_age > 0:
+            display_title = f"{title} (turning {turning_age})"
 
     event_id = f"virtual-birthday-{person.id}-{occurrence.isoformat()}"
-    person_data = _person_payload(person)
     return {
         "id": event_id,
         "start_date": occurrence.isoformat(),
         "end_date": None,
         "type": "birthday",
-        "title": _birthday_title(person),
+        "title": title,
         "display_title": display_title,
         "notes": "",
         "people": [person_data],
@@ -101,7 +85,7 @@ def _build_virtual_birthday_event(person: Person, occurrence: date, source_today
 
 
 def birthday_people_for_user(user_person: Person) -> Iterable[Person]:
-    """People whose birthdays should be visible for this user."""
+    """This user, plus everyone they have accepted."""
     people_by_id: Dict[int, Person] = {user_person.id: user_person}
     accepted_connections = (
         Connection.objects.filter(owner=user_person, status=Connection.ACCEPTED)
@@ -112,16 +96,22 @@ def birthday_people_for_user(user_person: Person) -> Iterable[Person]:
     return people_by_id.values()
 
 
-def build_virtual_birthday_events(user_person: Person, today: date | None = None) -> List[Dict]:
-    """Return birthday events that fall within +/- 6 months of today."""
-    today = today or timezone.localdate()
+def build_virtual_birthday_events(user_person: Person, today: date | None = None, request=None) -> List[Dict]:
+    """Return birthday events that fall within +/- 6 months of today.
+
+    People whose contact details are hidden (a one-sided accept) are skipped.
+    Their birthday date is itself a private field.
+    """
+    today = today or today_for_person(user_person)
     window_start = add_months(today, -6)
     window_end = add_months(today, 6)
+    context = {"request": request}
 
     result: List[Dict] = []
     for person in birthday_people_for_user(user_person):
-        if not person.birthday:
+        if not person.birthday or not can_view_person_details(context, person):
             continue
+        person_data = PersonSerializer(person, context=context).data
 
         last_occurrence, next_occurrence = _birthday_occurrences_around_today(person.birthday, today)
         candidates = [last_occurrence, next_occurrence]
@@ -133,7 +123,7 @@ def build_virtual_birthday_events(user_person: Person, today: date | None = None
             seen_dates.add(occurrence)
 
             if window_start <= occurrence <= window_end:
-                result.append(_build_virtual_birthday_event(person, occurrence, today))
+                result.append(_build_virtual_birthday_event(person, occurrence, today, person_data))
 
     result.sort(key=lambda item: item["start_date"])
     return result

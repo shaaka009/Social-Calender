@@ -32,18 +32,21 @@ const getPrimaryPerson = (event) => {
 };
 
 const getBirthdayAge = (event, person) => {
+  if (person?.birthday && event?.start_date) {
+    const occurrence = parseDateLocal(event.start_date);
+    const birthDate = parseDateLocal(person.birthday);
+    if (occurrence && birthDate && !birthDate.noYear) {
+      const age = occurrence.getFullYear() - birthDate.getFullYear();
+      if (Number.isFinite(age) && age > 0) return age;
+    }
+  }
+
   const turningMatch = String(event?.display_title || '').match(/turning\s+(\d+)/i);
   if (turningMatch?.[1]) {
     const parsedAge = Number(turningMatch[1]);
     if (Number.isFinite(parsedAge) && parsedAge > 0) return parsedAge;
   }
-
-  if (!person?.birthday || !event?.start_date) return null;
-  const occurrence = parseDateLocal(event.start_date);
-  const birthDate = parseDateLocal(person.birthday);
-  if (!occurrence || !birthDate) return null;
-  const age = occurrence.getFullYear() - birthDate.getFullYear();
-  return Number.isFinite(age) && age > 0 ? age : null;
+  return null;
 };
 
 const getOrdinalSuffix = (value) => {

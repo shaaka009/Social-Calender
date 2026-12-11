@@ -40,7 +40,7 @@ from .throttles import (
     SigninEmailRateThrottle,
     SigninRateThrottle,
 )
-from datetime import date, timedelta
+from datetime import timedelta
 from django.views.decorators.http import require_http_methods
 
 # New imports for DRF class-based view
@@ -57,6 +57,7 @@ from .serializers import (
 )
 from .models import Connection, Interaction, Person, Account, Event, Tag
 from .birthday_events import build_virtual_birthday_events
+from .dates import today_for_request
 
 from .forms import UserRegistrationForm
 
@@ -69,11 +70,16 @@ logger = logging.getLogger(__name__)
 
 def _tokens_for_user(user):
     """Return access + refresh token pair for a given user."""
-    refresh = RefreshToken.for_user(user)
-    return {
-        'access': str(refresh.access_token),
-        'refresh': str(refresh),
-    }
+    try:
+        refresh = RefreshToken.for_user(user)
+        return {
+            'access': str(refresh.access_token),
+            'refresh': str(refresh),
+        }
+    except Exception:
+        # Common prod cause: token_blacklist tables missing after a partial deploy.
+        logger.exception("Failed to mint JWT for user_id=%s", getattr(user, "pk", None))
+        raise
 
 
 def _revoke_all_refresh_tokens(user):
@@ -294,13 +300,24 @@ def signin(request):
             status=400,
         )
 
+    email = email.strip()
+    # Match client lowercasing; store/lookup is case-sensitive on some DBs.
+    email_lookup = email.lower()
+
     # Try authenticating with the provided value as both username and email
     user = authenticate(username=email, password=password)  # Try direct username auth
+    if user is None and email_lookup != email:
+        user = authenticate(username=email_lookup, password=password)
 
     if user is None:
         # If username auth failed, try to find user by email
+        User = get_user_model()
+        user_obj = None
         try:
-            user_obj = get_user_model().objects.get(email=email)
+            user_obj = User.objects.get(email__iexact=email)
+        except (User.DoesNotExist, User.MultipleObjectsReturned):
+            user_obj = None
+        if user_obj is not None:
             if user_obj.check_password(password) and not user_obj.is_active:
                 return Response(
                     {
@@ -311,19 +328,27 @@ def signin(request):
                     status=403,
                 )
             user = authenticate(username=user_obj.username, password=password)
-        except (get_user_model().DoesNotExist, get_user_model().MultipleObjectsReturned):
-            user = None
 
     if user is None:
         return Response(
             {"success": False, "message": "Invalid username/email or password"},
             status=401,
         )
+    try:
+        tokens = _tokens_for_user(user)
+    except Exception:
+        return Response(
+            {
+                "success": False,
+                "message": "Login temporarily unavailable. Please try again shortly.",
+            },
+            status=503,
+        )
     return Response(
         {
             "success": True,
             "message": "Login successful!",
-            "tokens": _tokens_for_user(user),
+            "tokens": tokens,
             "user": {
                 "id": user.id,
                 "email": user.email,
@@ -717,103 +742,23 @@ def password_reset_confirm(request, uid, token):
 class DashboardAPIView(APIView):
     permission_classes = [IsAuthenticated]
 
-    # -----------------------------------------------------------------
-    # Lightweight per-user notification refresh.  We keep a simple
-    # in-memory dict so that repeated fast refreshes (pull-to-refresh,
-    # tab switching) don't rescan on every request.  The worst case is
-    # that after a deploy / restart, the first request per user does a
-    # scan — which is fine.
-    # -----------------------------------------------------------------
-    _last_notif_refresh = {}  # {user_id: datetime}
-
-    def _refresh_notifications(self, request):
-        """Update no-contact + upcoming-event notifications for current user only."""
-        from .models import Notification
-        from django.utils import timezone
-        import datetime as _dt
-
-        user = request.user
-        user_person = get_or_create_person_for_user(user)
-        now = timezone.now()
-
-        # Throttle: skip if we refreshed for this user in the last 60 min
-        last = self._last_notif_refresh.get(user.id)
-        if last and (now - last) < _dt.timedelta(hours=1):
-            return
-        self._last_notif_refresh[user.id] = now
-
-        today = timezone.localdate()
-
-        # --- No-contact notifications (scoped to THIS user's connections) ---
-        connections = Connection.objects.filter(
-            owner=user_person,
-            status=Connection.ACCEPTED,
-            last_contact_date__isnull=False,
-        ).select_related('target')
-
-        for conn in connections:
-            days_since = (today - conn.last_contact_date).days
-            threshold = conn.no_contact_threshold
-            if threshold is None:
-                Notification.objects.filter(user=user, type=Notification.NO_CONTACT, person=conn.target).delete()
-                continue
-            if days_since >= threshold:
-                existing = Notification.objects.filter(user=user, type=Notification.NO_CONTACT, person=conn.target)
-                if not existing.exists():
-                    Notification.objects.create(
-                        user=user,
-                        type=Notification.NO_CONTACT,
-                        person=conn.target,
-                        message=f"You haven't talked to {conn.target.first_name or 'them'} in {days_since} {'day' if days_since == 1 else 'days'} – reach out!",
-                        date=conn.last_contact_date,
-                    )
-                elif existing.count() > 1:
-                    keep = existing.order_by('-created_at').first()
-                    existing.exclude(id=keep.id).delete()
-            else:
-                Notification.objects.filter(user=user, type=Notification.NO_CONTACT, person=conn.target).delete()
-
-        # --- Upcoming-event notifications (7 days out) ---
-        Notification.objects.filter(
-            user=user,
-            type=Notification.UPCOMING_EVENT,
-            event__start_date__lt=today - timedelta(days=1),
-        ).delete()
-
-        upcoming_events = Event.objects.filter(
-            user=user,
-            start_date__gte=today,
-            start_date__lte=today + timedelta(days=7),
-        )
-        for event in upcoming_events:
-            if not Notification.objects.filter(user=user, type=Notification.UPCOMING_EVENT, event=event).exists():
-                days_until = (event.start_date - today).days
-                Notification.objects.create(
-                    user=user,
-                    type=Notification.UPCOMING_EVENT,
-                    message=f"{event.title} is in {days_until} {'day' if days_until == 1 else 'days'}",
-                    event=event,
-                    date=event.start_date,
-                )
-
     def get(self, request):
         user_person = get_or_create_person_for_user(request.user)
-        today = timezone.localdate()
-        start_date = today - timedelta(days=365)
-        end_date = today + timedelta(days=365)
+        today = today_for_request(request)
+        window_start = today - timedelta(days=365)
+        window_end = today + timedelta(days=365)
 
-        persisted_events = Event.objects.filter(
-            user=request.user,
-            start_date__gte=start_date,
-            start_date__lte=end_date,
+        # Keep a trip that started before the window if it is still going.
+        persisted_events = Event.objects.filter(user=request.user).filter(
+            Q(end_date__gte=window_start, start_date__lte=window_end)
+            | Q(end_date__isnull=True, start_date__gte=window_start, start_date__lte=window_end)
         ).order_by('start_date')
         serialized_events = EventSerializer(persisted_events, many=True, context={'request': request}).data
-        birthday_events = build_virtual_birthday_events(user_person=user_person, today=today)
+        birthday_events = build_virtual_birthday_events(
+            user_person=user_person, today=today, request=request
+        )
         events = list(serialized_events) + birthday_events
         events.sort(key=lambda item: (item.get("start_date") or "", str(item.get("id"))))
-
-        # Refresh notifications (scoped + throttled)
-        self._refresh_notifications(request)
 
         notifications = request.user.notifications.order_by('-created_at')[:10]
 
@@ -1004,7 +949,10 @@ class EventViewSet(viewsets.ModelViewSet):
         serialized_events = self.get_serializer(queryset, many=True).data
 
         user_person = get_or_create_person_for_user(request.user)
-        birthday_events = build_virtual_birthday_events(user_person=user_person, today=timezone.localdate())
+        today = today_for_request(request)
+        birthday_events = build_virtual_birthday_events(
+            user_person=user_person, today=today, request=request
+        )
 
         merged_events = list(serialized_events) + birthday_events
         merged_events.sort(key=lambda item: (item.get("start_date") or "", str(item.get("id"))))

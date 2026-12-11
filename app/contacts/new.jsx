@@ -241,7 +241,7 @@ const AddContactScreen = () => {
             {`${user.first_name || ''} ${user.last_name || ''}`.trim()}
           </Text>
 
-          {status === 'none' && (
+          {(status === 'none' || status === 'declined') && (
             <CustomButton
               title="Add"
               icon="person-add-outline"

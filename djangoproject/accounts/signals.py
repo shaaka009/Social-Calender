@@ -1,8 +1,8 @@
 from django.db.models.signals import post_save
 from django.dispatch import receiver
 from django.contrib.auth import get_user_model
-from django.utils import timezone
 
+from .dates import today_for_person
 from .models import Account, Interaction, Notification, Connection
 
 User = get_user_model()
@@ -40,14 +40,13 @@ def check_no_contact_notification_after_interaction(sender, instance, created, *
     be cleaned up.
     """
     # Check both directions (actor -> target and target -> actor)
-    today = timezone.localdate()
-    
     for person_a, person_b in ((instance.actor, instance.target), (instance.target, instance.actor)):
         # Get the connection
         conn = Connection.objects.filter(owner=person_a, target=person_b).first()
         if not conn or not hasattr(person_a, 'account'):
             continue
-        
+
+        today = today_for_person(person_a)
         # If threshold is set and we're now under it, remove the notification
         if conn.no_contact_threshold is not None and conn.last_contact_date:
             days_since = (today - conn.last_contact_date).days
