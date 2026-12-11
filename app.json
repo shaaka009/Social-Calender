@@ -12,7 +12,7 @@
     ],
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "com.socialcalendar.app",
+      "bundleIdentifier": "com.joinsocial.calendar",
       "buildNumber": "1",
       "infoPlist": {
         "LSApplicationQueriesSchemes": [

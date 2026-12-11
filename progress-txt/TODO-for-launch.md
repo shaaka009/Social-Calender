@@ -36,7 +36,7 @@ Concrete env values to use:
 | `EXPO_PUBLIC_API_URL` | `https://api.join-social.com` |
 | `PASSWORD_RESET_APP_SCHEME` | `socialcalendar` (already the default; leave as-is) |
 
-**Branding note (decision, not a blocker):** app name is "Social Calendar", URL scheme is `socialcalendar`, bundle id is `com.socialcalendar.app`, but the domain is "join-social". The scheme/bundle do NOT need to match the domain, and changing the bundle id later is painful — leave them. Just decide intentionally what the App Store display name and landing-page branding should be.
+**App Store Connect (iOS), recorded 2026-12-11:** name `Join Social Calendar`, primary language English (U.S.), bundle ID `com.joinsocial.calendar`, SKU `socialcalendar`, user access Full Access. `Social Calendar` and `com.socialcalendar.app` were already taken. The name under the phone icon stays `Social Calendar`. Android package stays `com.socialcalendar.app`. Numeric Apple ID is `6845911558`. Team ID is `P6R3GJTPJM`. Apple account email is `akaash2003@gmail.com`.
 
 ---
 
@@ -141,7 +141,7 @@ in `settings.py` — local dev still uses the filesystem. Remaining setup:
 
 ### Phase 3 — Deep links (password-reset emails open the app)
 
-- [ ] Host `https://join-social.com/.well-known/apple-app-site-association` (JSON, `appID` = `<TeamID>.com.socialcalendar.app`, served as `application/json`, no extension)
+- [ ] Host `https://join-social.com/.well-known/apple-app-site-association` (JSON, `appID` = `P6R3GJTPJM.com.joinsocial.calendar`, served as `application/json`, no extension)
 - [ ] Host `https://join-social.com/.well-known/assetlinks.json` (Android, package `com.socialcalendar.app` + SHA-256 cert fingerprint from EAS)
 - [ ] Add to `app.json` iOS: `"associatedDomains": ["applinks:join-social.com"]`
 - [ ] Add to `app.json` Android `intentFilters`: an `autoVerify` https filter for `join-social.com` (in addition to the existing `socialcalendar` scheme)
@@ -152,8 +152,9 @@ in `settings.py` — local dev still uses the filesystem. Remaining setup:
 - [x] Write + host **privacy policy** at `https://join-social.com/privacy`
 - [x] Create **support** page at `https://join-social.com/support` (Email Routing for `support@` optional)
 - [x] Host **terms** at `https://join-social.com/terms`
-- [ ] Create Apple Developer account + App Store Connect app record (get Team ID + ASC App ID)
-- [ ] Fill `eas.json` submit section with real `appleId`, `ascAppId`, `appleTeamId`
+- [x] Create the App Store Connect app `Join Social Calendar` (`com.joinsocial.calendar`, SKU `socialcalendar`, English U.S., Full Access)
+- [x] Record Team ID `P6R3GJTPJM` and numeric Apple ID `6845911558` in `eas.json`
+- [x] Fill `eas.json` `appleId` with `akaash2003@gmail.com`
 
 ### Phase 5 — Build, test, submit
 
