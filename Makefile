@@ -11,7 +11,7 @@ GREEN = \033[0;32m
 YELLOW = \033[0;33m
 NC = \033[0m # No Color
 
-.PHONY: help install run-backend run-frontend setup-backend setup-frontend clean test test-backend test-frontend
+.PHONY: help install run-backend run-frontend run-ops setup-backend setup-frontend clean test test-backend test-frontend
 
 # Default target
 help:
@@ -21,6 +21,7 @@ help:
 	@echo "$(GREEN)make setup-frontend$(NC) - Install frontend dependencies"
 	@echo "$(GREEN)make run-backend$(NC)    - Start Django development server"
 	@echo "$(GREEN)make run-frontend$(NC)   - Start Expo development server"
+	@echo "$(GREEN)make run-ops$(NC)        - Start the local ops console (http://127.0.0.1:8765)"
 	@echo "$(GREEN)make test$(NC)           - Run all tests (backend + frontend)"
 	@echo "$(GREEN)make test-backend$(NC)   - Run Django backend tests"
 	@echo "$(GREEN)make test-frontend$(NC)  - Run frontend tests"
@@ -52,6 +53,11 @@ run-backend:
 run-frontend:
 	@echo "$(CYAN)Starting Expo development server...$(NC)"
 	$(NPM) run start
+
+# Local operator console. Loads OPS_RENDER_DATABASE_URL from .env itself.
+run-ops:
+	@echo "$(CYAN)Starting ops console...$(NC)"
+	$(PYTHON_VENV) ops-console/server.py
 
 # Clean up
 clean:
