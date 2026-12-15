@@ -5,6 +5,7 @@ import * as Location from "expo-location";
 import { useRouter } from "expo-router";
 import React from "react";
 import { FlatList, Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, useWindowDimensions, View } from "react-native";
+import CustomButton from "../../components/CustomButton";
 import IconButton from "../../components/IconButton";
 import ScreenHeader from "../../components/ScreenHeader";
 import ScreenState from "../../components/ScreenState";
@@ -167,18 +168,11 @@ const ProfileScreen = () => {
           title="Profile"
           showBack={false}
           right={
-            <>
-              <IconButton
-                name="settings-outline"
-                onPress={() => router.push("/profile/settings")}
-                accessibilityLabel="Settings"
-              />
-              <IconButton
-                name="pencil"
-                onPress={() => router.push("/profile/edit")}
-                accessibilityLabel="Edit profile"
-              />
-            </>
+            <IconButton
+              name="settings-outline"
+              onPress={() => router.push("/profile/settings")}
+              accessibilityLabel="Settings"
+            />
           }
         />
 
@@ -227,6 +221,21 @@ const ProfileScreen = () => {
               ))}
             </View>
           </View>
+        </View>
+
+        <View style={styles.actionRow}>
+          <CustomButton
+            title="Edit profile"
+            variant="secondary"
+            onPress={() => router.push("/profile/edit")}
+            style={styles.actionButton}
+          />
+          {/* shortcut: no share action yet, wire onPress when profile sharing ships */}
+          <CustomButton
+            title="Share profile"
+            variant="secondary"
+            style={styles.actionButton}
+          />
         </View>
 
         <View style={styles.organizeSection}>
@@ -411,6 +420,16 @@ const styles = StyleSheet.create({
   nameValue: {
     ...theme.typography.title,
     color: theme.colors.text,
+  },
+  actionRow: {
+    flexDirection: "row",
+    gap: spacing.sm,
+    marginHorizontal: screenPadding,
+    marginBottom: spacing.md,
+  },
+  actionButton: {
+    flex: 1,
+    backgroundColor: theme.colors.gray,
   },
   organizeSection: {
     backgroundColor: theme.colors.card,
