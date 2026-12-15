@@ -170,7 +170,8 @@ const AnimatedTagFilterChip = ({
     isSelected && HEX_COLOR.test(backgroundColor || "") ? readableTextOn(backgroundColor) : textColor;
 
   const handleAccessibilityAction = (event) => {
-    if (event.nativeEvent.actionName === "longpress") onLongPressEdit?.();
+    const action = event.nativeEvent.actionName;
+    if (action === "edit" || action === "longpress") onLongPressEdit?.();
   };
 
   return (
@@ -185,10 +186,14 @@ const AnimatedTagFilterChip = ({
       accessibilityLabel={label}
       accessibilityState={{ selected: isSelected }}
       accessibilityHint={onLongPressEdit ? "Long press to edit" : undefined}
-      accessibilityActions={onLongPressEdit ? [{ name: "longpress", label: "Edit tag" }] : undefined}
+      accessibilityActions={
+        onLongPressEdit ? [{ name: "edit", label: "Edit tag" }] : undefined
+      }
       onAccessibilityAction={onLongPressEdit ? handleAccessibilityAction : undefined}
     >
       <Animated.View
+        accessible={false}
+        importantForAccessibility="no-hide-descendants"
         style={[
           styles.tagButton,
           {
@@ -198,7 +203,9 @@ const AnimatedTagFilterChip = ({
           animatedStyle,
         ]}
       >
-        <Text style={[styles.tagText, { color: resolvedTextColor }]}>{` ${label} `}</Text>
+        <Text style={[styles.tagText, { color: resolvedTextColor }]} accessible={false}>
+          {` ${label} `}
+        </Text>
       </Animated.View>
     </Pressable>
   );

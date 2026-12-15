@@ -22,8 +22,10 @@ const TagFormFields = ({
   colorOptions = TAG_COLOR_OPTIONS,
 }) => {
   return (
-    <View>
-      <Text style={styles.label}>Name</Text>
+    <View accessible={false}>
+      <Text style={styles.label} accessible={false}>
+        Name
+      </Text>
       <TextInput
         style={styles.input}
         placeholder="Tag name"
@@ -31,17 +33,27 @@ const TagFormFields = ({
         value={name}
         onChangeText={onChangeName}
         autoCapitalize="sentences"
+        accessible
         accessibilityLabel="Tag name"
+        accessibilityHint="Enter a name for this tag"
         {...textInputKeyboardProps()}
       />
-      <Text style={[styles.label, styles.labelSpacing]}>Color</Text>
-      <View style={styles.colorsRow}>
+      <Text style={[styles.label, styles.labelSpacing]} accessible={false}>
+        Color
+      </Text>
+      <View
+        style={styles.colorsRow}
+        accessible={false}
+        accessibilityRole="radiogroup"
+        accessibilityLabel="Tag color"
+      >
         {colorOptions.map((c) => (
           <Pressable
             key={c}
             style={[styles.colorDot, { backgroundColor: c }, color === c && styles.colorDotSelected]}
             onPress={() => onSelectColor(c)}
             hitSlop={6}
+            accessible
             accessibilityRole="radio"
             accessibilityLabel={COLOR_NAMES[c] || c}
             accessibilityState={{ selected: color === c, checked: color === c }}

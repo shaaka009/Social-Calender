@@ -364,8 +364,14 @@ const ProfileScreen = () => {
         animationType="fade"
         onRequestClose={() => setShowContactEmailInfo(false)}
       >
-        <Pressable style={styles.modalOverlay} onPress={() => setShowContactEmailInfo(false)}>
-          <Pressable style={styles.modalCard} onPress={() => {}}>
+        <View style={styles.modalOverlay} accessibilityViewIsModal>
+          <Pressable
+            style={StyleSheet.absoluteFillObject}
+            onPress={() => setShowContactEmailInfo(false)}
+            accessibilityRole="button"
+            accessibilityLabel="Dismiss"
+          />
+          <View style={styles.modalCard} accessibilityRole="summary">
             <Text style={styles.modalTitle} accessibilityRole="header">Contact email</Text>
             <Text style={styles.modalBody}>
               This email is visible to your contacts. By default it is your sign-in email. Changing it does not affect how you sign in.
@@ -374,11 +380,12 @@ const ProfileScreen = () => {
               style={styles.modalCloseButton}
               onPress={() => setShowContactEmailInfo(false)}
               accessibilityRole="button"
+              accessibilityLabel="Got it"
             >
-              <Text style={styles.modalCloseText}>Got it</Text>
+              <Text style={styles.modalCloseText} accessible={false}>Got it</Text>
             </Pressable>
-          </Pressable>
-        </Pressable>
+          </View>
+        </View>
       </Modal>
     </ScreenWrapper>
   );

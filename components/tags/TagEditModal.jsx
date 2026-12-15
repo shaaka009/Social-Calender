@@ -100,8 +100,20 @@ const TagEditModal = ({ visible, tag, onClose, onAfterChange }) => {
 
   return (
     <Modal visible={visible} transparent animationType="none" onRequestClose={onClose}>
-      <View style={styles.backdrop}>
-        <Animated.View style={[styles.card, cardAnimatedStyle]}>
+      {/*
+        Dismiss control is a sibling under the card (not a wrapping Pressable) so
+        iOS exposes Name / colors / Delete / Cancel / Save instead of one Close node.
+      */}
+      <View style={styles.backdrop} accessibilityViewIsModal>
+        <Pressable
+          style={StyleSheet.absoluteFillObject}
+          onPress={onClose}
+          disabled={busy}
+          accessibilityRole="button"
+          accessibilityLabel="Dismiss"
+          accessibilityState={{ disabled: busy }}
+        />
+        <Animated.View style={[styles.card, cardAnimatedStyle]} accessibilityRole="summary">
           <Text style={styles.title} accessibilityRole="header">
             Edit tag
           </Text>
@@ -120,30 +132,37 @@ const TagEditModal = ({ visible, tag, onClose, onAfterChange }) => {
             accessibilityLabel="Delete tag"
             accessibilityState={{ disabled: busy }}
           >
-            <Text style={styles.deleteText}>Delete tag</Text>
+            <Text style={styles.deleteText} accessible={false}>
+              Delete tag
+            </Text>
           </Pressable>
-          <View style={styles.actions}>
+          <View style={styles.actions} accessibilityRole="toolbar">
             <Pressable
               style={[styles.actionBtn, busy && styles.btnDisabled]}
               onPress={onClose}
               disabled={busy}
               accessibilityRole="button"
+              accessibilityLabel="Cancel"
               accessibilityState={{ disabled: busy }}
             >
-              <Text style={styles.cancelText}>Cancel</Text>
+              <Text style={styles.cancelText} accessible={false}>
+                Cancel
+              </Text>
             </Pressable>
             <Pressable
               style={[styles.actionBtn, !busy && !canSave && styles.btnDisabled]}
               onPress={handleSave}
               disabled={busy || !canSave}
               accessibilityRole="button"
-              accessibilityLabel="Save"
+              accessibilityLabel={busy ? "Saving" : "Save"}
               accessibilityState={{ disabled: busy || !canSave, busy }}
             >
               {busy ? (
                 <ActivityIndicator size="small" color={theme.colors.primaryDark} />
               ) : (
-                <Text style={styles.saveText}>Save</Text>
+                <Text style={styles.saveText} accessible={false}>
+                  Save
+                </Text>
               )}
             </Pressable>
           </View>

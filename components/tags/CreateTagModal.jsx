@@ -40,20 +40,33 @@ const CreateTagModal = ({ visible, onClose, onCreated }) => {
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Close">
-        <Pressable style={styles.card} onPress={() => {}} accessible={false}>
+      {/*
+        Keep dismiss as a sibling under the card (not a parent Pressable).
+        A labeled parent Pressable collapses children into a single "Close" node on iOS.
+      */}
+      <View style={styles.backdrop} accessibilityViewIsModal>
+        <Pressable
+          style={StyleSheet.absoluteFillObject}
+          onPress={onClose}
+          accessibilityRole="button"
+          accessibilityLabel="Dismiss"
+        />
+        <View style={styles.card} accessibilityRole="summary">
           <Text style={styles.title} accessibilityRole="header">
             Create Tag
           </Text>
           <TagFormFields name={name} color={color} onChangeName={setName} onSelectColor={setColor} />
-          <View style={styles.actions}>
+          <View style={styles.actions} accessibilityRole="toolbar">
             <Pressable
               style={styles.actionButton}
               onPress={onClose}
               hitSlop={8}
               accessibilityRole="button"
+              accessibilityLabel="Cancel"
             >
-              <Text style={styles.cancelText}>Cancel</Text>
+              <Text style={styles.cancelText} accessible={false}>
+                Cancel
+              </Text>
             </Pressable>
             <Pressable
               style={styles.actionButton}
@@ -61,15 +74,19 @@ const CreateTagModal = ({ visible, onClose, onCreated }) => {
               disabled={!canSave}
               hitSlop={8}
               accessibilityRole="button"
-              accessibilityState={{ disabled: !canSave }}
+              accessibilityLabel={isSubmitting ? "Saving" : "Save"}
+              accessibilityState={{ disabled: !canSave, busy: isSubmitting }}
             >
-              <Text style={[styles.saveText, !canSave && styles.disabledText]}>
+              <Text
+                style={[styles.saveText, !canSave && styles.disabledText]}
+                accessible={false}
+              >
                 {isSubmitting ? "Saving…" : "Save"}
               </Text>
             </Pressable>
           </View>
-        </Pressable>
-      </Pressable>
+        </View>
+      </View>
     </Modal>
   );
 };

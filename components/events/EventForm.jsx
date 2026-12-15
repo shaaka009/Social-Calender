@@ -263,7 +263,12 @@ const EventForm = ({ form, setForm, extraPeople }) => {
       </ScrollView>
 
       <Modal visible={typeSheetVisible} animationType="fade" transparent onRequestClose={closeTypeSheet}>
-        <Pressable style={styles.sheetBackdrop} onPress={closeTypeSheet} accessibilityLabel="Close" />
+        <Pressable
+          style={styles.sheetBackdrop}
+          onPress={closeTypeSheet}
+          accessibilityRole="button"
+          accessibilityLabel="Dismiss"
+        />
         <Animated.View style={[styles.sheetContainer, { transform: [{ translateY: sheetAnim }] }]}>
           <View style={styles.sheetHandle} />
           <Text style={styles.sheetTitle} accessibilityRole="header">Event type</Text>
