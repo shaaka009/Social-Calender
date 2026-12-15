@@ -1,6 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { Image } from "expo-image";
-import { router } from "expo-router";
+import { useNavigation } from "expo-router";
 import React from "react";
 import {
   ScrollView,
@@ -12,15 +12,17 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import CustomButton from "../../components/CustomButton";
 import ScreenWrapper from "../../components/ScreenWrapper";
 import { screenPadding, spacing, theme } from "../../constants/theme";
+import { resetToHome } from "../../helpers/resetToHome";
 import { useOneShot } from "../../helpers/useSubmitGuard";
 
 const OnboardingStep3 = () => {
+  const navigation = useNavigation("/");
   const goOnce = useOneShot();
   const insets = useSafeAreaInsets();
 
   // Steps 1 and 2 already saved their answers, so finishing only needs to navigate.
   const handleGetStarted = () => {
-    goOnce(() => router.replace("/(tabs)"));
+    goOnce(() => resetToHome(navigation));
   };
 
   return (

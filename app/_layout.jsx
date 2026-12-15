@@ -50,7 +50,10 @@ export default function Layout() {
           screenOptions={{
             headerShown: false,
           }}
-        />
+        >
+          {/* The tab shell is the app root. Swiping it must not reveal login. */}
+          <Stack.Screen name="(tabs)" options={{ gestureEnabled: false }} />
+        </Stack>
       </RootSiblingParent>
     </QueryClientProvider>
   );

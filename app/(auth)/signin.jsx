@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { router } from "expo-router";
+import { router, useNavigation } from "expo-router";
 import React, { useState } from "react";
 import {
   StyleSheet,
@@ -16,9 +16,11 @@ import { ENDPOINTS } from "../../helpers/api";
 import { storeTokens } from "../../helpers/auth";
 import { parseJsonResponse } from "../../helpers/common";
 import useLoading from "../../helpers/useLoading";
+import { resetToHome } from "../../helpers/resetToHome";
 import { useOneShot } from "../../helpers/useSubmitGuard";
 
 const SignIn = () => {
+  const navigation = useNavigation("/");
   const queryClient = useQueryClient();
   const { isLoading, withLoading } = useLoading();
   const goOnce = useOneShot();
@@ -70,8 +72,8 @@ const SignIn = () => {
         await storeTokens(data.tokens);
         queryClient.clear();
 
-        // Login successful
-        goOnce(() => router.replace("/home"));
+        // Drop welcome and sign-in so Home is the root and cannot swipe back.
+        goOnce(() => resetToHome(navigation));
       } catch (err) {
         setError(err.message || "Invalid email or password");
       }
