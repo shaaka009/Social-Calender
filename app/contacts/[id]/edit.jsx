@@ -99,9 +99,9 @@ const EditContactScreen = () => {
         ...contactPayloadFrom(contactRows),
         no_contact_threshold: threshold,
       };
-      // Remove organization if blank to avoid wiping unintentionally
-      if (!payload.organization?.trim()) delete payload.organization;
-      if (!payload.nickname?.trim()) delete payload.nickname;
+      // Send trimmed strings (including "") so blank fields clear on the server.
+      payload.organization = (payload.organization ?? "").trim();
+      payload.nickname = (payload.nickname ?? "").trim();
 
       payload.birthday = formData.birthday || null;
 
