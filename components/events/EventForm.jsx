@@ -10,6 +10,7 @@ import useContacts from '../../helpers/useContacts';
 import { useTags } from '../../helpers/useTags';
 import CustomInput from '../CustomInput';
 import DateRangePicker from '../DateRangePicker';
+import { textInputKeyboardProps } from '../KeyboardDoneAccessory';
 import CreateTagModal from '../tags/CreateTagModal';
 import { acceptedPeopleOptions, personFullName } from './eventPeople';
 
@@ -156,6 +157,7 @@ const EventForm = ({ form, setForm, extraPeople }) => {
             value={searchQuery}
             onChangeText={(text) => { setSearchQuery(text); setShowContacts(true); }}
             onFocus={() => setShowContacts(true)}
+            {...textInputKeyboardProps({ returnKeyType: 'search' })}
           />
 
           {(showContacts || form.people_ids.length > 0) && (

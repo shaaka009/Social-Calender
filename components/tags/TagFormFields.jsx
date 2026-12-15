@@ -2,6 +2,7 @@ import React from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { TAG_COLOR_OPTIONS } from "../../constants/tagColors";
 import { spacing, theme } from "../../constants/theme";
+import { textInputKeyboardProps } from "../KeyboardDoneAccessory";
 
 const COLOR_NAMES = {
   "#ff8c00": "Orange",
@@ -31,6 +32,7 @@ const TagFormFields = ({
         onChangeText={onChangeName}
         autoCapitalize="sentences"
         accessibilityLabel="Tag name"
+        {...textInputKeyboardProps()}
       />
       <Text style={[styles.label, styles.labelSpacing]}>Color</Text>
       <View style={styles.colorsRow}>

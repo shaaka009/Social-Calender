@@ -3,6 +3,7 @@ import { router, Stack } from 'expo-router';
 import { useEffect } from 'react';
 import { AppState, Platform } from 'react-native';
 import { RootSiblingParent } from 'react-native-root-siblings';
+import KeyboardDoneAccessory from '../components/KeyboardDoneAccessory';
 import { setOnSessionExpired } from '../helpers/api';
 import useRequireAuth from '../helpers/useRequireAuth';
 
@@ -44,6 +45,7 @@ export default function Layout() {
   return (
     <QueryClientProvider client={queryClient}>
       <RootSiblingParent>
+        <KeyboardDoneAccessory />
         <Stack
           screenOptions={{
             headerShown: false,

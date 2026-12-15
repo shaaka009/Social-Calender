@@ -1,6 +1,7 @@
 import React from "react";
 import { StyleSheet, Text, TextInput, View } from "react-native";
 import { spacing, theme } from "../constants/theme";
+import { textInputKeyboardProps } from "./KeyboardDoneAccessory";
 
 const CustomInput = ({
   label,
@@ -13,8 +14,18 @@ const CustomInput = ({
   error,
   helper,
   style,
+  multiline,
+  returnKeyType,
+  onSubmitEditing,
   ...props
 }) => {
+  const keyboardProps = textInputKeyboardProps({
+    multiline,
+    keyboardType,
+    returnKeyType,
+    onSubmitEditing,
+  });
+
   return (
     <View style={styles.inputContainer}>
       {label && <Text style={styles.label}>{label}</Text>}
@@ -25,8 +36,9 @@ const CustomInput = ({
         onChangeText={onChangeText}
         secureTextEntry={secureTextEntry}
         autoCapitalize={autoCapitalize}
-        keyboardType={keyboardType}
         accessibilityLabel={label || placeholder}
+        multiline={multiline}
+        {...keyboardProps}
         {...props}
         style={[styles.input, error && styles.inputError, style]}
       />

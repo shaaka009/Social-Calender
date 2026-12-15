@@ -2,6 +2,7 @@ import { Picker } from '@react-native-picker/picker';
 import React, { useEffect, useRef, useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { spacing, theme } from '../constants/theme';
+import { textInputKeyboardProps } from './KeyboardDoneAccessory';
 
 const MONTHS = [
   'January',
@@ -155,10 +156,10 @@ export default function MonthDayYearPicker({
           value={dayStr}
           placeholder="Day"
           placeholderTextColor={theme.colors.placeholder}
-          keyboardType="number-pad"
           maxLength={2}
           onChangeText={handleDayChange}
           accessibilityLabel="Day"
+          {...textInputKeyboardProps({ keyboardType: 'number-pad' })}
         />
 
         {showYear && (
@@ -167,10 +168,10 @@ export default function MonthDayYearPicker({
             value={yearStr}
             placeholder={yearOptional ? 'Year (optional)' : 'Year'}
             placeholderTextColor={theme.colors.placeholder}
-            keyboardType="number-pad"
             maxLength={4}
             onChangeText={handleYearChange}
             accessibilityLabel={yearOptional ? 'Year, optional' : 'Year'}
+            {...textInputKeyboardProps({ keyboardType: 'number-pad' })}
           />
         )}
       </View>

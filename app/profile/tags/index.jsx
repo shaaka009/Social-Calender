@@ -3,6 +3,7 @@ import { useRouter } from "expo-router";
 import React, { useMemo, useState } from "react";
 import { FlatList, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import IconButton from "../../../components/IconButton";
+import { textInputKeyboardProps } from "../../../components/KeyboardDoneAccessory";
 import ScreenHeader from "../../../components/ScreenHeader";
 import ScreenWrapper from "../../../components/ScreenWrapper";
 import { screenPadding, spacing, theme } from "../../../constants/theme";
@@ -46,6 +47,7 @@ const TagsListScreen = () => {
         clearButtonMode="while-editing"
         value={query}
         onChangeText={setQuery}
+        {...textInputKeyboardProps({ returnKeyType: "search" })}
       />
 
       {isLoading ? (

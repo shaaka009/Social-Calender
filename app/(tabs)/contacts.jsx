@@ -9,6 +9,7 @@ import ScreenHeader from '../../components/ScreenHeader';
 import ScreenWrapper from '../../components/ScreenWrapper';
 import ContactCard from '../../components/contacts/ContactCard';
 import AnimatedTagFilterChip from '../../components/tags/AnimatedTagFilterChip';
+import { textInputKeyboardProps } from '../../components/KeyboardDoneAccessory';
 import CreateTagModal from '../../components/tags/CreateTagModal';
 import TagEditModal from '../../components/tags/TagEditModal';
 import { screenPadding, spacing, theme } from '../../constants/theme';
@@ -255,7 +256,7 @@ const Contacts = () => {
             accessibilityLabel="Search contacts"
             autoCorrect={false}
             clearButtonMode="while-editing"
-            returnKeyType="search"
+            {...textInputKeyboardProps({ returnKeyType: 'search' })}
           />
         </View>
 

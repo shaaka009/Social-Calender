@@ -3,6 +3,7 @@ import React from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { spacing, theme } from "../constants/theme";
 import IconButton from "./IconButton";
+import { textInputKeyboardProps } from "./KeyboardDoneAccessory";
 
 let nextRowKey = 0;
 const newRowKey = () => `row-${nextRowKey++}`;
@@ -81,9 +82,11 @@ const ContactMethodsEditor = ({ rows, onChange, fixedRows = [], addLabel = "Add 
             onChangeText={row.onChangeValue}
             placeholder="Enter info"
             placeholderTextColor={theme.colors.placeholder}
-            keyboardType={row.keyboardType || keyboardFor(row.type)}
             autoCapitalize="none"
             accessibilityLabel={row.type}
+            {...textInputKeyboardProps({
+              keyboardType: row.keyboardType || keyboardFor(row.type),
+            })}
           />
           <View style={styles.removeSpacer} />
         </View>
@@ -99,6 +102,7 @@ const ContactMethodsEditor = ({ rows, onChange, fixedRows = [], addLabel = "Add 
             placeholderTextColor={theme.colors.placeholder}
             autoCapitalize="words"
             accessibilityLabel={`Contact method ${index + 1} type`}
+            {...textInputKeyboardProps()}
           />
           <TextInput
             style={styles.valueInput}
@@ -106,9 +110,9 @@ const ContactMethodsEditor = ({ rows, onChange, fixedRows = [], addLabel = "Add 
             onChangeText={(text) => update(index, { value: text })}
             placeholder={row.type ? `Enter ${row.type.toLowerCase()}` : "Enter info"}
             placeholderTextColor={theme.colors.placeholder}
-            keyboardType={keyboardFor(row.type)}
             autoCapitalize={keyboardFor(row.type) === "default" ? "sentences" : "none"}
             accessibilityLabel={row.type || `Contact method ${index + 1}`}
+            {...textInputKeyboardProps({ keyboardType: keyboardFor(row.type) })}
           />
           <IconButton
             name="remove-circle-outline"
