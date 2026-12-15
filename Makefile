@@ -11,7 +11,7 @@ GREEN = \033[0;32m
 YELLOW = \033[0;33m
 NC = \033[0m # No Color
 
-.PHONY: help install run-backend run-frontend run-ops setup-backend setup-frontend clean test test-backend test-frontend
+.PHONY: help install run-backend run-frontend run-ops setup-backend setup-frontend clean test test-backend test-frontend submit-ios
 
 # Default target
 help:
@@ -25,6 +25,7 @@ help:
 	@echo "$(GREEN)make test$(NC)           - Run all tests (backend + frontend)"
 	@echo "$(GREEN)make test-backend$(NC)   - Run Django backend tests"
 	@echo "$(GREEN)make test-frontend$(NC)  - Run frontend tests"
+	@echo "$(GREEN)make submit-ios$(NC)     - Production iOS build, then submit it to App Store Connect"
 	@echo "$(GREEN)make clean$(NC)          - Remove virtual environment and node_modules"
 	@echo "$(GREEN)make migrate$(NC)        - Run Django database migrations"
 	@echo "$(YELLOW)Note: Run 'make install' first time setup$(NC)"
@@ -86,3 +87,9 @@ test-backend:
 test-frontend:
 	@echo "$(CYAN)Running frontend lint...$(NC)"
 	$(NPM) run lint
+
+# Cloud build, then submit that build. autoIncrement in eas.json bumps the
+# build number; --auto-submit sends this build only if the build succeeds.
+submit-ios:
+	@echo "$(CYAN)Building and submitting production iOS app...$(NC)"
+	npx eas-cli build -p ios --profile production --auto-submit
