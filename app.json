@@ -16,9 +16,11 @@
       "buildNumber": "1",
       "infoPlist": {
         "LSApplicationQueriesSchemes": [
+          "socialcalendar",
           "socialcalendar"
         ],
-        "NSPhotoLibraryUsageDescription": "Social Calendar needs access to your photo library to set a profile picture."
+        "NSPhotoLibraryUsageDescription": "Social Calendar needs access to your photo library to set a profile picture.",
+        "ITSAppUsesNonExemptEncryption": false
       }
     },
     "android": {
@@ -83,6 +85,17 @@
     ],
     "experiments": {
       "typedRoutes": true
-    }
+    },
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "35ae5a8e-7798-48f6-bd78-702d7db189ff"
+      }
+    },
+    "owner": "yinlor"
   }
 }

@@ -18,9 +18,10 @@ function shouldUseLocalApi() {
 
 /**
  * EXPO_PUBLIC_API_URL wins (production, tunnels, custom setups), unless
- * EXPO_PUBLIC_USE_LOCAL_API is set in a dev build. In that case, or when the
- * URL is unset, use the same host Expo uses for Metro (LAN IP when you scan
- * the QR code) so Django on :8000 is reachable from a physical device.
+ * EXPO_PUBLIC_USE_LOCAL_API is set in a dev build. In that case use the same
+ * host Expo uses for Metro (LAN IP when you scan the QR code) so Django on
+ * :8000 is reachable from a physical device. A release build with no URL
+ * uses https://api.join-social.com instead of crashing.
  */
 function resolveApiBaseUrl() {
   if (!__DEV__ || !shouldUseLocalApi()) {
@@ -28,11 +29,10 @@ function resolveApiBaseUrl() {
     if (fromEnv) return fromEnv;
   }
 
-  // Release builds must ship with EXPO_PUBLIC_API_URL — never fall back to localhost.
+  // Release builds must not fall back to localhost. The public API is the
+  // production default when EXPO_PUBLIC_API_URL was not inlined at build time.
   if (!__DEV__) {
-    throw new Error(
-      'EXPO_PUBLIC_API_URL is required in production builds. Set it to your HTTPS API base (e.g. https://api.join-social.com).'
-    );
+    return 'https://api.join-social.com';
   }
 
   const raw = Constants.expoConfig?.hostUri;
