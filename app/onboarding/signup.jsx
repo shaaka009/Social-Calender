@@ -22,6 +22,9 @@ import { useOneShot } from "../../helpers/useSubmitGuard";
 const TERMS_URL = "https://join-social.com/terms";
 const PRIVACY_URL = "https://join-social.com/privacy";
 const FIELD_KEYS = ["first_name", "last_name", "email", "password1", "password2"];
+const NAME_TOO_SHORT = "First and last name together need at least 3 letters.";
+
+const letterCount = (value) => [...value].filter((ch) => /\p{L}/u.test(ch)).length;
 
 const openLink = (url) => {
   WebBrowser.openBrowserAsync(url).catch(() => {});
@@ -44,6 +47,10 @@ const SignUp = () => {
     const normalizedEmail = email.trim().toLowerCase();
     if (!firstName.trim() || !lastName.trim() || !normalizedEmail || !password || !confirmPassword) {
       setError("Please fill in all fields");
+      return;
+    }
+    if (letterCount(`${firstName.trim()}${lastName.trim()}`) < 3) {
+      setFieldErrors({ last_name: NAME_TOO_SHORT });
       return;
     }
     if (password !== confirmPassword) {

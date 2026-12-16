@@ -844,6 +844,29 @@ class SignupPasswordResetTests(APITestCase):
         self.assertFalse(created_user.is_active)
         self.assertTrue(resp.json().get("requires_verification"))
 
+    def test_signup_requires_three_letters_across_the_name(self):
+        short = {
+            "email": "ab@example.com",
+            "first_name": "A",
+            "last_name": "B",
+            "password1": "Passw0rd!",
+            "password2": "Passw0rd!",
+        }
+        rejected = self.client.post(self.signup_url, short, format="json")
+        self.assertEqual(rejected.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("last_name", rejected.json().get("errors", {}))
+        self.assertFalse(User.objects.filter(email="ab@example.com").exists())
+
+        allowed = {
+            "email": "jol@example.com",
+            "first_name": "Jo",
+            "last_name": "L",
+            "password1": "Passw0rd!",
+            "password2": "Passw0rd!",
+        }
+        accepted = self.client.post(self.signup_url, allowed, format="json")
+        self.assertEqual(accepted.status_code, status.HTTP_201_CREATED)
+
     def test_signup_existing_email_returns_validation_error(self):
         create_user_with_person("existing@example.com", password="Passw0rd!")
         payload = {

@@ -18,6 +18,15 @@ class UserRegistrationForm(UserCreationForm):
             raise forms.ValidationError("An account with this email already exists.")
         return email
 
+    def clean(self):
+        cleaned = super().clean()
+        first = cleaned.get("first_name") or ""
+        last = cleaned.get("last_name") or ""
+        # "Jo" + "L" is enough. "A" + "B" is not. Spaces and punctuation do not count.
+        if first and last and sum(ch.isalpha() for ch in f"{first}{last}") < 3:
+            self.add_error("last_name", "First and last name together need at least 3 letters.")
+        return cleaned
+
     def save(self, commit=True):
         user = super().save(commit=False)
         user.email = self.cleaned_data["email"]
