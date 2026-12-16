@@ -8,6 +8,7 @@ import { FlatList, Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Tex
 import CustomButton from "../../components/CustomButton";
 import IconButton from "../../components/IconButton";
 import ScreenHeader from "../../components/ScreenHeader";
+import SkeletonBlock from "../../components/SkeletonBlock";
 import ScreenState from "../../components/ScreenState";
 import ScreenWrapper from "../../components/ScreenWrapper";
 import { screenPadding, spacing, theme } from "../../constants/theme";
@@ -25,6 +26,75 @@ const TAG_PREVIEW_ROWS = 3;
 const EST_CHIP_WIDTH = 86;
 const TAG_CHIP_HEIGHT = 32;
 const AVATAR_SIZE = 110;
+
+const ProfileSkeleton = () => {
+  const router = useRouter();
+  return (
+  <ScreenWrapper>
+    <ScrollView
+      contentContainerStyle={styles.container}
+      accessibilityLabel="Loading profile"
+      accessibilityState={{ busy: true }}
+    >
+      <ScreenHeader
+        variant="large"
+        title="Profile"
+        showBack={false}
+        right={
+          <IconButton
+            name="settings-outline"
+            onPress={() => router.push("/profile/settings")}
+            accessibilityLabel="Settings"
+          />
+        }
+      />
+
+      <View style={styles.profileHeaderRow}>
+        <SkeletonBlock width={AVATAR_SIZE} height={AVATAR_SIZE} radius={AVATAR_SIZE / 2} />
+        <View style={styles.nameContainer}>
+          <SkeletonBlock height={28} width="72%" />
+          <View style={styles.statsSection}>
+            {[0, 1, 2].map((key) => (
+              <View key={key} style={styles.statCard}>
+                <SkeletonBlock height={18} width="55%" />
+                <SkeletonBlock height={12} width="80%" />
+              </View>
+            ))}
+          </View>
+        </View>
+      </View>
+
+      <View style={styles.actionRow}>
+        <SkeletonBlock height={theme.hitTarget} style={styles.skeletonFlex} />
+        <SkeletonBlock height={theme.hitTarget} style={styles.skeletonFlex} />
+      </View>
+
+      <View style={styles.organizeSection}>
+        <SkeletonBlock height={18} width={64} />
+        <View style={styles.skeletonChipRow}>
+          <SkeletonBlock height={TAG_CHIP_HEIGHT} width={84} radius={theme.radius.lg} />
+          <SkeletonBlock height={TAG_CHIP_HEIGHT} width={108} radius={theme.radius.lg} />
+          <SkeletonBlock height={TAG_CHIP_HEIGHT} width={72} radius={theme.radius.lg} />
+        </View>
+      </View>
+
+      <View style={styles.infoSection}>
+        <SkeletonBlock height={20} width={128} />
+        {[0, 1, 2, 3].map((key) => (
+          <View key={key} style={styles.flatInfoRow}>
+            <SkeletonBlock height={18} width={80} />
+            <SkeletonBlock height={22} width={key % 2 === 0 ? "78%" : "52%"} />
+          </View>
+        ))}
+      </View>
+
+      <View style={styles.mapContainer}>
+        <SkeletonBlock style={styles.skeletonFill} />
+      </View>
+    </ScrollView>
+  </ScreenWrapper>
+  );
+};
 
 const ProfileScreen = () => {
   const { MapView, Marker } = getMapComponents();
@@ -131,7 +201,7 @@ const ProfileScreen = () => {
     };
   }, [tags, windowWidth]);
 
-  if (isLoading) return <ScreenState loading showBack={false} />;
+  if (isLoading) return <ProfileSkeleton />;
   if (!data) {
     return <ScreenState error={isError ? error : null} onRetry={refetch} showBack={false} title="Profile" />;
   }
@@ -437,6 +507,16 @@ const styles = StyleSheet.create({
   actionButton: {
     flex: 1,
     backgroundColor: theme.colors.gray,
+  },
+  skeletonFlex: {
+    flex: 1,
+  },
+  skeletonFill: {
+    flex: 1,
+  },
+  skeletonChipRow: {
+    flexDirection: "row",
+    gap: spacing.sm,
   },
   organizeSection: {
     backgroundColor: theme.colors.card,
