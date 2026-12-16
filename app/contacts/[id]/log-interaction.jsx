@@ -178,7 +178,7 @@ const LogInteractionScreen = () => {
   const isDeleting = deleteInteraction.isPending;
 
   return (
-    <ScreenWrapper>
+    <ScreenWrapper keyboardAvoiding={false}>
       <ScreenHeader
         title={screenTitle}
         onBack={() => (isDirty ? router.back() : goOnce(() => router.back()))}
@@ -189,6 +189,7 @@ const LogInteractionScreen = () => {
         contentContainerStyle={styles.contentContainer}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="interactive"
+        automaticallyAdjustKeyboardInsets
       >
         {fullName ? (
           <Text style={styles.subtitle} numberOfLines={2}>with {fullName}</Text>

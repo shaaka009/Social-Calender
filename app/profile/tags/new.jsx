@@ -35,7 +35,7 @@ const NewTagScreen = () => {
   });
 
   return (
-    <ScreenWrapper>
+    <ScreenWrapper keyboardAvoiding={false}>
       <ScreenHeader title="New tag" onBack={() => {
           if (busy) return;
           if (isDirty) router.back();
@@ -43,9 +43,11 @@ const NewTagScreen = () => {
         }} />
 
       <ScrollView
+        style={styles.fill}
         contentContainerStyle={styles.scroll}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="interactive"
+        automaticallyAdjustKeyboardInsets
       >
         <Text style={styles.subtitle}>
           Tags help you organize contacts and events. You can reuse the same tags in both places.
@@ -70,6 +72,9 @@ const NewTagScreen = () => {
 };
 
 const styles = StyleSheet.create({
+  fill: {
+    flex: 1,
+  },
   scroll: {
     paddingHorizontal: screenPadding,
     paddingTop: spacing.sm,

@@ -104,6 +104,7 @@ const SignUp = () => {
           Nested avoiders were adding a large blank region under password fields. */}
       <ScreenWrapper keyboardAvoiding={false}>
         <ScrollView
+          style={styles.scroll}
           contentContainerStyle={styles.scrollContent}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="interactive"
@@ -229,6 +230,9 @@ const SignUp = () => {
 };
 
 const styles = StyleSheet.create({
+  scroll: {
+    flex: 1,
+  },
   scrollContent: {
     flexGrow: 1,
     paddingHorizontal: screenPadding,

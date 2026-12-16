@@ -1,6 +1,7 @@
 import { router, useLocalSearchParams } from "expo-router";
 import React, { useState } from "react";
 import {
+  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -105,9 +106,15 @@ const ResetPassword = () => {
 
   return (
     <LoadingState isLoading={isLoading} subtle={true}>
-      <ScreenWrapper>
+      <ScreenWrapper keyboardAvoiding={false}>
         <ScreenHeader title="" onBack={backToSignIn} backLabel="Back to sign in" />
-        <View style={styles.container}>
+        <ScrollView
+          style={styles.scroll}
+          contentContainerStyle={styles.container}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="interactive"
+          automaticallyAdjustKeyboardInsets
+        >
           <View style={styles.content}>
             <Text style={styles.title} accessibilityRole="header">Reset Password</Text>
             <Text style={styles.description}>
@@ -145,15 +152,18 @@ const ResetPassword = () => {
               />
             </View>
           </View>
-        </View>
+        </ScrollView>
       </ScreenWrapper>
     </LoadingState>
   );
 };
 
 const styles = StyleSheet.create({
-  container: {
+  scroll: {
     flex: 1,
+  },
+  container: {
+    flexGrow: 1,
     justifyContent: "space-between",
     padding: screenPadding,
   },

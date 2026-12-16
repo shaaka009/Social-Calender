@@ -89,7 +89,7 @@ const EditTagScreen = () => {
   if (!tag) return <ScreenState message="This tag no longer exists." />;
 
   return (
-    <ScreenWrapper>
+    <ScreenWrapper keyboardAvoiding={false}>
       <ScreenHeader title="Edit tag" onBack={() => {
           if (busy) return;
           if (isDirty) router.back();
@@ -97,9 +97,11 @@ const EditTagScreen = () => {
         }} />
 
       <ScrollView
+        style={styles.fill}
         contentContainerStyle={styles.scroll}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="interactive"
+        automaticallyAdjustKeyboardInsets
       >
         <Text style={styles.subtitle}>
           Changes apply everywhere this tag is used—for contacts and events.
@@ -134,6 +136,9 @@ const EditTagScreen = () => {
 };
 
 const styles = StyleSheet.create({
+  fill: {
+    flex: 1,
+  },
   scroll: {
     paddingHorizontal: screenPadding,
     paddingTop: spacing.sm,

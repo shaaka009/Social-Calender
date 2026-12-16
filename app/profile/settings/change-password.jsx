@@ -1,6 +1,6 @@
 import { useRouter } from "expo-router";
 import React, { useState } from "react";
-import { Alert, StyleSheet, Text, View } from "react-native";
+import { Alert, ScrollView, StyleSheet, Text } from "react-native";
 import CustomButton from "../../../components/CustomButton";
 import CustomInput from "../../../components/CustomInput";
 import LoadingState from "../../../components/LoadingState";
@@ -58,8 +58,14 @@ const ChangePasswordScreen = () => {
 
   return (
     <LoadingState isLoading={mutation.isPending} subtle={true}>
-      <ScreenWrapper>
-        <View style={styles.container}>
+      <ScreenWrapper keyboardAvoiding={false}>
+        <ScrollView
+          style={styles.scroll}
+          contentContainerStyle={styles.container}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="interactive"
+          automaticallyAdjustKeyboardInsets
+        >
           <Text style={styles.description}>
             Enter your current password, then choose a new one. Use a strong password you do not use elsewhere.
           </Text>
@@ -104,15 +110,18 @@ const ChangePasswordScreen = () => {
             }}
             disabled={isSubmitting}
           />
-        </View>
+        </ScrollView>
       </ScreenWrapper>
     </LoadingState>
   );
 };
 
 const styles = StyleSheet.create({
-  container: {
+  scroll: {
     flex: 1,
+  },
+  container: {
+    flexGrow: 1,
     padding: screenPadding,
     gap: spacing.lg,
   },

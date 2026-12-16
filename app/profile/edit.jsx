@@ -176,7 +176,7 @@ const EditProfileScreen = () => {
   }
 
   return (
-    <ScreenWrapper bg={theme.colors.background}>
+    <ScreenWrapper bg={theme.colors.background} keyboardAvoiding={false}>
       <ScreenHeader
         title="Edit Profile"
         onBack={goBack}
@@ -184,9 +184,11 @@ const EditProfileScreen = () => {
       />
 
       <ScrollView
+        style={styles.flex}
         contentContainerStyle={styles.container}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="interactive"
+        automaticallyAdjustKeyboardInsets
       >
         <Pressable
           onPress={handleImagePick}
@@ -315,7 +317,7 @@ const styles = StyleSheet.create({
     padding: screenPadding,
     gap: spacing.xl,
     backgroundColor: theme.colors.background,
-    paddingBottom: 240,
+    paddingBottom: spacing.huge,
   },
   imageContainer: {
     alignItems: "center",

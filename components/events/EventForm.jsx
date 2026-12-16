@@ -115,6 +115,7 @@ const EventForm = ({ form, setForm, extraPeople }) => {
         contentContainerStyle={styles.contentContainer}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="interactive"
+        automaticallyAdjustKeyboardInsets
       >
         <View style={styles.section}>
           <Text style={styles.sectionTitle} accessibilityRole="header">Event details</Text>

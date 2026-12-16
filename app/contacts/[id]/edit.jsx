@@ -217,7 +217,7 @@ const EditContactScreen = () => {
     : `You'll see a reminder on your Home screen after ${thresholdDays} ${thresholdDays === 1 ? 'day' : 'days'} without contact with ${person.first_name}.`;
 
   return (
-    <ScreenWrapper>
+    <ScreenWrapper keyboardAvoiding={false}>
       <ScreenHeader
         title="Edit Contact"
         backLabel="Cancel"
@@ -230,6 +230,7 @@ const EditContactScreen = () => {
         contentContainerStyle={styles.contentContainer}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="interactive"
+        automaticallyAdjustKeyboardInsets
       >
         {isAppUser ? (
           <View style={styles.section}>

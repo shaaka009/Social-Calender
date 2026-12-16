@@ -75,7 +75,7 @@ const AddEventScreen = () => {
   });
 
   return (
-    <ScreenWrapper>
+    <ScreenWrapper keyboardAvoiding={false}>
       <ScreenHeader
         title="Add Event"
         onBack={() => {

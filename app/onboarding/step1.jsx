@@ -88,13 +88,15 @@ const OnboardingStep1 = () => {
 
   return (
     <LoadingState isLoading={isProfileLoading} subtle={true}>
-      <ScreenWrapper>
+      <ScreenWrapper keyboardAvoiding={false}>
         <View style={styles.container}>
           <ScrollView
+            style={styles.container}
             contentContainerStyle={styles.content}
             showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode="interactive"
+            automaticallyAdjustKeyboardInsets
           >
             <Text style={styles.stepText}>Step 1 of 3</Text>
             <Text style={styles.title} accessibilityRole="header">Complete Your Profile</Text>

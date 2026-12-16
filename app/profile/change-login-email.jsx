@@ -1,6 +1,6 @@
 import { useRouter } from "expo-router";
 import React, { useState } from "react";
-import { Alert, StyleSheet, Text, View } from "react-native";
+import { Alert, ScrollView, StyleSheet, Text, View } from "react-native";
 import CustomButton from "../../components/CustomButton";
 import CustomInput from "../../components/CustomInput";
 import LoadingState from "../../components/LoadingState";
@@ -67,8 +67,14 @@ const ChangeLoginEmailScreen = () => {
 
   return (
     <LoadingState isLoading={isLoading} subtle={true}>
-      <ScreenWrapper bg={theme.colors.background}>
-        <View style={styles.container}>
+      <ScreenWrapper bg={theme.colors.background} keyboardAvoiding={false}>
+        <ScrollView
+          style={styles.scroll}
+          contentContainerStyle={styles.container}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="interactive"
+          automaticallyAdjustKeyboardInsets
+        >
           <Text style={styles.subtitle}>
             Your current sign-in email is {data?.login_email || data?.email || "not set"}.
           </Text>
@@ -116,15 +122,18 @@ const ChangeLoginEmailScreen = () => {
               />
             </View>
           )}
-        </View>
+        </ScrollView>
       </ScreenWrapper>
     </LoadingState>
   );
 };
 
 const styles = StyleSheet.create({
-  container: {
+  scroll: {
     flex: 1,
+  },
+  container: {
+    flexGrow: 1,
     padding: screenPadding,
     gap: spacing.lg,
   },

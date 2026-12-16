@@ -258,7 +258,7 @@ const AddContactScreen = () => {
   };
 
   return (
-    <ScreenWrapper>
+    <ScreenWrapper keyboardAvoiding={false}>
       <ScreenHeader
         title="Add Contact"
         onBack={() => (isDirty ? router.back() : goOnce(() => router.back()))}
@@ -288,9 +288,11 @@ const AddContactScreen = () => {
       </View>
 
       <ScrollView
+        style={styles.scroll}
         contentContainerStyle={styles.container}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="interactive"
+        automaticallyAdjustKeyboardInsets
       >
         {!showManualForm ? (
           <>
@@ -356,6 +358,9 @@ const styles = StyleSheet.create({
   },
   tabUnderlineActive: {
     backgroundColor: theme.colors.primary,
+  },
+  scroll: {
+    flex: 1,
   },
   container: {
     flexGrow: 1,

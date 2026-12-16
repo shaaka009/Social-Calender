@@ -132,7 +132,7 @@ const EditEventScreen = () => {
   }
 
   return (
-    <ScreenWrapper>
+    <ScreenWrapper keyboardAvoiding={false}>
       <ScreenHeader
         title="Edit Event"
         backLabel="Cancel editing"

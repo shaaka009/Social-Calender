@@ -2,6 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { router, useNavigation } from "expo-router";
 import React, { useState } from "react";
 import {
+  ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -82,8 +83,14 @@ const SignIn = () => {
 
   return (
     <LoadingState isLoading={isLoading} subtle={true}>
-      <ScreenWrapper>
-        <View style={styles.container}>
+      <ScreenWrapper keyboardAvoiding={false}>
+        <ScrollView
+          style={styles.scroll}
+          contentContainerStyle={styles.container}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="interactive"
+          automaticallyAdjustKeyboardInsets
+        >
           <View style={styles.content}>
             <Text style={styles.title} accessibilityRole="header">Welcome Back</Text>
             <Text style={styles.description}>
@@ -143,15 +150,18 @@ const SignIn = () => {
               </Text>
             </TouchableOpacity>
           </View>
-        </View>
+        </ScrollView>
       </ScreenWrapper>
     </LoadingState>
   );
 };
 
 const styles = StyleSheet.create({
-  container: {
+  scroll: {
     flex: 1,
+  },
+  container: {
+    flexGrow: 1,
     justifyContent: "space-between",
     padding: screenPadding,
   },
