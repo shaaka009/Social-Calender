@@ -363,14 +363,20 @@ class UploadLimitTests(PrivacyTestBase):
 
     def test_profile_rejects_oversized_picture(self):
         self.auth(self.alice_user)
-        resp = self.client.patch(
-            reverse("user_profile"), {"profile_picture": self.oversized_image()}, format="multipart"
-        )
+        with self.assertLogs("accounts.views", level="INFO") as logs:
+            resp = self.client.patch(
+                reverse("user_profile"), {"profile_picture": self.oversized_image()}, format="multipart"
+            )
         self.assertEqual(resp.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn("profile_picture", resp.data)
         self.assertIn("10 MB", str(resp.data["profile_picture"]))
         self.alice.refresh_from_db()
         self.assertFalse(self.alice.profile_picture)
+        recorded = "\n".join(logs.output)
+        self.assertIn("profile update arrived", recorded)
+        self.assertIn("profile update file", recorded)
+        self.assertIn("profile update rejected", recorded)
+        self.assertIn("10 MB", recorded)
 
     def test_profile_multipart_upload_with_extra_contacts(self):
         self.auth(self.alice_user)

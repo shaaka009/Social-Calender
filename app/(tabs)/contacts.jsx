@@ -45,12 +45,12 @@ const Contacts = () => {
   const filterContacts = useCallback((contact) => {
     const firstName = contact.target?.first_name || '';
     const lastName = contact.target?.last_name || '';
-    const matchesSearch = searchQuery.trim() === '' ||
-      `${firstName} ${lastName}`
-        .toLowerCase()
-        .includes(searchQuery.toLowerCase());
-
     const contactTagList = (contact.tags || contact.target?.tags || []);
+    const query = searchQuery.trim().toLowerCase();
+    const matchesSearch = query === '' ||
+      `${firstName} ${lastName}`.toLowerCase().includes(query) ||
+      contactTagList.some((tag) => String(tag).toLowerCase().includes(query));
+
     const matchesTags = selectedTags.length === 0 ||
       selectedTags.every(tag => contactTagList.includes(tag));
 
@@ -249,11 +249,11 @@ const Contacts = () => {
           <Ionicons name="search" size={18} color={theme.colors.textLight} />
           <TextInput
             style={styles.searchInput}
-            placeholder="Search contacts"
+            placeholder="Search names or tags"
             value={searchQuery}
             onChangeText={setSearchQuery}
             placeholderTextColor={theme.colors.placeholder}
-            accessibilityLabel="Search contacts"
+            accessibilityLabel="Search names or tags"
             autoCorrect={false}
             clearButtonMode="while-editing"
             {...textInputKeyboardProps({ returnKeyType: 'search' })}

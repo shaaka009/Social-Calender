@@ -15,17 +15,15 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import CustomButton from "../../components/CustomButton";
 import ScreenWrapper from "../../components/ScreenWrapper";
 import { screenPadding, spacing, theme } from "../../constants/theme";
+import { appendLocalImage } from "../../helpers/localImage";
 import useProfile, { useUpdateProfileMutation } from "../../helpers/useProfile";
 import { useSubmitGuard } from "../../helpers/useSubmitGuard";
 
 const PHOTO_SIZE = 156;
 
 const pictureFormData = (uri) => {
-  const extMatch = /\.([a-zA-Z0-9]+)(\?|$)/.exec(uri);
-  const ext = extMatch ? extMatch[1].toLowerCase() : "jpg";
-  const mime = ext === "png" ? "image/png" : ext === "webp" ? "image/webp" : "image/jpeg";
   const fd = new FormData();
-  fd.append("profile_picture", { uri, name: `profile.${ext}`, type: mime });
+  appendLocalImage(fd, "profile_picture", uri);
   return fd;
 };
 

@@ -11,8 +11,11 @@ import IconButton from '../IconButton';
 import { buildEventsByDate, getEventRange, toIsoDate } from './calendarPreviewCalculations';
 
 const RANGE_COLOR = theme.colors.primaryLight;
-// Six weeks, each with a date badge and the two event lanes maxVisibleEventCount allows.
-const MONTH_GRID_HEIGHT = 500;
+// Weekday labels plus one row per week the month actually needs (4–6).
+const WEEKDAY_HEADER_HEIGHT = 24;
+const WEEK_ROW_HEIGHT = 79;
+// One tall week row, so a day can show more events than the month's two lanes.
+const WEEK_VIEW_HEIGHT = 280;
 const SUBDUED_TAG_COLOR_MAP = {
   '#ff8c00': '#ffe8cc', // orange
   '#ff4d4f': '#ffd8d9', // red
@@ -32,6 +35,28 @@ const getEventColor = (event) => {
     return theme.colors.dangerLight;
   }
   return RANGE_COLOR;
+};
+
+// Sunday-start weeks from the first of the month through the week that holds its last day.
+const weeksInMonth = (date) => {
+  const firstWeekday = new Date(date.getFullYear(), date.getMonth(), 1).getDay();
+  const days = new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate();
+  return Math.ceil((firstWeekday + days) / 7);
+};
+
+const startOfWeek = (date) => new Date(date.getFullYear(), date.getMonth(), date.getDate() - date.getDay());
+
+const weekLabel = (date) => {
+  const start = startOfWeek(date);
+  const end = new Date(start.getFullYear(), start.getMonth(), start.getDate() + 6);
+  const startText = start.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  const endText = end.toLocaleDateString('en-US', {
+    month: start.getMonth() === end.getMonth() ? undefined : 'short',
+    day: 'numeric',
+    year: start.getFullYear() === end.getFullYear() ? undefined : 'numeric',
+  });
+  if (start.getFullYear() !== end.getFullYear()) return `${startText}, ${start.getFullYear()} – ${endText}`;
+  return `${startText} – ${endText}, ${start.getFullYear()}`;
 };
 
 const toCalendarEvent = (event) => {
@@ -128,6 +153,7 @@ const CalendarPreview = ({ events = [] }) => {
   const [selectedDate, setSelectedDate] = useState(null);
   const [showEventModal, setShowEventModal] = useState(false);
   const [monthDate, setMonthDate] = useState(() => new Date());
+  const [view, setView] = useState('month');
   const closeEventModal = React.useCallback(() => {
     setShowEventModal(false);
   }, []);
@@ -207,39 +233,76 @@ const CalendarPreview = ({ events = [] }) => {
     setShowEventModal(true);
   }, [eventsByDate]);
 
-  const shiftMonth = (delta) => {
-    setMonthDate((current) => new Date(current.getFullYear(), current.getMonth() + delta, 1));
+  const shiftPeriod = (delta) => {
+    setMonthDate((current) => (
+      view === 'week'
+        ? new Date(current.getFullYear(), current.getMonth(), current.getDate() + delta * 7)
+        : new Date(current.getFullYear(), current.getMonth() + delta, 1)
+    ));
   };
 
-  const monthLabel = monthDate.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+  const showWeek = () => {
+    const today = new Date();
+    const sameMonth = today.getFullYear() === monthDate.getFullYear() && today.getMonth() === monthDate.getMonth();
+    setMonthDate(sameMonth ? today : monthDate);
+    setView('week');
+  };
+
+  const periodLabel = view === 'week'
+    ? weekLabel(monthDate)
+    : monthDate.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+  const monthWeeks = weeksInMonth(monthDate);
+  const calendarHeight = view === 'week'
+    ? WEEK_VIEW_HEIGHT
+    : WEEKDAY_HEADER_HEIGHT + monthWeeks * WEEK_ROW_HEIGHT;
 
   return (
     <View style={styles.container}>
       <View style={styles.monthNav}>
         <IconButton
           name="chevron-back"
-          onPress={() => shiftMonth(-1)}
-          accessibilityLabel="Previous month"
+          onPress={() => shiftPeriod(-1)}
+          accessibilityLabel={view === 'week' ? 'Previous week' : 'Previous month'}
           color={theme.colors.primaryDark}
         />
-        <Text style={styles.monthLabel} accessibilityRole="header">{monthLabel}</Text>
+        <Text style={styles.monthLabel} accessibilityRole="header">{periodLabel}</Text>
         <IconButton
           name="chevron-forward"
-          onPress={() => shiftMonth(1)}
-          accessibilityLabel="Next month"
+          onPress={() => shiftPeriod(1)}
+          accessibilityLabel={view === 'week' ? 'Next week' : 'Next month'}
           color={theme.colors.primaryDark}
         />
       </View>
-      <View style={styles.calendarFrame}>
+      <View style={styles.viewToggle}>
+        {['month', 'week'].map((option) => {
+          const selected = view === option;
+          return (
+            <Pressable
+              key={option}
+              onPress={() => (option === 'week' ? showWeek() : setView('month'))}
+              accessibilityRole="button"
+              accessibilityState={{ selected }}
+              accessibilityLabel={option === 'week' ? 'Week view' : 'Month view'}
+              style={[styles.viewOption, selected && styles.viewOptionSelected]}
+            >
+              <Text style={[styles.viewOptionText, selected && styles.viewOptionTextSelected]}>
+                {option === 'week' ? 'Week' : 'Month'}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+      <View style={[styles.calendarFrame, { height: calendarHeight }]}>
         <Calendar
-          mode="month"
+          key={view}
+          mode={view === 'week' ? 'multiweek' : 'month'}
+          numberOfWeeks={1}
           date={monthDate}
           events={monthEvents}
           weekStartsOn={0}
           showTitle={false}
-          showSixWeeks
           highlightWeekends={false}
-          maxVisibleEventCount={2}
+          maxVisibleEventCount={view === 'month' ? 2 : undefined}
           ellipsizeTitle
           moreLabel="+{moreCount}"
           getEventId={(event) => event.calendarId}
@@ -316,9 +379,37 @@ const styles = StyleSheet.create({
   monthLabel: {
     ...theme.typography.heading,
     color: theme.colors.text,
+    flexShrink: 1,
+    textAlign: 'center',
+  },
+  viewToggle: {
+    flexDirection: 'row',
+    alignSelf: 'center',
+    marginBottom: spacing.sm,
+    padding: spacing.xxs,
+    borderRadius: theme.radius.sm,
+    backgroundColor: theme.colors.backgroundSecondary,
+  },
+  viewOption: {
+    minHeight: theme.hitTarget,
+    minWidth: 88,
+    paddingHorizontal: spacing.lg,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: theme.radius.xs,
+  },
+  viewOptionSelected: {
+    backgroundColor: theme.colors.background,
+  },
+  viewOptionText: {
+    ...theme.typography.label,
+    color: theme.colors.textLight,
+  },
+  viewOptionTextSelected: {
+    color: theme.colors.primaryDark,
   },
   calendarFrame: {
-    height: MONTH_GRID_HEIGHT,
+    overflow: 'hidden',
   },
   emptyText: {
     textAlign: 'center',

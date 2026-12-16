@@ -88,8 +88,17 @@ const ContactProfileScreen = () => {
         value: p.phone,
         url: p.phone ? `tel:${p.phone.replace(/[^\d+]/g, '')}` : null,
       },
-      { id: 'birthday', label: 'Birthday', value: p.birthday ? formatDate(p.birthday, 'long') : '' },
     ];
+    if (Array.isArray(p.extra_contacts)) {
+      p.extra_contacts.forEach((c, idx) => {
+        rows.push({
+          id: `extra_${idx}`,
+          label: c?.type || 'Other Contact',
+          value: c?.value || '',
+        });
+      });
+    }
+    rows.push({ id: 'birthday', label: 'Birthday', value: p.birthday ? formatDate(p.birthday, 'long') : '' });
     return rows.filter((row) => row.id === 'name' || Boolean(row.value));
   }, [contact]);
 

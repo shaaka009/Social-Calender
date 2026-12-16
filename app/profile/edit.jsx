@@ -13,6 +13,7 @@ import ScreenWrapper from "../../components/ScreenWrapper";
 import CityLocationField from "../../components/CityLocationField";
 import { screenPadding, spacing, theme } from "../../constants/theme";
 import { getPersonAvatarColors, getPersonInitials } from "../../helpers/avatar";
+import { appendLocalImage } from "../../helpers/localImage";
 import useDiscardGuard from "../../helpers/useDiscardGuard";
 import useProfile, { useUpdateProfileMutation } from "../../helpers/useProfile";
 import { locationProblem } from "../../helpers/cities";
@@ -152,16 +153,7 @@ const EditProfileScreen = () => {
           fd.append(key, String(value));
         }
       });
-      const uri = form.profile_picture;
-      const extMatch = /\.([a-zA-Z0-9]+)(\?|$)/.exec(uri);
-      const ext = extMatch ? extMatch[1].toLowerCase() : "jpg";
-      const mime =
-        ext === "png" ? "image/png" : ext === "webp" ? "image/webp" : "image/jpeg";
-      fd.append("profile_picture", {
-        uri,
-        name: `profile.${ext}`,
-        type: mime,
-      });
+      appendLocalImage(fd, "profile_picture", form.profile_picture);
       requestPayload = fd;
     } else {
       delete payload.profile_picture;
@@ -177,6 +169,7 @@ const EditProfileScreen = () => {
       const savedLocationError = saveError?.data?.location;
       const message = (Array.isArray(savedLocationError) ? savedLocationError[0] : savedLocationError)
         || (Array.isArray(pictureError) ? pictureError[0] : pictureError)
+        || saveError?.message
         || "Failed to update profile";
       if (savedLocationError) setLocationError(Array.isArray(savedLocationError) ? savedLocationError[0] : savedLocationError);
       Alert.alert("Error", message);

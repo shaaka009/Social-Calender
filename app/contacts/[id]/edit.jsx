@@ -13,6 +13,7 @@ import ContactFormFields, { isLocalImage } from '../../../components/contacts/Co
 import ContactTagsField from '../../../components/contacts/ContactTagsField';
 import { screenPadding, spacing, theme } from '../../../constants/theme';
 import { ENDPOINTS, apiFetch } from '../../../helpers/api';
+import { appendLocalImage } from '../../../helpers/localImage';
 import { formatDate } from '../../../helpers/common';
 import useConnection from '../../../helpers/useConnection';
 import useDiscardGuard from '../../../helpers/useDiscardGuard';
@@ -140,11 +141,7 @@ const EditContactScreen = () => {
             fd.append(key, value.toString());
           }
         });
-        fd.append('profile_picture', {
-          uri: formData.profile_picture,
-          name: 'profile.jpg',
-          type: 'image/jpeg',
-        });
+        appendLocalImage(fd, 'profile_picture', formData.profile_picture);
         requestBody = fd;
       } else {
         delete payloadForRequest.profile_picture;
@@ -254,6 +251,14 @@ const EditContactScreen = () => {
                 <Text style={styles.value}>{formatDate(person.birthday, 'long')}</Text>
               </View>
             ) : null}
+            {Array.isArray(person.extra_contacts) && person.extra_contacts.map((c, idx) => (
+              c?.value ? (
+                <View key={`extra_${idx}`} style={styles.readOnlyField}>
+                  <Text style={styles.label}>{c.type || 'Other Contact'}</Text>
+                  <Text style={styles.value}>{c.value}</Text>
+                </View>
+              ) : null
+            ))}
             <CustomInput
               label="Organization"
               value={formData.organization}
