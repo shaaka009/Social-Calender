@@ -3,10 +3,11 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import * as Location from 'expo-location';
 import { router, useLocalSearchParams } from 'expo-router';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Linking, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Toast from 'react-native-root-toast';
 import CustomButton from '../../../components/CustomButton';
+import LocationMap from '../../../components/LocationMap';
 import EmptyState from '../../../components/EmptyState';
 import IconButton from '../../../components/IconButton';
 import ScreenHeader from '../../../components/ScreenHeader';
@@ -15,10 +16,11 @@ import ScreenWrapper from '../../../components/ScreenWrapper';
 import { screenPadding, spacing, theme } from '../../../constants/theme';
 import { ENDPOINTS, apiFetch } from '../../../helpers/api';
 import { getPersonAvatarColors, getPersonInitials } from '../../../helpers/avatar';
+import { LOCATION_MAP_SPAN, locationMapQuery } from '../../../helpers/cities';
 import { readableTextOn } from '../../../helpers/color';
 import { daysSinceLocal, formatDate } from '../../../helpers/common';
 import { confirmDestructive } from '../../../helpers/confirm';
-import { canShowMap, getMapComponents } from '../../../helpers/maps';
+import { canShowMap } from '../../../helpers/maps';
 import useConnection from '../../../helpers/useConnection';
 import { useInteractions } from '../../../helpers/useInteractions';
 import useRefresh from '../../../helpers/useRefresh';
@@ -32,8 +34,8 @@ const openLink = (url) => {
 };
 
 const ContactProfileScreen = () => {
-  const { MapView, Marker } = getMapComponents();
   const { id } = useLocalSearchParams();
+  const scrollRef = useRef(null);
   const { data: contact, isLoading, isError, error, refetch } = useConnection(id);
   const person = contact?.target || {};
   const avatarColors = getPersonAvatarColors(person);
@@ -98,7 +100,7 @@ const ContactProfileScreen = () => {
     if (!person.location || !canShowMap) return undefined;
     (async () => {
       try {
-        const geo = await Location.geocodeAsync(person.location);
+        const geo = await Location.geocodeAsync(locationMapQuery(person.location));
         if (cancelled) return;
         if (!geo.length) {
           setGeocodeFailed(true);
@@ -108,8 +110,8 @@ const ContactProfileScreen = () => {
         setRegion({
           latitude,
           longitude,
-          latitudeDelta: 1,
-          longitudeDelta: 1,
+          latitudeDelta: LOCATION_MAP_SPAN,
+          longitudeDelta: LOCATION_MAP_SPAN,
         });
       } catch (e) {
         if (cancelled) return;
@@ -221,6 +223,7 @@ const ContactProfileScreen = () => {
         }
       />
       <ScrollView
+        ref={scrollRef}
         contentContainerStyle={styles.container}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="interactive"
@@ -367,16 +370,14 @@ const ContactProfileScreen = () => {
 
             <View style={styles.mapContainer}>
               {showMap ? (
-                <MapView
+                <LocationMap
+                  key={`${region.latitude},${region.longitude}`}
                   style={styles.map}
                   region={region}
-                  scrollEnabled={false}
-                  zoomEnabled={false}
-                  rotateEnabled={false}
-                  pitchEnabled={false}
-                >
-                  <Marker coordinate={region} />
-                </MapView>
+                  onInteractionChange={(locked) => {
+                    scrollRef.current?.setNativeProps({ scrollEnabled: !locked });
+                  }}
+                />
               ) : (
                 <View style={styles.mapFallback}>
                   <Ionicons name="map-outline" size={40} color={theme.colors.primary} />

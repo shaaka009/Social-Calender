@@ -6,6 +6,7 @@ import { useRouter } from "expo-router";
 import React from "react";
 import { FlatList, Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, useWindowDimensions, View } from "react-native";
 import CustomButton from "../../components/CustomButton";
+import LocationMap from "../../components/LocationMap";
 import IconButton from "../../components/IconButton";
 import ScreenHeader from "../../components/ScreenHeader";
 import SkeletonBlock from "../../components/SkeletonBlock";
@@ -14,8 +15,9 @@ import ScreenWrapper from "../../components/ScreenWrapper";
 import { screenPadding, spacing, theme } from "../../constants/theme";
 import { apiFetch, ENDPOINTS } from "../../helpers/api";
 import { getPersonAvatarColors, getPersonInitials } from "../../helpers/avatar";
+import { LOCATION_MAP_SPAN, locationMapQuery } from "../../helpers/cities";
 import { formatDate } from "../../helpers/common";
-import { canShowMap, getMapComponents } from "../../helpers/maps";
+import { canShowMap } from "../../helpers/maps";
 import useContacts from "../../helpers/useContacts";
 import useDashboard from "../../helpers/useDashboard";
 import useProfile from "../../helpers/useProfile";
@@ -97,8 +99,8 @@ const ProfileSkeleton = () => {
 };
 
 const ProfileScreen = () => {
-  const { MapView, Marker } = getMapComponents();
   const router = useRouter();
+  const scrollRef = React.useRef(null);
   const { width: windowWidth } = useWindowDimensions();
   const { data, isLoading, isError, error, refetch } = useProfile();
   const { data: tags = [], isLoading: isTagsLoading, refetch: refetchTags } = useTags();
@@ -162,7 +164,7 @@ const ProfileScreen = () => {
     (async () => {
       if (data?.location && canShowMap) {
         try {
-          const geo = await Location.geocodeAsync(data.location);
+          const geo = await Location.geocodeAsync(locationMapQuery(data.location));
           if (cancelled) return;
           if (!geo.length) {
             setGeocodeFailed(true);
@@ -172,8 +174,8 @@ const ProfileScreen = () => {
           setRegion({
             latitude,
             longitude,
-            latitudeDelta: 1,
-            longitudeDelta: 1,
+            latitudeDelta: LOCATION_MAP_SPAN,
+            longitudeDelta: LOCATION_MAP_SPAN,
           });
         } catch (e) {
           if (!cancelled) {
@@ -221,6 +223,7 @@ const ProfileScreen = () => {
   return (
     <ScreenWrapper>
       <ScrollView
+        ref={scrollRef}
         contentContainerStyle={styles.container}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="interactive"
@@ -399,16 +402,14 @@ const ProfileScreen = () => {
 
         <View style={styles.mapContainer}>
           {canShowMap && data.location && region ? (
-            <MapView
+            <LocationMap
+              key={`${region.latitude},${region.longitude}`}
               style={styles.map}
               region={region}
-              scrollEnabled={false}
-              zoomEnabled={false}
-              rotateEnabled={false}
-              pitchEnabled={false}
-            >
-              <Marker coordinate={region} />
-            </MapView>
+              onInteractionChange={(locked) => {
+                scrollRef.current?.setNativeProps({ scrollEnabled: !locked });
+              }}
+            />
           ) : (
             <View style={styles.mapFallback}>
               <Ionicons
