@@ -162,6 +162,13 @@ class PersonSerializer(serializers.ModelSerializer):
 class UserSearchSerializer(serializers.ModelSerializer):
     connection_status = serializers.SerializerMethodField()
     person_id = serializers.SerializerMethodField()
+    profile_picture_url = serializers.SerializerMethodField()
+
+    def get_profile_picture_url(self, user):
+        account = getattr(user, "account", None)
+        if account is None:
+            return None
+        return _profile_picture_url(self.context, account.person)
 
     def get_person_id(self, user):
         """Person pk for Connection.target_person_id (differs from User.pk)."""
@@ -222,6 +229,7 @@ class UserSearchSerializer(serializers.ModelSerializer):
             'person_id',
             'first_name',
             'last_name',
+            'profile_picture_url',
             'connection_status',
         )
         read_only_fields = fields

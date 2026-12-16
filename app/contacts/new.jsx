@@ -1,4 +1,5 @@
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -13,10 +14,12 @@ import ScreenWrapper from '../../components/ScreenWrapper';
 import ContactFormFields, { isLocalImage } from '../../components/contacts/ContactFormFields';
 import { screenPadding, spacing, theme } from '../../constants/theme';
 import { ENDPOINTS, apiFetch } from '../../helpers/api';
+import { getPersonAvatarColors, getPersonInitials } from '../../helpers/avatar';
 import useDiscardGuard from '../../helpers/useDiscardGuard';
 import { useOneShot, useSubmitGuard } from '../../helpers/useSubmitGuard';
 
 const MIN_SEARCH_LENGTH = 3;
+const AVATAR_SIZE = 40;
 
 const TABS = [
   { key: 'search', label: 'Find on Social Calendar' },
@@ -194,7 +197,7 @@ const AddContactScreen = () => {
       return (
         <EmptyState
           icon="search-outline"
-          message="Type at least 3 characters of a name, or an exact email address."
+          message="Type at least 3 characters of a name, or their exact contact email."
         />
       );
     }
@@ -235,11 +238,32 @@ const AddContactScreen = () => {
 
     return searchResults.map(user => {
       const status = user.connection_status?.status;
+      const name = `${user.first_name || ''} ${user.last_name || ''}`.trim();
+      const avatarColors = getPersonAvatarColors(user);
       return (
         <View key={user.id} style={styles.userCard}>
-          <Text style={styles.userName} numberOfLines={1}>
-            {`${user.first_name || ''} ${user.last_name || ''}`.trim()}
-          </Text>
+          <View style={styles.userIdentity}>
+            {user.profile_picture_url ? (
+              <Image
+                source={{ uri: user.profile_picture_url }}
+                style={styles.avatar}
+                contentFit="cover"
+                accessibilityElementsHidden
+                importantForAccessibility="no-hide-descendants"
+              />
+            ) : (
+              <View
+                style={[styles.avatar, { backgroundColor: avatarColors.bg }]}
+                accessibilityElementsHidden
+                importantForAccessibility="no-hide-descendants"
+              >
+                <Text style={[styles.avatarText, { color: avatarColors.fg }]} maxFontSizeMultiplier={1.3}>
+                  {getPersonInitials(user)}
+                </Text>
+              </View>
+            )}
+            <Text style={styles.userName} numberOfLines={1}>{name}</Text>
+          </View>
 
           {(status === 'none' || status === 'declined') && (
             <CustomButton
@@ -300,7 +324,7 @@ const AddContactScreen = () => {
               label="Search by name or email"
               value={searchQuery}
               onChangeText={setSearchQuery}
-              placeholder="Name or exact email"
+              placeholder="Name or contact email"
               autoCapitalize="none"
               autoCorrect={false}
               returnKeyType="search"
@@ -385,6 +409,25 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.backgroundSecondary,
     borderRadius: theme.radius.sm,
     ...theme.shadows.small,
+  },
+  userIdentity: {
+    flex: 1,
+    minWidth: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+  },
+  avatar: {
+    width: AVATAR_SIZE,
+    height: AVATAR_SIZE,
+    borderRadius: AVATAR_SIZE / 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  avatarText: {
+    fontSize: theme.fontSize.md,
+    fontWeight: '600',
   },
   userName: {
     flex: 1,

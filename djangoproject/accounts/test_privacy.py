@@ -265,25 +265,44 @@ class UserSearchPrivacyTests(PrivacyTestBase):
         self.assertEqual(self.search("bob@exam"), [])
 
     def test_exact_email_match_case_insensitive(self):
-        results = self.search("BOB@example.com")
+        results = self.search("BOB.PUBLIC@example.com")
         self.assertEqual([r["person_id"] for r in results], [self.bob.id])
+        self.assertEqual(self.search("bob@example.com"), [])
+
+    def test_blank_contact_email_is_not_found_by_login_email(self):
+        self.bob.contact_email = ""
+        self.bob.save(update_fields=["contact_email"])
+        self.assertEqual(self.search("bob@example.com"), [])
+        self.assertEqual(self.search("bob.public@example.com"), [])
 
     def test_name_match_and_no_email_key(self):
         results = self.search("bob")
         self.assertEqual(len(results), 1)
         self.assertEqual(results[0]["person_id"], self.bob.id)
+        self.assertIsNone(results[0]["profile_picture_url"])
         self.assertNotIn("email", results[0])
         self.assertNotIn("bob@example.com", str(results))
+
+    def test_search_includes_profile_picture(self):
+        self.bob.profile_picture.save(
+            "bob.png",
+            SimpleUploadedFile("bob.png", make_png_bytes(), content_type="image/png"),
+            save=True,
+        )
+        results = self.search("bob")
+        self.assertIn("profile_pictures/", results[0]["profile_picture_url"])
 
     def test_self_excluded(self):
         self.assertEqual(self.search("alice"), [])
         self.assertEqual(self.search("alice@example.com"), [])
+        self.assertEqual(self.search("alice.public@example.com"), [])
 
     def test_inactive_users_excluded(self):
         self.bob_user.is_active = False
         self.bob_user.save()
         self.assertEqual(self.search("bob"), [])
         self.assertEqual(self.search("bob@example.com"), [])
+        self.assertEqual(self.search("bob.public@example.com"), [])
 
     def test_results_capped_at_20(self):
         for i in range(25):

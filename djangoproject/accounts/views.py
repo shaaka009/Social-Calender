@@ -775,8 +775,9 @@ class DashboardAPIView(APIView):
 class UserSearchViewSet(viewsets.ReadOnlyModelViewSet):
     """Search for users to add as contacts.
 
-    Queries containing '@' only match an exact (case-insensitive) email;
-    other queries match names only, so emails cannot be enumerated.
+    Queries containing '@' only match an exact contact email, the address
+    the person chose to show. The sign-in email is never searched.
+    Other queries match names only, so emails cannot be enumerated.
     """
     serializer_class = UserSearchSerializer
     permission_classes = [IsAuthenticated]
@@ -796,7 +797,7 @@ class UserSearchViewSet(viewsets.ReadOnlyModelViewSet):
         ).exclude(id=self.request.user.id)
 
         if '@' in query:
-            queryset = queryset.filter(email__iexact=query)
+            queryset = queryset.filter(account__person__contact_email__iexact=query)
         else:
             queryset = queryset.filter(
                 Q(first_name__icontains=query) |
@@ -805,7 +806,7 @@ class UserSearchViewSet(viewsets.ReadOnlyModelViewSet):
                 Q(account__person__last_name__icontains=query)
             )
 
-        return queryset.select_related("account").order_by(
+        return queryset.select_related("account__person").order_by(
             "account__person__first_name", "account__person__last_name", "id"
         )
 
