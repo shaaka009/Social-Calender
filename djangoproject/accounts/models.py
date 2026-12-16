@@ -141,7 +141,7 @@ class Person(models.Model):
     email = models.EmailField(blank=True, null=True)
     phone = models.CharField(max_length=30, blank=True)
     # Home city / region the Person decides to share (not editable by other users)
-    location = models.CharField(max_length=255, blank=True, help_text="City/region set by the user; read-only for contacts.")
+    location = models.CharField(max_length=255, blank=True, help_text="City, region, and country, like Austin, Texas, United States. Read-only for contacts.")
     birthday = models.DateField(null=True, blank=True)
     notes = models.TextField(blank=True)
     # Flexible additional contact methods (e.g. social links)

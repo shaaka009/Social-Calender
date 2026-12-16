@@ -824,6 +824,21 @@ class UserProfileSerializer(serializers.Serializer):
     birthday = serializers.DateField(required=False, allow_null=True)
     organization = serializers.CharField(required=False, allow_blank=True)
     location = serializers.CharField(required=False, allow_blank=True)
+
+    def validate_location(self, value):
+        from .cities import normalize_location
+
+        current = ""
+        if self.instance is not None:
+            current = (self.instance.location or "").strip()
+        value = " ".join((value or "").split())
+        # Leave an older free-text location alone until the person edits it.
+        if value == current:
+            return current
+        try:
+            return normalize_location(value)
+        except ValueError as exc:
+            raise serializers.ValidationError(str(exc)) from exc
     extra_contacts = serializers.ListField(child=serializers.DictField(), required=False)
     profile_picture = serializers.ImageField(
         required=False, allow_null=True, validators=[validate_image_upload]

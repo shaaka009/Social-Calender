@@ -10,10 +10,12 @@ import MonthDayYearPicker from '../../components/MonthDayYearPicker';
 import ScreenHeader from "../../components/ScreenHeader";
 import ScreenState from "../../components/ScreenState";
 import ScreenWrapper from "../../components/ScreenWrapper";
+import CityLocationField from "../../components/CityLocationField";
 import { screenPadding, spacing, theme } from "../../constants/theme";
 import { getPersonAvatarColors, getPersonInitials } from "../../helpers/avatar";
 import useDiscardGuard from "../../helpers/useDiscardGuard";
 import useProfile, { useUpdateProfileMutation } from "../../helpers/useProfile";
+import { locationProblem } from "../../helpers/cities";
 import { useOneShot, useSubmitGuard } from "../../helpers/useSubmitGuard";
 
 const AVATAR_SIZE = 118;
@@ -61,6 +63,8 @@ const EditProfileScreen = () => {
 
   const [contactRows, setContactRows] = useState(() => contactRowsFrom("", []));
   const [showContactEmailInfo, setShowContactEmailInfo] = useState(false);
+  const [locationError, setLocationError] = useState("");
+  const initialLocation = useRef("");
 
   const [initialSnapshot, setInitialSnapshot] = useState(null);
 
@@ -77,6 +81,7 @@ const EditProfileScreen = () => {
       location: data.location || "",
       contact_email: data.contact_email || "",
     };
+    initialLocation.current = data.location || "";
     const initialRows = contactRowsFrom(data.phone, data.extra_contacts);
     setForm(initialForm);
     setContactRows(initialRows);
@@ -118,6 +123,12 @@ const EditProfileScreen = () => {
   };
 
   const handleSave = () => run(async () => {
+    const problem = locationProblem(form.location, initialLocation.current);
+    if (problem) {
+      setLocationError(problem);
+      return;
+    }
+    setLocationError("");
     const payload = { ...form, ...contactPayloadFrom(contactRows) };
 
     const hasLocalImage =
@@ -163,10 +174,12 @@ const EditProfileScreen = () => {
       goOnce(() => router.back());
     } catch (saveError) {
       const pictureError = saveError?.data?.profile_picture;
-      Alert.alert(
-        "Error",
-        (Array.isArray(pictureError) ? pictureError[0] : pictureError) || "Failed to update profile"
-      );
+      const savedLocationError = saveError?.data?.location;
+      const message = (Array.isArray(savedLocationError) ? savedLocationError[0] : savedLocationError)
+        || (Array.isArray(pictureError) ? pictureError[0] : pictureError)
+        || "Failed to update profile";
+      if (savedLocationError) setLocationError(Array.isArray(savedLocationError) ? savedLocationError[0] : savedLocationError);
+      Alert.alert("Error", message);
     }
   });
 
@@ -267,11 +280,13 @@ const EditProfileScreen = () => {
           allowClear
         />
 
-        <CustomInput
-          label="Location (City, Region)"
+        <CityLocationField
           value={form.location}
-          onChangeText={(v)=>handleChange("location", v)}
-          autoCapitalize="words"
+          onChange={(v) => {
+            setLocationError("");
+            handleChange("location", v);
+          }}
+          error={locationError}
         />
       </ScrollView>
 

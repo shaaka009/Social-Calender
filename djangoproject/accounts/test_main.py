@@ -106,6 +106,35 @@ class UserProfileAPITests(APITestCase):
         self.assertEqual(self.user.email, "profile@example.com")
         self.assertEqual(self.person.contact_email, "new-contact@example.com")
 
+    def test_profile_location_must_be_a_listed_city(self):
+        rejected = self.client.patch(self.profile_url, {"location": "Boston"}, format="json")
+        self.assertEqual(rejected.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("location", rejected.data)
+
+        saved = self.client.patch(
+            self.profile_url, {"location": "austin, texas, united states"}, format="json"
+        )
+        self.assertEqual(saved.status_code, status.HTTP_200_OK)
+        self.assertEqual(saved.data["location"], "Austin, Texas, United States")
+
+        wilmington = self.client.patch(
+            self.profile_url, {"location": "wilmington, delaware, united states"}, format="json"
+        )
+        self.assertEqual(wilmington.status_code, status.HTTP_200_OK)
+        self.assertEqual(wilmington.data["location"], "Wilmington, Delaware, United States")
+
+        self.person.location = "Denver"
+        self.person.save(update_fields=["location"])
+        kept = self.client.patch(self.profile_url, {"location": "Denver", "phone": "555"}, format="json")
+        self.assertEqual(kept.status_code, status.HTTP_200_OK)
+        self.person.refresh_from_db()
+        self.assertEqual(self.person.location, "Denver")
+        self.assertEqual(self.person.phone, "555")
+
+        cleared = self.client.patch(self.profile_url, {"location": ""}, format="json")
+        self.assertEqual(cleared.status_code, status.HTTP_200_OK)
+        self.assertEqual(cleared.data["location"], "")
+
     def test_update_profile_person_fields(self):
         """PATCH /profile should update Person model fields."""
         payload = {

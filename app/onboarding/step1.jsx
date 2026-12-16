@@ -12,11 +12,13 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import ContactMethodsEditor, { contactPayloadFrom, contactRowsFrom } from "../../components/ContactMethodsEditor";
 import CustomButton from "../../components/CustomButton";
 import CustomInput from "../../components/CustomInput";
+import CityLocationField from "../../components/CityLocationField";
 import LoadingState from "../../components/LoadingState";
 import MonthDayYearPicker from "../../components/MonthDayYearPicker";
 import ScreenWrapper from "../../components/ScreenWrapper";
 import { screenPadding, spacing, theme } from "../../constants/theme";
 import useProfile, { useUpdateProfileMutation } from "../../helpers/useProfile";
+import { locationProblem } from "../../helpers/cities";
 import { useSubmitGuard } from "../../helpers/useSubmitGuard";
 
 const OnboardingStep1 = () => {
@@ -43,12 +45,15 @@ const OnboardingStep1 = () => {
   });
 
   const [contactRows, setContactRows] = useState(() => contactRowsFrom("", []));
+  const [locationError, setLocationError] = useState("");
+  const initialLocation = useRef("");
 
   // Prefill once from the saved profile so resuming onboarding shows earlier answers.
   const prefilled = useRef(false);
   useEffect(() => {
     if (!profile || prefilled.current) return;
     prefilled.current = true;
+    initialLocation.current = profile.location || "";
     setForm({
       birthday: profile.birthday || null,
       location: profile.location || "",
@@ -62,6 +67,12 @@ const OnboardingStep1 = () => {
   };
 
   const handleContinue = () => run(async () => {
+    const problem = locationProblem(form.location, initialLocation.current);
+    if (problem) {
+      setLocationError(problem);
+      return;
+    }
+    setLocationError("");
     try {
       await updateMutation.mutateAsync({
         birthday: form.birthday || null,
@@ -112,12 +123,14 @@ const OnboardingStep1 = () => {
                 allowClear
               />
 
-              <CustomInput
-                label="Location (Optional)"
-                placeholder="City, Country"
+              <CityLocationField
+                optional
                 value={form.location}
-                onChangeText={(v) => handleChange("location", v)}
-                autoCapitalize="words"
+                onChange={(v) => {
+                  setLocationError("");
+                  handleChange("location", v);
+                }}
+                error={locationError}
               />
 
               <CustomInput
