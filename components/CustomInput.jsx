@@ -1,8 +1,11 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Platform, StyleSheet, Text, TextInput, View } from "react-native";
 import { spacing, theme } from "../constants/theme";
 import IconButton from "./IconButton";
 import { textInputKeyboardProps } from "./KeyboardDoneAccessory";
+
+// iOS strong-password fill stamps its own font on the text. A rewrite drops it.
+const IOS_FONT_RESET = "\u200b";
 
 const CustomInput = ({
   label,
@@ -21,6 +24,9 @@ const CustomInput = ({
   ...props
 }) => {
   const [visible, setVisible] = useState(false);
+  const [fontReset, setFontReset] = useState(
+    () => Platform.OS === "ios" && secureTextEntry && Boolean(value)
+  );
   const keyboardProps = textInputKeyboardProps({
     multiline,
     keyboardType,
@@ -28,6 +34,12 @@ const CustomInput = ({
     onSubmitEditing,
   });
   const fieldName = label || "password";
+  const displayValue = fontReset && value ? `${value}${IOS_FONT_RESET}` : value;
+
+  useEffect(() => {
+    if (!fontReset) return;
+    setFontReset(false);
+  }, [fontReset]);
 
   return (
     <View style={styles.inputContainer}>
@@ -36,8 +48,12 @@ const CustomInput = ({
         <TextInput
           placeholder={placeholder}
           placeholderTextColor={theme.colors.placeholder}
-          value={value}
-          onChangeText={onChangeText}
+          value={displayValue}
+          onChangeText={
+            onChangeText
+              ? (text) => onChangeText(text.replaceAll(IOS_FONT_RESET, ""))
+              : undefined
+          }
           secureTextEntry={secureTextEntry && !visible}
           autoCapitalize={autoCapitalize}
           accessibilityLabel={label || placeholder}
@@ -46,7 +62,6 @@ const CustomInput = ({
           {...props}
           style={[
             styles.input,
-            // Without an explicit family, iOS sizes each secure field on its own.
             secureTextEntry && styles.secureInput,
             secureTextEntry && styles.inputWithToggle,
             error && styles.inputError,
@@ -58,7 +73,10 @@ const CustomInput = ({
             name={visible ? "eye-off-outline" : "eye-outline"}
             size={22}
             color={theme.colors.textLight}
-            onPress={() => setVisible((shown) => !shown)}
+            onPress={() => {
+              if (Platform.OS === "ios" && value) setFontReset(true);
+              setVisible((shown) => !shown);
+            }}
             accessibilityLabel={visible ? `Hide ${fieldName}` : `Show ${fieldName}`}
             style={styles.toggle}
           />
@@ -88,6 +106,7 @@ const styles = StyleSheet.create({
     color: theme.colors.text,
   },
   secureInput: {
+    // Without a named family, iOS picks a different size for each secure field.
     fontFamily: Platform.select({
       ios: "System",
       android: "sans-serif",
