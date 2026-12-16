@@ -2,6 +2,7 @@ import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-
 import { router, Stack } from 'expo-router';
 import { useEffect } from 'react';
 import { AppState, Platform } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { RootSiblingParent } from 'react-native-root-siblings';
 import KeyboardDoneAccessory from '../components/KeyboardDoneAccessory';
 import { setOnSessionExpired } from '../helpers/api';
@@ -43,18 +44,20 @@ export default function Layout() {
   }, []);
 
   return (
-    <QueryClientProvider client={queryClient}>
-      <RootSiblingParent>
-        <KeyboardDoneAccessory />
-        <Stack
-          screenOptions={{
-            headerShown: false,
-          }}
-        >
-          {/* The tab shell is the app root. Swiping it must not reveal login. */}
-          <Stack.Screen name="(tabs)" options={{ gestureEnabled: false }} />
-        </Stack>
-      </RootSiblingParent>
-    </QueryClientProvider>
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <QueryClientProvider client={queryClient}>
+        <RootSiblingParent>
+          <KeyboardDoneAccessory />
+          <Stack
+            screenOptions={{
+              headerShown: false,
+            }}
+          >
+            {/* The tab shell is the app root. Swiping it must not reveal login. */}
+            <Stack.Screen name="(tabs)" options={{ gestureEnabled: false }} />
+          </Stack>
+        </RootSiblingParent>
+      </QueryClientProvider>
+    </GestureHandlerRootView>
   );
 }
