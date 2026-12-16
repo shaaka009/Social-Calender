@@ -1,5 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useQueryClient } from '@tanstack/react-query';
+import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import React from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -14,10 +15,13 @@ import ScreenWrapper from '../../../components/ScreenWrapper';
 import { EVENT_TYPES } from '../../../constants/eventTypes';
 import { screenPadding, spacing, theme } from '../../../constants/theme';
 import { ENDPOINTS, apiFetch } from '../../../helpers/api';
+import { getPersonAvatarColors, getPersonInitials } from '../../../helpers/avatar';
 import { readableTextOn } from '../../../helpers/color';
 import { confirmDestructive } from '../../../helpers/confirm';
 import useContacts from '../../../helpers/useContacts';
 import { useOneShot, useSubmitGuard } from '../../../helpers/useSubmitGuard';
+
+const PERSON_AVATAR = 64;
 
 const personName = (person) => (
   `${person?.first_name || ''} ${person?.last_name || ''}`.trim() || person?.email || 'Unknown'
@@ -153,27 +157,48 @@ const EventDetailsScreen = () => {
         {people.length ? (
           <View style={styles.section}>
             <Text style={styles.sectionTitle} accessibilityRole="header">People</Text>
-            <View style={styles.chipContainer}>
+            <View style={styles.peopleGrid}>
               {people.map((p) => {
                 const connId = connectionByPersonId[p.id]?.id;
                 const name = displayNameFor(p);
+                const colors = getPersonAvatarColors(p);
+                const photo = p.profile_picture_url;
+                const face = photo ? (
+                  <Image
+                    source={{ uri: photo }}
+                    style={styles.personAvatar}
+                    contentFit="cover"
+                    accessible={false}
+                  />
+                ) : (
+                  <View style={[styles.personAvatar, styles.personAvatarFallback, { backgroundColor: colors.bg }]}>
+                    <Text
+                      style={[styles.personInitials, { color: colors.fg }]}
+                      maxFontSizeMultiplier={1.3}
+                      accessible={false}
+                    >
+                      {getPersonInitials(p)}
+                    </Text>
+                  </View>
+                );
+                const body = (
+                  <>
+                    {face}
+                    <Text style={styles.personName} numberOfLines={1}>{name}</Text>
+                  </>
+                );
                 if (!connId) {
-                  return (
-                    <View key={p.id} style={styles.personChip}>
-                      <Text style={styles.personChipText}>{name}</Text>
-                    </View>
-                  );
+                  return <View key={p.id} style={styles.personCell}>{body}</View>;
                 }
                 return (
                   <Pressable
                     key={p.id}
-                    style={({ pressed }) => [styles.personChip, pressed && styles.pressed]}
+                    style={({ pressed }) => [styles.personCell, pressed && styles.pressed]}
                     onPress={() => router.push(`/contacts/${connId}`)}
-                    hitSlop={4}
                     accessibilityRole="button"
                     accessibilityLabel={`View ${name}`}
                   >
-                    <Text style={styles.personChipText}>{name}</Text>
+                    {body}
                   </Pressable>
                 );
               })}
@@ -324,18 +349,34 @@ const styles = StyleSheet.create({
   tagText: {
     fontSize: theme.fontSize.sm,
   },
-  personChip: {
-    minHeight: 36,
-    justifyContent: 'center',
-    backgroundColor: theme.colors.backgroundSecondary,
-    borderColor: theme.colors.primary,
-    borderWidth: 1,
-    paddingHorizontal: spacing.md,
-    borderRadius: theme.radius.lg,
+  peopleGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    rowGap: spacing.lg,
   },
-  personChipText: {
-    fontSize: theme.fontSize.sm,
+  personCell: {
+    width: '33.33%',
+    alignItems: 'center',
+    paddingHorizontal: spacing.xs,
+    gap: spacing.xs,
+  },
+  personAvatar: {
+    width: PERSON_AVATAR,
+    height: PERSON_AVATAR,
+    borderRadius: PERSON_AVATAR / 2,
+  },
+  personAvatarFallback: {
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  personInitials: {
+    fontSize: theme.fontSize.xxl,
+    fontWeight: theme.fonts.semibold,
+  },
+  personName: {
+    ...theme.typography.caption,
     color: theme.colors.text,
+    textAlign: 'center',
   },
 });
 
