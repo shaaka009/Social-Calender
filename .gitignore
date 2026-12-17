@@ -76,3 +76,7 @@ ops-console/
 # Local agent skills, not part of the app
 .agents/skills/
 skills-lock.json
+
+# Local screenshots
+tmp/
+tmp-*.png
