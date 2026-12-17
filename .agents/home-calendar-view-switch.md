@@ -14,12 +14,13 @@ Switching Week and Month felt like it was not running at full frame rate. A phon
 ## Fix
 
 - Animate the frame height with Reanimated `useSharedValue`, `useAnimatedStyle`, and `withTiming`, so the resize runs on the UI thread.
-- Keep both the week and month calendars mounted. Hide the inactive one with opacity, `pointerEvents`, and accessibility hiding. The frame still clips with `overflow: 'hidden'`.
+- Keep one month calendar. `weekCollapse` (a local patch on `@super-calendar/native`) animates each week row: the other rows shrink away, and the current row grows from the month row height to the week row height. The day cells stay mounted.
+- A collapsing row keeps its day cells at month height in an absolute layer clipped by the animated slot; skip the capped-month grid `minHeight` while collapsing; fade other rows (`opacity ~ 1 - 3×progress`) so iOS does not stack uncropped pixels when the bottom weeks shrink together.
+- The month stays laid out at its full height. The frame clips it, so the pager does not remeasure on every animation frame.
 - The pill slide and the height share `VIEW_SWITCH_MS`.
 
 ## Do not undo
 
 - Do not put this height animation back on JS-thread `Animated`.
 - Do not remount the calendar with `key={view}` when switching Week and Month.
-
-The two grids still swap in one step. Only the pill and the height are animated.
+- Do not swap in a separate week calendar for this transition. The week is the current month row, grown taller.

@@ -3,7 +3,7 @@ import { Calendar } from '@super-calendar/native';
 import { router } from 'expo-router';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import Reanimated, { Easing as ReanimatedEasing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import Reanimated, { Easing as ReanimatedEasing, runOnJS, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { EVENT_TYPES } from '../../constants/eventTypes';
 import { screenPadding, spacing, theme } from '../../constants/theme';
 import { readableTextOn } from '../../helpers/color';
@@ -19,6 +19,9 @@ const WEEK_ROW_HEIGHT = 79;
 const WEEK_VIEW_HEIGHT = 280;
 // Shared by the Week/Month pill and the calendar height. Change this to retime both.
 const VIEW_SWITCH_MS = 300;
+// How long the selected day's purple fill takes to fade in.
+const SELECT_FADE_MS = 150;
+const WEEK_GRID_HEIGHT = WEEK_VIEW_HEIGHT - WEEKDAY_HEADER_HEIGHT;
 const SUBDUED_TAG_COLOR_MAP = {
   '#ff8c00': '#ffe8cc', // orange
   '#ff4d4f': '#ffd8d9', // red
@@ -90,12 +93,15 @@ const calendarTheme = {
     surface: theme.colors.background,
     todayBackground: theme.colors.primaryDark,
     todayText: theme.colors.onPrimary,
+    selectedBackground: theme.colors.primaryLight,
+    selectedText: theme.colors.primaryDark,
     eventBackground: RANGE_COLOR,
     eventText: theme.colors.text,
   },
   text: {
     monthTitle: { fontSize: theme.fontSize.md, fontWeight: '600' },
-    weekday: { fontSize: theme.fontSize.sm, fontWeight: '600' },
+    // 20pt line plus the calendar's 4pt header padding is the 24pt header the week heights assume.
+    weekday: { fontSize: theme.fontSize.sm, fontWeight: '600', lineHeight: 20 },
     dateCell: { fontSize: theme.fontSize.sm, fontWeight: '400' },
     eventTitle: { fontSize: theme.fontSize.xs, fontWeight: theme.fonts.medium, lineHeight: 14 },
     more: { fontSize: theme.fontSize.xs, fontWeight: theme.fonts.semibold },
@@ -156,7 +162,10 @@ const CalendarPreview = ({ events = [] }) => {
   const [selectedDate, setSelectedDate] = useState(null);
   const [showEventModal, setShowEventModal] = useState(false);
   const [monthDate, setMonthDate] = useState(() => new Date());
+  // The day whose week grows in week view. Starts on today; a tap can move it.
+  const [focusDate, setFocusDate] = useState(() => new Date());
   const [view, setView] = useState('week');
+  const [switching, setSwitching] = useState(false);
   const [optionWidth, setOptionWidth] = useState(0);
   const slide = useRef(new Animated.Value(0)).current;
   const thumbShift = useMemo(
@@ -245,6 +254,14 @@ const CalendarPreview = ({ events = [] }) => {
   );
 
   const openDay = React.useCallback((day) => {
+    setFocusDate(day);
+    // A gray day from the neighboring month still picks that week, and the
+    // grid follows so the selected week stays on screen.
+    setMonthDate((current) => (
+      day.getFullYear() === current.getFullYear() && day.getMonth() === current.getMonth()
+        ? current
+        : day
+    ));
     const dateString = formatDateLocal(day);
     if (!eventsByDate[dateString]) return;
     setSelectedDate(dateString);
@@ -252,37 +269,90 @@ const CalendarPreview = ({ events = [] }) => {
   }, [eventsByDate]);
 
   const shiftPeriod = (delta) => {
-    setMonthDate((current) => (
-      view === 'week'
-        ? new Date(current.getFullYear(), current.getMonth(), current.getDate() + delta * 7)
-        : new Date(current.getFullYear(), current.getMonth() + delta, 1)
-    ));
+    if (view === 'week') {
+      setFocusDate((current) => {
+        const next = new Date(current.getFullYear(), current.getMonth(), current.getDate() + delta * 7);
+        setMonthDate(next);
+        return next;
+      });
+      return;
+    }
+    setMonthDate((current) => {
+      const next = new Date(current.getFullYear(), current.getMonth() + delta, 1);
+      const today = new Date();
+      const sameMonth = today.getFullYear() === next.getFullYear() && today.getMonth() === next.getMonth();
+      setFocusDate(sameMonth ? today : next);
+      return next;
+    });
   };
 
+  const finishSwitch = React.useCallback(() => setSwitching(false), []);
+
   const showWeek = () => {
-    const today = new Date();
-    const sameMonth = today.getFullYear() === monthDate.getFullYear() && today.getMonth() === monthDate.getMonth();
-    setMonthDate(sameMonth ? today : monthDate);
+    weekMode.value = 1;
     slideTo('week');
+    setSwitching(true);
     setView('week');
   };
 
   const periodLabel = view === 'week'
-    ? weekLabel(monthDate)
+    ? weekLabel(focusDate)
     : monthDate.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
   const monthWeeks = weeksInMonth(monthDate);
   const monthHeight = WEEKDAY_HEADER_HEIGHT + monthWeeks * WEEK_ROW_HEIGHT;
-  const calendarHeight = view === 'week' ? WEEK_VIEW_HEIGHT : monthHeight;
-  // Height has to reflow the page, so it cannot use the native driver. Reanimated runs it on the UI thread.
-  const frameHeight = useSharedValue(WEEK_VIEW_HEIGHT);
-  const frameStyle = useAnimatedStyle(() => ({ height: frameHeight.value }));
+  // 0 is the full month, 1 is the current week grown to the week height.
+  const progress = useSharedValue(view === 'week' ? 1 : 0);
+  const weekMode = useSharedValue(view === 'week' ? 1 : 0);
+  const monthH = useSharedValue(monthHeight);
+  const weekCollapse = useMemo(() => ({
+    date: focusDate,
+    progress,
+    monthRowHeight: WEEK_ROW_HEIGHT,
+    weekRowHeight: WEEK_GRID_HEIGHT,
+    selectedFadeMs: SELECT_FADE_MS,
+  }), [focusDate, progress]);
 
   useEffect(() => {
-    frameHeight.value = withTiming(calendarHeight, {
+    monthH.value = view === 'month'
+      ? withTiming(monthHeight, {
+        duration: VIEW_SWITCH_MS,
+        easing: ReanimatedEasing.out(ReanimatedEasing.cubic),
+      })
+      : monthHeight;
+  }, [monthHeight, monthH, view]);
+
+  useEffect(() => {
+    progress.value = withTiming(view === 'week' ? 1 : 0, {
       duration: VIEW_SWITCH_MS,
-      easing: ReanimatedEasing.out(ReanimatedEasing.cubic),
+      easing: ReanimatedEasing.inOut(ReanimatedEasing.cubic),
+    }, (finished) => {
+      if (finished) runOnJS(finishSwitch)();
     });
-  }, [calendarHeight, frameHeight]);
+  }, [view, progress, finishSwitch]);
+
+  const frameStyle = useAnimatedStyle(() => ({
+    height: monthH.value + (WEEK_VIEW_HEIGHT - monthH.value) * progress.value,
+  }));
+  // Swap on the UI thread as soon as the collapse reaches its last frame.
+  const monthLayerStyle = useAnimatedStyle(() => ({
+    opacity: weekMode.value === 1 && progress.value >= 1 ? 0 : 1,
+  }));
+  const weekPagerStyle = useAnimatedStyle(() => ({
+    opacity: weekMode.value === 1 && progress.value >= 1 ? 1 : 0,
+  }));
+
+  // Settled week view uses the calendar's own week pager, so a partial swipe
+  // shows the neighboring week's days. The pager stays mounted and hidden so it
+  // has already measured before the Week/Month animation reveals it.
+  const weekSettled = view === 'week' && !switching;
+  const onWeekPage = (next) => {
+    setFocusDate((current) => {
+      const offset = (current.getDay() - next.getDay() + 7) % 7;
+      const selected = new Date(next.getFullYear(), next.getMonth(), next.getDate() + offset);
+      setMonthDate(selected);
+      return selected;
+    });
+  };
 
   return (
     <View style={styles.container}>
@@ -302,39 +372,11 @@ const CalendarPreview = ({ events = [] }) => {
         />
       </View>
       <Reanimated.View style={[styles.calendarFrame, frameStyle]}>
-        {/* Both stay mounted so the switch does not blank the calendar while the next view loads. */}
-        <View
-          pointerEvents={view === 'week' ? 'auto' : 'none'}
-          accessibilityElementsHidden={view !== 'week'}
-          importantForAccessibility={view === 'week' ? 'auto' : 'no-hide-descendants'}
-          style={[styles.calendarLayer, { height: WEEK_VIEW_HEIGHT, opacity: view === 'week' ? 1 : 0 }]}
-        >
-          <Calendar
-            mode="multiweek"
-            numberOfWeeks={1}
-            date={monthDate}
-            events={monthEvents}
-            weekStartsOn={0}
-            showTitle={false}
-            highlightWeekends={false}
-            ellipsizeTitle
-            moreLabel="+{moreCount}"
-            getEventId={(event) => event.calendarId}
-            theme={calendarTheme}
-            eventCellStyle={(event) => ({ backgroundColor: event.color })}
-            onChangeDate={(next) => setMonthDate(next)}
-            onPressDay={openDay}
-            onPressMore={(_hidden, day) => openDay(day)}
-            onPressEvent={(event) => {
-              if (event.id) router.push(`/events/${event.id}`);
-            }}
-          />
-        </View>
-        <View
-          pointerEvents={view === 'month' ? 'auto' : 'none'}
-          accessibilityElementsHidden={view !== 'month'}
-          importantForAccessibility={view === 'month' ? 'auto' : 'no-hide-descendants'}
-          style={[styles.calendarLayer, { height: monthHeight, opacity: view === 'month' ? 1 : 0 }]}
+        {/* Keep the month laid out at its full height so the pager does not
+            remeasure on every frame. The frame clips down to the grown week. */}
+        <Reanimated.View
+          pointerEvents={weekSettled ? 'none' : 'auto'}
+          style={[{ height: monthHeight }, monthLayerStyle]}
         >
           <Calendar
             mode="month"
@@ -343,20 +385,53 @@ const CalendarPreview = ({ events = [] }) => {
             weekStartsOn={0}
             showTitle={false}
             highlightWeekends={false}
-            maxVisibleEventCount={2}
+            maxVisibleEventCount={view === 'week' && !switching ? undefined : 2}
+            weekCollapse={weekCollapse}
+            selectedDates={[focusDate]}
+            swipeEnabled={view === 'month' && !switching}
             ellipsizeTitle
             moreLabel="+{moreCount}"
             getEventId={(event) => event.calendarId}
             theme={calendarTheme}
             eventCellStyle={(event) => ({ backgroundColor: event.color })}
-            onChangeDate={(next) => setMonthDate(next)}
+            onChangeDate={(next) => {
+              setMonthDate(next);
+              setFocusDate(next);
+            }}
             onPressDay={openDay}
             onPressMore={(_hidden, day) => openDay(day)}
             onPressEvent={(event) => {
               if (event.id) router.push(`/events/${event.id}`);
             }}
           />
-        </View>
+        </Reanimated.View>
+          <Reanimated.View
+            pointerEvents={weekSettled ? 'auto' : 'none'}
+            style={[StyleSheet.absoluteFill, weekPagerStyle]}
+          >
+            <Calendar
+              mode="multiweek"
+              numberOfWeeks={1}
+              date={focusDate}
+              events={monthEvents}
+              weekStartsOn={0}
+              showTitle={false}
+              highlightWeekends={false}
+              selectedDates={[focusDate]}
+              swipeEnabled
+              ellipsizeTitle
+              moreLabel="+{moreCount}"
+              getEventId={(event) => event.calendarId}
+              theme={calendarTheme}
+              eventCellStyle={(event) => ({ backgroundColor: event.color })}
+              onChangeDate={onWeekPage}
+              onPressDay={openDay}
+              onPressMore={(_hidden, day) => openDay(day)}
+              onPressEvent={(event) => {
+                if (event.id) router.push(`/events/${event.id}`);
+              }}
+            />
+          </Reanimated.View>
       </Reanimated.View>
       <View style={styles.viewToggle}>
         {optionWidth > 0 && (
@@ -373,7 +448,9 @@ const CalendarPreview = ({ events = [] }) => {
               onPress={() => {
                 if (option === 'week') showWeek();
                 else {
+                  weekMode.value = 0;
                   slideTo('month');
+                  setSwitching(true);
                   setView('month');
                 }
               }}
@@ -492,12 +569,6 @@ const styles = StyleSheet.create({
   },
   calendarFrame: {
     overflow: 'hidden',
-  },
-  calendarLayer: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
   },
   emptyText: {
     textAlign: 'center',
