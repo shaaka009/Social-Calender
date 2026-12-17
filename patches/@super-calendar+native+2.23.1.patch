@@ -46,7 +46,7 @@ index 10eeb75..3c128f0 100644
              renderEvent={resolvedRenderEvent}
              getEventId={getEventId}
 diff --git a/node_modules/@super-calendar/native/src/components/MonthPager.tsx b/node_modules/@super-calendar/native/src/components/MonthPager.tsx
-index bbdae6f..3366f65 100644
+index bbdae6f..c3aec3a 100644
 --- a/node_modules/@super-calendar/native/src/components/MonthPager.tsx
 +++ b/node_modules/@super-calendar/native/src/components/MonthPager.tsx
 @@ -38,6 +38,7 @@ import {
@@ -79,7 +79,81 @@ index bbdae6f..3366f65 100644
    classNames,
    styles: styleOverrides,
  }: DateRowsPagerProps<T> & { initialAnchor?: Date }): ReactElement {
-@@ -526,6 +535,7 @@ function DateRowsPagerInner<T>({
+@@ -350,11 +359,13 @@ function DateRowsPagerInner<T>({
+   // actually sits, letting us tell swipe-driven month changes from external ones.
+   const activeIndex = indexOfMonth(date);
+   const viewedIndexRef = useRef(activeIndex);
+-  // While a programmatic scroll (a "today" button, prev/next, or any date set from
+-  // outside) is settling, this holds its target index. Viewability ticks for the
+-  // months it crosses are ignored until it lands, so they can't report a month in
+-  // between back as the new date — which made jumps land one month short.
++  // Target of a programmatic scroll (today, prev/next, or the other pager moving
++  // the date). Viewability is ignored until a finger drag, including the page the
++  // scroll left, which is reported again once the height changes.
+   const pendingScrollIndexRef = useRef<number | null>(null);
++  // Months a swipe already reported. A fast second swipe paints the first month
++  // late; that paint is in this set, so it must not scroll the list backward.
++  const inFlightRef = useRef(new Set<number>());
+   // Bumped after each reported swipe, so the pager re-renders with the `date` the
+   // app chose even when the app kept the old one (no prop changes then).
+   const [swipeReports, setSwipeReports] = useState(0);
+@@ -376,11 +387,13 @@ function DateRowsPagerInner<T>({
+       if (isWeb) return;
+       const settled = info.viewableItems.find((token) => token.isViewable);
+       if (settled?.index == null) return;
+-      // A programmatic scroll is settling: ignore the months it crosses, and clear
+-      // the pending target (without reporting a date) once it reaches the target.
++      // A programmatic scroll is settling. Ignore every page it reports until a
++      // finger drag; the page it left can show up again after the target does.
+       if (pendingScrollIndexRef.current != null) {
+         if (settled.index === pendingScrollIndexRef.current) {
+-          pendingScrollIndexRef.current = null;
++          // Leave pending set. After a jump, the list still reports the page it
++          // left; clearing here made that report a swipe, and the month and week
++          // pagers chased each other. A finger drag clears it.
+           viewedIndexRef.current = settled.index;
+         }
+         return;
+@@ -388,6 +401,7 @@ function DateRowsPagerInner<T>({
+       if (settled.index === viewedIndexRef.current) return;
+       viewedIndexRef.current = settled.index;
+       if (!settled.item) return;
++      inFlightRef.current.add(settled.index);
+       onChangeDate(settled.item, { reason: "swipe" });
+       // A transition, so an app that sets `date` in a transition of its own is
+       // batched with it and never sees the page-back below.
+@@ -399,7 +413,12 @@ function DateRowsPagerInner<T>({
+   // Realign the list when the month changes from outside a swipe (e.g. a "today"
+   // button). Swipe-driven changes already match.
+   useEffect(() => {
+-    if (activeIndex === viewedIndexRef.current) return;
++    if (activeIndex === viewedIndexRef.current) {
++      inFlightRef.current.clear();
++      return;
++    }
++    if (inFlightRef.current.has(activeIndex)) return;
++    inFlightRef.current.clear();
+     viewedIndexRef.current = activeIndex;
+     pendingScrollIndexRef.current = activeIndex;
+     void listRef.current?.scrollToIndex({ index: activeIndex, animated: false });
+@@ -437,12 +456,16 @@ function DateRowsPagerInner<T>({
+     // Not while a finger holds the pager: it would snap back to the held page on
+     // release. The drag end re-runs this check.
+     if (swipeReports === 0 || activeIndex === viewedIndexRef.current) return;
++    // This date is an older swipe the list has already left. Scrolling to it
++    // reports that month again and the two pages swap until React gives up.
++    if (inFlightRef.current.has(activeIndex)) return;
+     if (pagerDraggingRef.current) {
+       pageBackHeldRef.current = true;
+       if (Platform.OS === "android" && !heldReleaseTimerRef.current)
+         armHeldRelease(PAGER_HELD_DRAG_MS);
+       return;
+     }
++    inFlightRef.current.clear();
+     viewedIndexRef.current = activeIndex;
+     pendingScrollIndexRef.current = activeIndex;
+     void listRef.current?.scrollToIndex({ index: activeIndex, animated: !reduceMotion });
+@@ -526,6 +549,7 @@ function DateRowsPagerInner<T>({
        chipGap,
        renderCreateGhost,
        onCreateEvent,
@@ -87,7 +161,7 @@ index bbdae6f..3366f65 100644
        createGhostClassName: classNames?.createGhost,
        createGhostStyle: styleOverrides?.createGhost,
      }),
-@@ -544,6 +554,7 @@ function DateRowsPagerInner<T>({
+@@ -544,6 +568,7 @@ function DateRowsPagerInner<T>({
        chipGap,
        renderCreateGhost,
        onCreateEvent,
@@ -95,7 +169,7 @@ index bbdae6f..3366f65 100644
        classNames?.createGhost,
        styleOverrides?.createGhost,
      ],
-@@ -624,6 +635,7 @@ function DateRowsPagerInner<T>({
+@@ -624,6 +649,7 @@ function DateRowsPagerInner<T>({
            eventStartEditable={eventStartEditable}
            eventOverlap={eventOverlap}
            renderCustomDateForMonth={renderCustomDateForMonth}
@@ -103,7 +177,7 @@ index bbdae6f..3366f65 100644
            classNames={classNames}
            styles={styleOverrides}
          />
-@@ -670,6 +682,7 @@ function DateRowsPagerInner<T>({
+@@ -670,6 +696,7 @@ function DateRowsPagerInner<T>({
        eventStartEditable,
        eventOverlap,
        renderCustomDateForMonth,
@@ -111,6 +185,22 @@ index bbdae6f..3366f65 100644
        classNames,
        styleOverrides,
      ],
+@@ -723,9 +750,13 @@ function DateRowsPagerInner<T>({
+           testID="month-pager"
+           style={styles.pager}
+           onLayout={(event) => {
+-            setPageHeight(event.nativeEvent.layout.height);
++            const nextHeight = Math.round(event.nativeEvent.layout.height);
++            const nextWidth = Math.round(event.nativeEvent.layout.width);
++            // Same size must not set state. A new value refreshes every page, and
++            // LegendList then lays out again.
++            setPageHeight((current) => (current === nextHeight ? current : nextHeight));
++            setContainerWidth((current) => (current === nextWidth ? current : nextWidth));
+             setPageMeasured(true);
+-            setContainerWidth(event.nativeEvent.layout.width);
+           }}
+         >
+           <LegendList
 diff --git a/node_modules/@super-calendar/native/src/components/MonthView.tsx b/node_modules/@super-calendar/native/src/components/MonthView.tsx
 index 312c6f9..3689bab 100644
 --- a/node_modules/@super-calendar/native/src/components/MonthView.tsx

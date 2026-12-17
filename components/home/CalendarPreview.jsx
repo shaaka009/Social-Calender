@@ -346,6 +346,8 @@ const CalendarPreview = ({ events = [] }) => {
   // has already measured before the Week/Month animation reveals it.
   const weekSettled = view === 'week' && !switching;
   const onWeekPage = (next) => {
+    // The week pager stays mounted under the month. Its scroll reports are not swipes.
+    if (!weekSettled) return;
     setFocusDate((current) => {
       const offset = (current.getDay() - next.getDay() + 7) % 7;
       const selected = new Date(next.getFullYear(), next.getMonth(), next.getDate() + offset);
@@ -395,6 +397,7 @@ const CalendarPreview = ({ events = [] }) => {
             theme={calendarTheme}
             eventCellStyle={(event) => ({ backgroundColor: event.color })}
             onChangeDate={(next) => {
+              if (view !== 'month' || switching) return;
               setMonthDate(next);
               setFocusDate(next);
             }}
