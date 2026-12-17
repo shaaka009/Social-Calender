@@ -14,6 +14,7 @@ import CreateTagModal from '../../components/tags/CreateTagModal';
 import TagEditModal from '../../components/tags/TagEditModal';
 import { screenPadding, spacing, theme } from '../../constants/theme';
 import { readableTextOn } from '../../helpers/color';
+import { tagStripStyles } from '../../helpers/tagStripStyles';
 import useContactRequests from '../../helpers/useContactRequests';
 import useContacts from '../../helpers/useContacts';
 import useRefresh from '../../helpers/useRefresh';
@@ -286,6 +287,7 @@ const Contacts = () => {
 };
 
 const styles = StyleSheet.create({
+  ...tagStripStyles,
   container: {
     flex: 1,
   },
@@ -322,64 +324,6 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm,
     fontSize: theme.fontSize.md,
     color: theme.colors.text,
-  },
-  tagStrip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: spacing.sm,
-    paddingLeft: spacing.sm,
-  },
-  plusButton: {
-    width: theme.hitTarget,
-    height: theme.hitTarget,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  plusCircle: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: theme.colors.primaryDark,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  pressed: {
-    opacity: 0.6,
-  },
-  tagScroll: {
-    flex: 1,
-    minWidth: 0,
-    overflow: 'hidden',
-  },
-  chipRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    paddingVertical: spacing.xs,
-    paddingLeft: spacing.xs,
-    paddingRight: spacing.xxxl,
-  },
-  tagFade: {
-    position: 'absolute',
-    right: 0,
-    top: 0,
-    bottom: 0,
-    width: spacing.huge,
-  },
-  ghostTag: {
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs,
-    borderRadius: theme.radius.lg,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    borderStyle: 'dashed',
-    minHeight: 32,
-    justifyContent: 'center',
-  },
-  ghostTagText: {
-    ...theme.typography.footnote,
-    color: theme.colors.textLight,
-    fontStyle: 'italic',
   },
   listContent: {
     paddingBottom: spacing.md,
