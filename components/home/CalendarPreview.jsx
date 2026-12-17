@@ -1,8 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Calendar } from '@super-calendar/native';
 import { router } from 'expo-router';
-import React, { useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Animated, Easing, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import Reanimated, { Easing as ReanimatedEasing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { EVENT_TYPES } from '../../constants/eventTypes';
 import { screenPadding, spacing, theme } from '../../constants/theme';
 import { readableTextOn } from '../../helpers/color';
@@ -16,6 +17,8 @@ const WEEKDAY_HEADER_HEIGHT = 24;
 const WEEK_ROW_HEIGHT = 79;
 // One tall week row, so a day can show more events than the month's two lanes.
 const WEEK_VIEW_HEIGHT = 280;
+// Shared by the Week/Month pill and the calendar height. Change this to retime both.
+const VIEW_SWITCH_MS = 300;
 const SUBDUED_TAG_COLOR_MAP = {
   '#ff8c00': '#ffe8cc', // orange
   '#ff4d4f': '#ffd8d9', // red
@@ -153,7 +156,22 @@ const CalendarPreview = ({ events = [] }) => {
   const [selectedDate, setSelectedDate] = useState(null);
   const [showEventModal, setShowEventModal] = useState(false);
   const [monthDate, setMonthDate] = useState(() => new Date());
-  const [view, setView] = useState('month');
+  const [view, setView] = useState('week');
+  const [optionWidth, setOptionWidth] = useState(0);
+  const slide = useRef(new Animated.Value(0)).current;
+  const thumbShift = useMemo(
+    () => slide.interpolate({ inputRange: [0, 1], outputRange: [0, optionWidth] }),
+    [slide, optionWidth]
+  );
+
+  const slideTo = (next) => {
+    Animated.timing(slide, {
+      toValue: next === 'month' ? 1 : 0,
+      duration: VIEW_SWITCH_MS,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    }).start();
+  };
   const closeEventModal = React.useCallback(() => {
     setShowEventModal(false);
   }, []);
@@ -245,6 +263,7 @@ const CalendarPreview = ({ events = [] }) => {
     const today = new Date();
     const sameMonth = today.getFullYear() === monthDate.getFullYear() && today.getMonth() === monthDate.getMonth();
     setMonthDate(sameMonth ? today : monthDate);
+    slideTo('week');
     setView('week');
   };
 
@@ -252,9 +271,18 @@ const CalendarPreview = ({ events = [] }) => {
     ? weekLabel(monthDate)
     : monthDate.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
   const monthWeeks = weeksInMonth(monthDate);
-  const calendarHeight = view === 'week'
-    ? WEEK_VIEW_HEIGHT
-    : WEEKDAY_HEADER_HEIGHT + monthWeeks * WEEK_ROW_HEIGHT;
+  const monthHeight = WEEKDAY_HEADER_HEIGHT + monthWeeks * WEEK_ROW_HEIGHT;
+  const calendarHeight = view === 'week' ? WEEK_VIEW_HEIGHT : monthHeight;
+  // Height has to reflow the page, so it cannot use the native driver. Reanimated runs it on the UI thread.
+  const frameHeight = useSharedValue(WEEK_VIEW_HEIGHT);
+  const frameStyle = useAnimatedStyle(() => ({ height: frameHeight.value }));
+
+  useEffect(() => {
+    frameHeight.value = withTiming(calendarHeight, {
+      duration: VIEW_SWITCH_MS,
+      easing: ReanimatedEasing.out(ReanimatedEasing.cubic),
+    });
+  }, [calendarHeight, frameHeight]);
 
   return (
     <View style={styles.container}>
@@ -273,17 +301,91 @@ const CalendarPreview = ({ events = [] }) => {
           color={theme.colors.primaryDark}
         />
       </View>
+      <Reanimated.View style={[styles.calendarFrame, frameStyle]}>
+        {/* Both stay mounted so the switch does not blank the calendar while the next view loads. */}
+        <View
+          pointerEvents={view === 'week' ? 'auto' : 'none'}
+          accessibilityElementsHidden={view !== 'week'}
+          importantForAccessibility={view === 'week' ? 'auto' : 'no-hide-descendants'}
+          style={[styles.calendarLayer, { height: WEEK_VIEW_HEIGHT, opacity: view === 'week' ? 1 : 0 }]}
+        >
+          <Calendar
+            mode="multiweek"
+            numberOfWeeks={1}
+            date={monthDate}
+            events={monthEvents}
+            weekStartsOn={0}
+            showTitle={false}
+            highlightWeekends={false}
+            ellipsizeTitle
+            moreLabel="+{moreCount}"
+            getEventId={(event) => event.calendarId}
+            theme={calendarTheme}
+            eventCellStyle={(event) => ({ backgroundColor: event.color })}
+            onChangeDate={(next) => setMonthDate(next)}
+            onPressDay={openDay}
+            onPressMore={(_hidden, day) => openDay(day)}
+            onPressEvent={(event) => {
+              if (event.id) router.push(`/events/${event.id}`);
+            }}
+          />
+        </View>
+        <View
+          pointerEvents={view === 'month' ? 'auto' : 'none'}
+          accessibilityElementsHidden={view !== 'month'}
+          importantForAccessibility={view === 'month' ? 'auto' : 'no-hide-descendants'}
+          style={[styles.calendarLayer, { height: monthHeight, opacity: view === 'month' ? 1 : 0 }]}
+        >
+          <Calendar
+            mode="month"
+            date={monthDate}
+            events={monthEvents}
+            weekStartsOn={0}
+            showTitle={false}
+            highlightWeekends={false}
+            maxVisibleEventCount={2}
+            ellipsizeTitle
+            moreLabel="+{moreCount}"
+            getEventId={(event) => event.calendarId}
+            theme={calendarTheme}
+            eventCellStyle={(event) => ({ backgroundColor: event.color })}
+            onChangeDate={(next) => setMonthDate(next)}
+            onPressDay={openDay}
+            onPressMore={(_hidden, day) => openDay(day)}
+            onPressEvent={(event) => {
+              if (event.id) router.push(`/events/${event.id}`);
+            }}
+          />
+        </View>
+      </Reanimated.View>
       <View style={styles.viewToggle}>
-        {['month', 'week'].map((option) => {
+        {optionWidth > 0 && (
+          <Animated.View
+            pointerEvents="none"
+            style={[styles.viewThumb, { width: optionWidth, transform: [{ translateX: thumbShift }] }]}
+          />
+        )}
+        {['week', 'month'].map((option) => {
           const selected = view === option;
           return (
             <Pressable
               key={option}
-              onPress={() => (option === 'week' ? showWeek() : setView('month'))}
+              onPress={() => {
+                if (option === 'week') showWeek();
+                else {
+                  slideTo('month');
+                  setView('month');
+                }
+              }}
+              onLayout={(event) => {
+                const width = event.nativeEvent.layout.width;
+                setOptionWidth((current) => (width > current ? width : current));
+              }}
+              hitSlop={6}
               accessibilityRole="button"
               accessibilityState={{ selected }}
               accessibilityLabel={option === 'week' ? 'Week view' : 'Month view'}
-              style={[styles.viewOption, selected && styles.viewOptionSelected]}
+              style={[styles.viewOption, optionWidth > 0 && { width: optionWidth }]}
             >
               <Text style={[styles.viewOptionText, selected && styles.viewOptionTextSelected]}>
                 {option === 'week' ? 'Week' : 'Month'}
@@ -291,30 +393,6 @@ const CalendarPreview = ({ events = [] }) => {
             </Pressable>
           );
         })}
-      </View>
-      <View style={[styles.calendarFrame, { height: calendarHeight }]}>
-        <Calendar
-          key={view}
-          mode={view === 'week' ? 'multiweek' : 'month'}
-          numberOfWeeks={1}
-          date={monthDate}
-          events={monthEvents}
-          weekStartsOn={0}
-          showTitle={false}
-          highlightWeekends={false}
-          maxVisibleEventCount={view === 'month' ? 2 : undefined}
-          ellipsizeTitle
-          moreLabel="+{moreCount}"
-          getEventId={(event) => event.calendarId}
-          theme={calendarTheme}
-          eventCellStyle={(event) => ({ backgroundColor: event.color })}
-          onChangeDate={(next) => setMonthDate(next)}
-          onPressDay={openDay}
-          onPressMore={(_hidden, day) => openDay(day)}
-          onPressEvent={(event) => {
-            if (event.id) router.push(`/events/${event.id}`);
-          }}
-        />
       </View>
       {calendarEvents.length === 0 && (
         <Text style={styles.emptyText}>No upcoming events</Text>
@@ -374,7 +452,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: spacing.sm,
+    marginBottom: spacing.xs,
   },
   monthLabel: {
     ...theme.typography.heading,
@@ -385,31 +463,41 @@ const styles = StyleSheet.create({
   viewToggle: {
     flexDirection: 'row',
     alignSelf: 'center',
-    marginBottom: spacing.sm,
-    padding: spacing.xxs,
-    borderRadius: theme.radius.sm,
-    backgroundColor: theme.colors.backgroundSecondary,
+    marginTop: spacing.md,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: theme.colors.gray,
+    overflow: 'hidden',
+  },
+  viewThumb: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: theme.colors.primaryLight,
   },
   viewOption: {
-    minHeight: theme.hitTarget,
-    minWidth: 88,
-    paddingHorizontal: spacing.lg,
+    height: 32,
+    paddingHorizontal: spacing.md,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: theme.radius.xs,
-  },
-  viewOptionSelected: {
-    backgroundColor: theme.colors.background,
   },
   viewOptionText: {
     ...theme.typography.label,
-    color: theme.colors.textLight,
+    color: theme.colors.text,
   },
   viewOptionTextSelected: {
     color: theme.colors.primaryDark,
   },
   calendarFrame: {
     overflow: 'hidden',
+  },
+  calendarLayer: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
   },
   emptyText: {
     textAlign: 'center',
