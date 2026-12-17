@@ -1,6 +1,5 @@
 import { Ionicons } from "@expo/vector-icons";
 import { Image } from "expo-image";
-import * as ImagePicker from "expo-image-picker";
 import { router } from "expo-router";
 import React, { useRef, useState } from "react";
 import {
@@ -15,7 +14,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import CustomButton from "../../components/CustomButton";
 import ScreenWrapper from "../../components/ScreenWrapper";
 import { screenPadding, spacing, theme } from "../../constants/theme";
-import { appendLocalImage } from "../../helpers/localImage";
+import { appendLocalImage, pickSquareImage } from "../../helpers/localImage";
 import useProfile, { useUpdateProfileMutation } from "../../helpers/useProfile";
 import { useSubmitGuard } from "../../helpers/useSubmitGuard";
 
@@ -37,25 +36,8 @@ const OnboardingStep2 = () => {
   const profilePicture = pickedPicture || profile?.profile_picture || null;
 
   const handleImagePick = async () => {
-    try {
-      const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-      if (!permission.granted) {
-        Alert.alert("Permission required", "Please allow photo library access to continue.");
-        return;
-      }
-      const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ['images'],
-        allowsEditing: true,
-        aspect: [1, 1],
-        quality: 0.8,
-      });
-
-      if (!result.canceled) {
-        setPickedPicture(result.assets[0].uri);
-      }
-    } catch {
-      Alert.alert("Error", "Failed to pick image");
-    }
+    const uri = await pickSquareImage();
+    if (uri) setPickedPicture(uri);
   };
 
   const handleContinue = () => run(async () => {

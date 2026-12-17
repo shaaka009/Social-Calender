@@ -1,8 +1,8 @@
 import { Image } from 'expo-image';
-import * as ImagePicker from 'expo-image-picker';
 import React from 'react';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { spacing, theme } from '../../constants/theme';
+import { pickSquareImage } from '../../helpers/localImage';
 import { getPersonAvatarColors, getPersonInitials } from '../../helpers/avatar';
 import ContactMethodsEditor from '../ContactMethodsEditor';
 import CustomInput from '../CustomInput';
@@ -38,24 +38,8 @@ const ContactFormFields = ({
   const initials = getPersonInitials(values);
 
   const handleImagePick = async () => {
-    try {
-      const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-      if (!permission.granted) {
-        Alert.alert('Permission required', 'Please allow photo library access to choose a contact photo.');
-        return;
-      }
-      const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ['images'],
-        allowsEditing: true,
-        aspect: [1, 1],
-        quality: 0.8,
-      });
-      if (!result.canceled) {
-        onChange('profile_picture', result.assets[0].uri);
-      }
-    } catch (_err) {
-      Alert.alert('Error', 'Failed to pick image');
-    }
+    const uri = await pickSquareImage();
+    if (uri) onChange('profile_picture', uri);
   };
 
   return (

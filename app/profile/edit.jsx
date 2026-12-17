@@ -1,5 +1,4 @@
 import { Image } from "expo-image";
-import * as ImagePicker from "expo-image-picker";
 import { useNavigation, useRouter } from "expo-router";
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Alert, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
@@ -13,7 +12,7 @@ import ScreenWrapper from "../../components/ScreenWrapper";
 import CityLocationField from "../../components/CityLocationField";
 import { screenPadding, spacing, theme } from "../../constants/theme";
 import { getPersonAvatarColors, getPersonInitials } from "../../helpers/avatar";
-import { appendLocalImage } from "../../helpers/localImage";
+import { appendLocalImage, pickSquareImage } from "../../helpers/localImage";
 import useDiscardGuard from "../../helpers/useDiscardGuard";
 import useProfile, { useUpdateProfileMutation } from "../../helpers/useProfile";
 import { locationProblem } from "../../helpers/cities";
@@ -102,25 +101,8 @@ const EditProfileScreen = () => {
   };
 
   const handleImagePick = async () => {
-    try {
-      const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-      if (!permission.granted) {
-        Alert.alert("Permission required", "Please allow photo library access to choose a profile photo.");
-        return;
-      }
-      const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ['images'],
-        allowsEditing: true,
-        aspect: [1, 1],
-        quality: 0.8,
-      });
-
-      if (!result.canceled) {
-        handleChange("profile_picture", result.assets[0].uri);
-      }
-    } catch {
-      Alert.alert("Error", "Failed to pick image");
-    }
+    const uri = await pickSquareImage();
+    if (uri) handleChange("profile_picture", uri);
   };
 
   const handleSave = () => run(async () => {
