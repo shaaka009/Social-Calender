@@ -3,7 +3,7 @@ import { Calendar } from '@super-calendar/native';
 import { router } from 'expo-router';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import Reanimated, { Easing as ReanimatedEasing, runOnJS, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import Reanimated, { cancelAnimation, Easing as ReanimatedEasing, runOnJS, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { EVENT_TYPES } from '../../constants/eventTypes';
 import { screenPadding, spacing, theme } from '../../constants/theme';
 import { readableTextOn } from '../../helpers/color';
@@ -19,6 +19,9 @@ const WEEK_ROW_HEIGHT = 79;
 const WEEK_VIEW_HEIGHT = 280;
 // Shared by the Week/Month pill and the calendar height. Change this to retime both.
 const VIEW_SWITCH_MS = 300;
+// Quiet time after the last swipe. The month title, week title, and month
+// height all wait, and a second swipe in this window replaces the target.
+const MONTH_SETTLE_MS = 280;
 // How long the selected day's purple fill takes to fade in.
 const SELECT_FADE_MS = 150;
 const WEEK_GRID_HEIGHT = WEEK_VIEW_HEIGHT - WEEKDAY_HEADER_HEIGHT;
@@ -162,24 +165,54 @@ const CalendarPreview = ({ events = [] }) => {
   const [selectedDate, setSelectedDate] = useState(null);
   const [showEventModal, setShowEventModal] = useState(false);
   const [monthDate, setMonthDate] = useState(() => new Date());
+  const [titleDate, setTitleDate] = useState(monthDate);
   // The day whose week grows in week view. Starts on today; a tap can move it.
   const [focusDate, setFocusDate] = useState(() => new Date());
   const [view, setView] = useState('week');
   const [switching, setSwitching] = useState(false);
   const [optionWidth, setOptionWidth] = useState(0);
   const slide = useRef(new Animated.Value(0)).current;
+  const todayScale = useRef(new Animated.Value(1)).current;
   const thumbShift = useMemo(
     () => slide.interpolate({ inputRange: [0, 1], outputRange: [0, optionWidth] }),
     [slide, optionWidth]
   );
 
   const slideTo = (next) => {
+    slide.stopAnimation();
     Animated.timing(slide, {
       toValue: next === 'month' ? 1 : 0,
       duration: VIEW_SWITCH_MS,
       easing: Easing.out(Easing.cubic),
       useNativeDriver: true,
     }).start();
+  };
+
+  const measureOption = (event) => {
+    const width = event.nativeEvent.layout.width;
+    setOptionWidth((current) => (width > current ? width : current));
+  };
+
+  const goToToday = () => {
+    const today = new Date();
+    setFocusDate(today);
+    setMonthDate(today);
+    todayScale.stopAnimation();
+    todayScale.setValue(1);
+    Animated.sequence([
+      Animated.timing(todayScale, {
+        toValue: 0.86,
+        duration: 90,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }),
+      Animated.spring(todayScale, {
+        toValue: 1,
+        speed: 16,
+        bounciness: 12,
+        useNativeDriver: true,
+      }),
+    ]).start();
   };
   const closeEventModal = React.useCallback(() => {
     setShowEventModal(false);
@@ -295,9 +328,6 @@ const CalendarPreview = ({ events = [] }) => {
     setView('week');
   };
 
-  const periodLabel = view === 'week'
-    ? weekLabel(focusDate)
-    : monthDate.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
   const monthWeeks = weeksInMonth(monthDate);
   const monthHeight = WEEKDAY_HEADER_HEIGHT + monthWeeks * WEEK_ROW_HEIGHT;
   // 0 is the full month, 1 is the current week grown to the week height.
@@ -312,14 +342,49 @@ const CalendarPreview = ({ events = [] }) => {
     selectedFadeMs: SELECT_FADE_MS,
   }), [focusDate, progress]);
 
+  const viewRef = useRef(view);
+  const liveDate = view === 'week' ? focusDate : monthDate;
+  const labelDate = viewRef.current === view ? titleDate : liveDate;
+  const periodLabel = view === 'week'
+    ? weekLabel(labelDate)
+    : labelDate.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+
   useEffect(() => {
-    monthH.value = view === 'month'
-      ? withTiming(monthHeight, {
-        duration: VIEW_SWITCH_MS,
-        easing: ReanimatedEasing.out(ReanimatedEasing.cubic),
-      })
-      : monthHeight;
-  }, [monthHeight, monthH, view]);
+    const wasMonth = viewRef.current === 'month';
+    const wasWeek = viewRef.current === 'week';
+    viewRef.current = view;
+    const applyTitle = (date, byWeek) => {
+      setTitleDate((current) => {
+        if (byWeek) {
+          return startOfWeek(current).getTime() === startOfWeek(date).getTime() ? current : date;
+        }
+        return current.getFullYear() === date.getFullYear() && current.getMonth() === date.getMonth()
+          ? current
+          : date;
+      });
+    };
+    if (view === 'week' && wasWeek) {
+      const timeout = setTimeout(() => applyTitle(focusDate, true), MONTH_SETTLE_MS);
+      return () => clearTimeout(timeout);
+    }
+    if (view !== 'month' || !wasMonth) {
+      monthH.value = monthHeight;
+      applyTitle(view === 'week' ? focusDate : monthDate, view === 'week');
+      return;
+    }
+    const nextHeight = monthHeight;
+    if (monthH.value !== nextHeight) cancelAnimation(monthH);
+    const timeout = setTimeout(() => {
+      applyTitle(monthDate, false);
+      if (monthH.value !== nextHeight) {
+        monthH.value = withTiming(nextHeight, {
+          duration: VIEW_SWITCH_MS,
+          easing: ReanimatedEasing.inOut(ReanimatedEasing.cubic),
+        });
+      }
+    }, MONTH_SETTLE_MS);
+    return () => clearTimeout(timeout);
+  }, [focusDate, monthDate, monthHeight, monthH, view]);
 
   useEffect(() => {
     progress.value = withTiming(view === 'week' ? 1 : 0, {
@@ -378,7 +443,7 @@ const CalendarPreview = ({ events = [] }) => {
             remeasure on every frame. The frame clips down to the grown week. */}
         <Reanimated.View
           pointerEvents={weekSettled ? 'none' : 'auto'}
-          style={[{ height: monthHeight }, monthLayerStyle]}
+          style={[styles.monthLayer, { height: monthHeight }, monthLayerStyle]}
         >
           <Calendar
             mode="month"
@@ -436,7 +501,19 @@ const CalendarPreview = ({ events = [] }) => {
             />
           </Reanimated.View>
       </Reanimated.View>
-      <View style={styles.viewToggle}>
+      <View style={styles.viewToggleWrap}>
+        <Animated.View style={[styles.todayButton, { transform: [{ scale: todayScale }] }]}>
+          <Pressable
+            onPress={goToToday}
+            hitSlop={6}
+            accessibilityRole="button"
+            accessibilityLabel="Today"
+            style={styles.todayButtonHit}
+          >
+            <Ionicons name="refresh" size={16} color={theme.colors.text} />
+          </Pressable>
+        </Animated.View>
+        <View style={styles.viewToggle}>
         {optionWidth > 0 && (
           <Animated.View
             pointerEvents="none"
@@ -457,10 +534,7 @@ const CalendarPreview = ({ events = [] }) => {
                   setView('month');
                 }
               }}
-              onLayout={(event) => {
-                const width = event.nativeEvent.layout.width;
-                setOptionWidth((current) => (width > current ? width : current));
-              }}
+              onLayout={measureOption}
               hitSlop={6}
               accessibilityRole="button"
               accessibilityState={{ selected }}
@@ -473,6 +547,8 @@ const CalendarPreview = ({ events = [] }) => {
             </Pressable>
           );
         })}
+        </View>
+        <View style={styles.todaySpacer} />
       </View>
       {calendarEvents.length === 0 && (
         <Text style={styles.emptyText}>No upcoming events</Text>
@@ -540,10 +616,15 @@ const styles = StyleSheet.create({
     flexShrink: 1,
     textAlign: 'center',
   },
+  viewToggleWrap: {
+    alignSelf: 'center',
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: spacing.md,
+    gap: spacing.sm,
+  },
   viewToggle: {
     flexDirection: 'row',
-    alignSelf: 'center',
-    marginTop: spacing.md,
     height: 32,
     borderRadius: 16,
     backgroundColor: theme.colors.gray,
@@ -556,6 +637,20 @@ const styles = StyleSheet.create({
     height: 32,
     borderRadius: 16,
     backgroundColor: theme.colors.primaryLight,
+  },
+  todayButton: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: theme.colors.gray,
+  },
+  todaySpacer: {
+    width: 32,
+  },
+  todayButtonHit: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   viewOption: {
     height: 32,
@@ -572,6 +667,13 @@ const styles = StyleSheet.create({
   },
   calendarFrame: {
     overflow: 'hidden',
+  },
+  // Out of flow so the frame can ease its height without reflowing the week rows.
+  monthLayer: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
   },
   emptyText: {
     textAlign: 'center',
