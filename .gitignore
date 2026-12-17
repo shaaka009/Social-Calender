@@ -72,3 +72,7 @@ test/
 
 # Local master console (not part of the app)
 ops-console/
+
+# Local agent skills, not part of the app
+.agents/skills/
+skills-lock.json
