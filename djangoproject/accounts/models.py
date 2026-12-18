@@ -313,7 +313,11 @@ class Connection(models.Model):
     nickname = models.CharField(max_length=100, blank=True, help_text="Personal nickname for this contact (owner-specific)")
     organization = models.CharField(max_length=255, blank=True, help_text="Organization label shown in this owner\'s contact list.")
     notes = models.TextField(blank=True, help_text="Private notes about this contact, scoped to the connection owner.")
-    last_contact_date = models.DateField(null=True, blank=True, help_text="Date of the most recent interaction")
+    last_contact_date = models.DateField(
+        null=True,
+        blank=True,
+        help_text="Latest interaction this person can see: their own, plus ones the other person shared.",
+    )
     no_contact_threshold = models.IntegerField(
         null=True,
         blank=True,
@@ -379,6 +383,12 @@ class Interaction(models.Model):
     date = models.DateField()
     type = models.CharField(max_length=20, choices=INTERACTION_TYPE_CHOICES)
     notes = models.TextField(blank=True)
+    # Personal (default): only the person who logged it can see it.
+    # Shared: the other person sees it and can edit or delete it.
+    shared = models.BooleanField(
+        default=False,
+        help_text="When true, the other person can see and change this interaction.",
+    )
 
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -394,21 +404,30 @@ class Interaction(models.Model):
         recompute_last_contact_date(self.actor_id, self.target_id)
 
 
+def _latest_visible_interaction_date(owner_id, other_id):
+    """Newest interaction `owner` can see with `other`.
+
+    Their own logs count whether or not they shared them. The other person's
+    log counts only when it was shared.
+    """
+    return Interaction.objects.filter(
+        models.Q(actor_id=owner_id, target_id=other_id)
+        | models.Q(actor_id=other_id, target_id=owner_id, shared=True)
+    ).aggregate(latest=models.Max("date"))["latest"]
+
+
 def recompute_last_contact_date(person_a_id, person_b_id):
-    """Set last_contact_date on both directions' Connection between two people
-    to the latest interaction date logged by either of them (None if none).
+    """Set each direction's last_contact_date from interactions that side can see.
 
     Uses queryset.update() so no Connection signals fire and updated_at is
     left untouched.
     """
-    latest = Interaction.objects.filter(
-        models.Q(actor_id=person_a_id, target_id=person_b_id)
-        | models.Q(actor_id=person_b_id, target_id=person_a_id)
-    ).aggregate(latest=models.Max("date"))["latest"]
-    Connection.objects.filter(
-        models.Q(owner_id=person_a_id, target_id=person_b_id)
-        | models.Q(owner_id=person_b_id, target_id=person_a_id)
-    ).update(last_contact_date=latest)
+    Connection.objects.filter(owner_id=person_a_id, target_id=person_b_id).update(
+        last_contact_date=_latest_visible_interaction_date(person_a_id, person_b_id)
+    )
+    Connection.objects.filter(owner_id=person_b_id, target_id=person_a_id).update(
+        last_contact_date=_latest_visible_interaction_date(person_b_id, person_a_id)
+    )
 
 
 @receiver(post_delete, sender=Interaction)

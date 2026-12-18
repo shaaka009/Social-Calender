@@ -148,6 +148,13 @@ const ContactProfileScreen = () => {
   const showMap = canShowMap && Boolean(person.location) && Boolean(region);
   const isGeocoding = canShowMap && Boolean(person.location) && !region && !geocodeFailed;
 
+  const lastInteraction = interactions[0] || null;
+
+  const openInteractions = () => {
+    setSelectedIndex(1);
+    scrollRef.current?.scrollTo({ y: 0, animated: true });
+  };
+
   const handleLogInteraction = () => {
     router.push(`/contacts/${id}/log-interaction`);
   };
@@ -345,24 +352,50 @@ const ContactProfileScreen = () => {
                 ))}
               </View>
 
-              <View style={styles.lastContactCard}>
+              <Pressable
+                style={({ pressed }) => [styles.lastContactCard, pressed && styles.pressed]}
+                onPress={openInteractions}
+                accessibilityRole="button"
+                accessibilityLabel={
+                  lastInteraction
+                    ? `Last interaction, ${lastInteraction.type_display || 'Interaction'}${lastInteraction.notes ? `, ${lastInteraction.notes}` : ''}`
+                    : 'Last interaction, none logged'
+                }
+                accessibilityHint="Opens the interactions tab"
+              >
                 <View style={styles.lastContactIconWrap}>
                   <Ionicons name="calendar-outline" size={20} color={theme.colors.primaryDark} />
                 </View>
                 <View style={styles.lastContactCopy}>
-                  <Text style={styles.lastContactLabel}>Last contact</Text>
-                  <Text
-                    style={[
-                      styles.lastContactValue,
-                      !contact.last_contact_date && styles.lastContactValueMuted,
-                    ]}
-                  >
-                    {contact.last_contact_date
-                      ? formatDate(contact.last_contact_date, 'medium')
-                      : 'No interactions logged'}
-                  </Text>
+                  <Text style={styles.lastContactLabel}>Last interaction</Text>
+                  {isInteractionsLoading ? (
+                    <Text style={styles.lastContactValue}>
+                      {contact.last_contact_date
+                        ? formatDate(contact.last_contact_date, 'medium')
+                        : '…'}
+                    </Text>
+                  ) : lastInteraction ? (
+                    <>
+                      <Text style={styles.lastContactValue}>
+                        {lastInteraction.type_display || 'Interaction'}
+                      </Text>
+                      {lastInteraction.notes ? (
+                        <Text style={styles.lastContactNotes} numberOfLines={3}>
+                          {lastInteraction.notes}
+                        </Text>
+                      ) : null}
+                      <Text style={styles.lastContactDate}>
+                        {formatDate(lastInteraction.date, 'medium')}
+                      </Text>
+                    </>
+                  ) : (
+                    <Text style={[styles.lastContactValue, styles.lastContactValueMuted]}>
+                      No interactions logged
+                    </Text>
+                  )}
                 </View>
-              </View>
+                <Ionicons name="chevron-forward" size={18} color={theme.colors.textLight} />
+              </Pressable>
 
               {person.location ? (
                 <View style={styles.infoRow}>
@@ -428,28 +461,26 @@ const ContactProfileScreen = () => {
             {interactions.length > 0 ? (
               interactions.map((interaction) => {
                 const dateLabel = formatDate(interaction.date, 'medium') || '—';
-                const editable = !interaction.is_mirrored;
+                const mine = interaction.actor?.id === contact.owner?.id;
+                const visibility = interaction.shared
+                  ? (mine ? 'Shared' : `Shared by ${person.first_name || 'them'}`)
+                  : 'Personal';
                 return (
                   <Pressable
                     key={interaction.id}
                     style={({ pressed }) => [styles.interactionCard, pressed && styles.pressed]}
-                    onPress={editable ? () => handleEditInteraction(interaction.id) : undefined}
-                    disabled={!editable}
-                    accessibilityRole={editable ? 'button' : undefined}
-                    accessibilityLabel={`${interaction.type_display || 'Interaction'}, ${dateLabel}`}
-                    accessibilityHint={editable ? 'Edit or delete this interaction' : undefined}
+                    onPress={() => handleEditInteraction(interaction.id)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${interaction.type_display || 'Interaction'}, ${visibility}, ${dateLabel}`}
+                    accessibilityHint="Edit or delete this interaction"
                   >
                     <View style={styles.interactionHeader}>
                       <Text style={styles.interactionType}>
                         {interaction.type_display}
-                        {interaction.is_mirrored && (
-                          <Text style={styles.loggedBy}> (logged by {person.first_name})</Text>
-                        )}
+                        <Text style={styles.interactionMeta}>{` (${visibility})`}</Text>
                       </Text>
                       <Text style={styles.interactionDate}>{dateLabel}</Text>
-                      {editable ? (
-                        <Ionicons name="chevron-forward" size={16} color={theme.colors.textLight} />
-                      ) : null}
+                      <Ionicons name="chevron-forward" size={16} color={theme.colors.textLight} />
                     </View>
                     {interaction.notes ? (
                       <Text style={styles.interactionNotes}>{interaction.notes}</Text>
@@ -529,7 +560,7 @@ const createStyles = (theme) => StyleSheet.create({
   statCard: {
     flex: 1,
     minWidth: 0,
-    backgroundColor: theme.colors.card,
+    backgroundColor: theme.colors.background,
     borderRadius: theme.radius.sm,
     paddingVertical: spacing.xs,
     gap: spacing.xxs,
@@ -623,6 +654,14 @@ const createStyles = (theme) => StyleSheet.create({
     color: theme.colors.textLight,
     fontWeight: '500',
     fontStyle: 'italic',
+  },
+  lastContactNotes: {
+    ...theme.typography.bodySmall,
+    color: theme.colors.text,
+  },
+  lastContactDate: {
+    ...theme.typography.footnote,
+    color: theme.colors.textLight,
   },
   subSectionTitle: {
     ...theme.typography.subheading,
@@ -736,7 +775,7 @@ const createStyles = (theme) => StyleSheet.create({
     ...theme.typography.bodySmall,
     color: theme.colors.text,
   },
-  loggedBy: {
+  interactionMeta: {
     ...theme.typography.footnote,
     color: theme.colors.textLight,
     fontStyle: 'italic',

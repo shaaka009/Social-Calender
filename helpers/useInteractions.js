@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback } from 'react';
 import { ENDPOINTS, apiFetch } from './api';
 
-/** Interactions I logged with one person (the API is actor-only). */
+/** Interactions with one person: ones I logged, plus ones they shared with me. */
 export const useInteractions = (personId, queryOptions = {}) => useQuery({
   queryKey: ['interactions', personId],
   queryFn: () => apiFetch(`${ENDPOINTS.INTERACTIONS}?target=${personId}`),

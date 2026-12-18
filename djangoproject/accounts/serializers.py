@@ -566,6 +566,7 @@ class InteractionSerializer(serializers.ModelSerializer):
             "type",
             "type_display",
             "notes",
+            "shared",
             "created_at",
         )
         read_only_fields = ("id", "actor", "target", "created_at", "type_display")

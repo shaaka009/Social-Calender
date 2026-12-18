@@ -35,9 +35,9 @@ def check_no_contact_notification_after_interaction(sender, instance, created, *
     After an interaction is logged or edited, check if the NO_CONTACT
     notification should be removed (if the threshold is no longer met).
     
-    The Interaction.save() method already recomputes last_contact_date on both
-    sides of the connection, so we just need to check if notifications should
-    be cleaned up.
+    Interaction.save() recomputes each side's last_contact_date from the
+    interactions that person can see. Drop a no-contact alert once that date
+    is back under the threshold.
     """
     # Check both directions (actor -> target and target -> actor)
     for person_a, person_b in ((instance.actor, instance.target), (instance.target, instance.actor)):
