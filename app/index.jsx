@@ -1,13 +1,15 @@
 import { Image } from "expo-image";
 import { useRouter } from "expo-router";
-import { useEffect } from "react";
+import { useEffect, useMemo } from "react";
 import { StyleSheet, View } from "react-native";
-import { theme } from "../constants/theme";
+import { useTheme } from "../constants/theme";
 import { hasLikelySession } from "../helpers/api";
 
 // Mirrors the native splash (white background, splash-icon.png at 200pt wide)
 // so the hand-off from native splash to JS is seamless.
 const Index = () => {
+  const theme = useTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const router = useRouter();
 
   useEffect(() => {
@@ -37,7 +39,7 @@ const Index = () => {
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (theme) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: theme.colors.background,

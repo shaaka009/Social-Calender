@@ -6,10 +6,12 @@ import IconButton from "../../../components/IconButton";
 import { textInputKeyboardProps } from "../../../components/KeyboardDoneAccessory";
 import ScreenHeader from "../../../components/ScreenHeader";
 import ScreenWrapper from "../../../components/ScreenWrapper";
-import { screenPadding, spacing, theme } from "../../../constants/theme";
+import { screenPadding, spacing, tagPill, useTheme } from "../../../constants/theme";
 import { useTags } from "../../../helpers/useTags";
 
 const TagsListScreen = () => {
+  const theme = useTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const router = useRouter();
   const { data: tags = [], isLoading } = useTags();
   const [query, setQuery] = useState("");
@@ -70,7 +72,7 @@ const TagsListScreen = () => {
             >
               <View style={styles.rowChipWrap}>
                 <View
-                  style={[styles.tagChip, { borderColor: item.color || theme.colors.primary }]}
+                  style={[styles.tagChip, { borderColor: item.color || theme.colors.textLight }]}
                   pointerEvents="none"
                 >
                   <Text style={styles.tagChipText} numberOfLines={1}>
@@ -87,7 +89,7 @@ const TagsListScreen = () => {
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (theme) => StyleSheet.create({
   search: {
     marginHorizontal: screenPadding,
     marginBottom: spacing.md,
@@ -119,13 +121,9 @@ const styles = StyleSheet.create({
     minWidth: 0,
   },
   tagChip: {
+    ...tagPill,
     alignSelf: "flex-start",
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs,
-    borderRadius: theme.radius.lg,
     borderWidth: 1,
-    minHeight: 32,
-    justifyContent: "center",
     maxWidth: "100%",
   },
   tagChipText: {

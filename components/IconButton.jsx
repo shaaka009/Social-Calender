@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
-import React from "react";
+import React, { useMemo } from "react";
 import { Pressable, StyleSheet } from "react-native";
-import { theme } from "../constants/theme";
+import { useTheme } from "../constants/theme";
 
 /**
  * Icon-only button with a 44pt touch target. `accessibilityLabel` is required
@@ -12,26 +12,30 @@ const IconButton = ({
   onPress,
   accessibilityLabel,
   size = 24,
-  color = theme.colors.text,
+  color,
   disabled = false,
   style,
   ...props
-}) => (
-  <Pressable
-    onPress={onPress}
-    disabled={disabled}
-    hitSlop={4}
-    accessibilityRole="button"
-    accessibilityLabel={accessibilityLabel}
-    accessibilityState={{ disabled }}
-    style={({ pressed }) => [styles.button, pressed && styles.pressed, disabled && styles.disabled, style]}
-    {...props}
-  >
-    <Ionicons name={name} size={size} color={color} />
-  </Pressable>
-);
+}) => {
+  const theme = useTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      hitSlop={4}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      accessibilityState={{ disabled }}
+      style={({ pressed }) => [styles.button, pressed && styles.pressed, disabled && styles.disabled, style]}
+      {...props}
+    >
+      <Ionicons name={name} size={size} color={color ?? theme.colors.text} />
+    </Pressable>
+  );
+};
 
-const styles = StyleSheet.create({
+const createStyles = (theme) => StyleSheet.create({
   button: {
     minWidth: theme.hitTarget,
     minHeight: theme.hitTarget,

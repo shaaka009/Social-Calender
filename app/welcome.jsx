@@ -1,11 +1,14 @@
+import { useMemo } from 'react';
 import { Image } from "expo-image";
 import { router } from "expo-router";
 import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import CustomButton from "../components/CustomButton";
 import ScreenWrapper from "../components/ScreenWrapper";
-import { screenPadding, spacing, theme } from "../constants/theme";
+import { screenPadding, spacing, useTheme } from "../constants/theme";
 
 const Welcome = () => {
+  const theme = useTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const handleNavigation = (page) => {
     router.push(page);
   };
@@ -53,7 +56,7 @@ const Welcome = () => {
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (theme) => StyleSheet.create({
   container: {
     flex: 1,
     justifyContent: "center",

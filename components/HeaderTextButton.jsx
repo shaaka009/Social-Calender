@@ -1,9 +1,11 @@
-import React from "react";
+import React, { useMemo } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text } from "react-native";
-import { spacing, theme } from "../constants/theme";
+import { spacing, useTheme } from "../constants/theme";
 
 /** Text action for ScreenHeader's `right` slot, e.g. "Save" / "Done". */
 const HeaderTextButton = ({ title, onPress, disabled = false, loading = false, destructive = false }) => {
+  const theme = useTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const isDisabled = disabled || loading;
   return (
     <Pressable
@@ -23,7 +25,7 @@ const HeaderTextButton = ({ title, onPress, disabled = false, loading = false, d
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (theme) => StyleSheet.create({
   button: {
     minHeight: theme.hitTarget,
     minWidth: theme.hitTarget,
@@ -40,7 +42,7 @@ const styles = StyleSheet.create({
     color: theme.colors.primaryDark,
   },
   destructive: {
-    color: theme.colors.danger,
+    color: theme.colors.dangerText,
   },
   disabled: {
     opacity: 0.4,

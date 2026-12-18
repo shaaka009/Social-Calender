@@ -1,8 +1,8 @@
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
-import React from "react";
+import React, { useMemo } from "react";
 import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
-import { spacing, theme } from "../constants/theme";
+import { spacing, useTheme } from "../constants/theme";
 import CustomButton from "./CustomButton";
 import IconButton from "./IconButton";
 import ScreenWrapper from "./ScreenWrapper";
@@ -29,6 +29,8 @@ const ScreenState = ({
   showBack = true,
   title,
 }) => {
+  const theme = useTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const errorText =
     message ||
     (error ? error.message || "Something went wrong. Please try again." : "Nothing to show here.");
@@ -51,7 +53,7 @@ const ScreenState = ({
 
       <View style={styles.body}>
         {loading ? (
-          <ActivityIndicator size="large" color={theme.colors.primary} accessibilityLabel="Loading" />
+          <ActivityIndicator size="large" color={theme.colors.primaryDark} accessibilityLabel="Loading" />
         ) : (
           <>
             <Ionicons
@@ -70,7 +72,7 @@ const ScreenState = ({
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (theme) => StyleSheet.create({
   header: {
     flexDirection: "row",
     alignItems: "center",

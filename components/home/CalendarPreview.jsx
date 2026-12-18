@@ -5,13 +5,13 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Reanimated, { cancelAnimation, Easing as ReanimatedEasing, runOnJS, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { EVENT_TYPES } from '../../constants/eventTypes';
-import { screenPadding, spacing, theme } from '../../constants/theme';
+import { eventBarColor } from '../../constants/tagColors';
+import { screenPadding, spacing, tagPill, useTheme } from '../../constants/theme';
 import { readableTextOn } from '../../helpers/color';
 import { formatDate, formatDateLocal, parseDateLocal } from '../../helpers/common';
 import IconButton from '../IconButton';
 import { buildEventsByDate, getEventRange, toIsoDate } from './calendarPreviewCalculations';
 
-const RANGE_COLOR = theme.colors.primaryLight;
 // Weekday labels plus one row per week the month actually needs (4–6).
 const WEEKDAY_HEADER_HEIGHT = 24;
 const WEEK_ROW_HEIGHT = 79;
@@ -25,25 +25,12 @@ const MONTH_SETTLE_MS = 280;
 // How long the selected day's purple fill takes to fade in.
 const SELECT_FADE_MS = 150;
 const WEEK_GRID_HEIGHT = WEEK_VIEW_HEIGHT - WEEKDAY_HEADER_HEIGHT;
-const SUBDUED_TAG_COLOR_MAP = {
-  '#ff8c00': '#ffe8cc', // orange
-  '#ff4d4f': '#ffd8d9', // red
-  '#40a9ff': '#d9efff', // blue
-  '#52c41a': '#dcf3d0', // green
-  '#faad14': '#ffefcc', // yellow
-  '#722ed1': '#e6d8f8', // purple
-  '#13c2c2': '#d2f3f3', // teal
-};
 
-const getEventColor = (event) => {
+const getEventColor = (event, theme) => {
   if (event?.tags?.length > 0 && event.tags[0]?.color) {
-    const normalizedTagColor = String(event.tags[0].color).trim().toLowerCase();
-    return SUBDUED_TAG_COLOR_MAP[normalizedTagColor] || RANGE_COLOR;
+    return eventBarColor(event.tags[0].color, theme.dark) || theme.colors.primaryLight;
   }
-  if (event?.type === 'birthday') {
-    return theme.colors.dangerLight;
-  }
-  return RANGE_COLOR;
+  return theme.colors.primaryLight;
 };
 
 // Sunday-start weeks from the first of the month through the week that holds its last day.
@@ -68,7 +55,7 @@ const weekLabel = (date) => {
   return `${startText} – ${endText}, ${start.getFullYear()}`;
 };
 
-const toCalendarEvent = (event) => {
+const toCalendarEvent = (event, theme) => {
   const range = getEventRange(event);
   if (!range) return null;
   const start = parseDateLocal(range.startDate);
@@ -83,22 +70,22 @@ const toCalendarEvent = (event) => {
     start,
     end,
     allDay: true,
-    color: getEventColor(event),
+    color: getEventColor(event, theme),
   };
 };
 
-const calendarTheme = {
+const calendarThemeFor = (theme) => ({
   colors: {
     text: theme.colors.text,
     textMuted: theme.colors.textLight,
     textDisabled: theme.colors.textLight,
     gridLine: theme.colors.border,
     surface: theme.colors.background,
-    todayBackground: theme.colors.primaryDark,
+    todayBackground: theme.colors.primary,
     todayText: theme.colors.onPrimary,
     selectedBackground: theme.colors.primaryLight,
-    selectedText: theme.colors.primaryDark,
-    eventBackground: RANGE_COLOR,
+    selectedText: theme.colors.textDark,
+    eventBackground: theme.colors.primaryLight,
     eventText: theme.colors.text,
   },
   text: {
@@ -109,9 +96,11 @@ const calendarTheme = {
     eventTitle: { fontSize: theme.fontSize.xs, fontWeight: theme.fonts.medium, lineHeight: 14 },
     more: { fontSize: theme.fontSize.xs, fontWeight: theme.fonts.semibold },
   },
-};
+});
 
 const EventPreview = ({ event, onPress }) => {
+  const theme = useTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const personName = event.person
     ? `${event.person.first_name || ''} ${event.person.last_name || ''}`.trim()
     : '';
@@ -126,14 +115,14 @@ const EventPreview = ({ event, onPress }) => {
         <Ionicons
           name={EVENT_TYPES.find(t => t.value === event.type)?.icon || 'calendar-outline'}
           size={28}
-          color={theme.colors.primary}
+          color={theme.colors.primaryDark}
         />
         {event.person && (
           <View style={[
             styles.eventBadge,
-            { backgroundColor: event.type === 'birthday' ? theme.colors.danger : theme.colors.primaryDark }
+            { backgroundColor: theme.colors.primary }
           ]}>
-            <Ionicons name="person" size={12} color={theme.colors.onPrimary} />
+            <Ionicons name="person" size={16} color={theme.colors.onPrimary} />
           </View>
         )}
       </View>
@@ -146,7 +135,7 @@ const EventPreview = ({ event, onPress }) => {
           {event.tags && event.tags.length > 0 && (
             <View style={styles.tagContainer}>
               {event.tags.map(tag => {
-                const tagColor = tag.color || theme.colors.primary;
+                const tagColor = tag.color || theme.colors.textLight;
                 return (
                   <View key={tag.id} style={[styles.tag, { backgroundColor: tagColor }]}>
                     <Text style={[styles.tagText, { color: readableTextOn(tagColor) }]}>{tag.name}</Text>
@@ -162,6 +151,8 @@ const EventPreview = ({ event, onPress }) => {
 };
 
 const CalendarPreview = ({ events = [] }) => {
+  const theme = useTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const [selectedDate, setSelectedDate] = useState(null);
   const [showEventModal, setShowEventModal] = useState(false);
   const [monthDate, setMonthDate] = useState(() => new Date());
@@ -282,8 +273,8 @@ const CalendarPreview = ({ events = [] }) => {
   const eventsByDate = React.useMemo(() => buildEventsByDate(calendarEvents), [calendarEvents]);
 
   const monthEvents = React.useMemo(
-    () => calendarEvents.map(toCalendarEvent).filter(Boolean),
-    [calendarEvents]
+    () => calendarEvents.map((event) => toCalendarEvent(event, theme)).filter(Boolean),
+    [calendarEvents, theme]
   );
 
   const openDay = React.useCallback((day) => {
@@ -459,7 +450,7 @@ const CalendarPreview = ({ events = [] }) => {
             ellipsizeTitle
             moreLabel="+{moreCount}"
             getEventId={(event) => event.calendarId}
-            theme={calendarTheme}
+            theme={calendarThemeFor(theme)}
             eventCellStyle={(event) => ({ backgroundColor: event.color })}
             onChangeDate={(next) => {
               if (view !== 'month' || switching) return;
@@ -490,7 +481,7 @@ const CalendarPreview = ({ events = [] }) => {
               ellipsizeTitle
               moreLabel="+{moreCount}"
               getEventId={(event) => event.calendarId}
-              theme={calendarTheme}
+              theme={calendarThemeFor(theme)}
               eventCellStyle={(event) => ({ backgroundColor: event.color })}
               onChangeDate={onWeekPage}
               onPressDay={openDay}
@@ -600,7 +591,7 @@ const CalendarPreview = ({ events = [] }) => {
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (theme) => StyleSheet.create({
   container: {
     marginBottom: spacing.xl,
   },
@@ -663,7 +654,7 @@ const styles = StyleSheet.create({
     color: theme.colors.text,
   },
   viewOptionTextSelected: {
-    color: theme.colors.primaryDark,
+    color: theme.colors.textDark,
   },
   calendarFrame: {
     overflow: 'hidden',
@@ -690,7 +681,7 @@ const styles = StyleSheet.create({
     padding: screenPadding,
   },
   modalContent: {
-    backgroundColor: theme.colors.background,
+    backgroundColor: theme.colors.elevated,
     borderRadius: theme.radius.lg,
     width: '100%',
     maxHeight: '80%',
@@ -738,9 +729,9 @@ const styles = StyleSheet.create({
     position: 'absolute',
     bottom: -spacing.xs,
     right: -spacing.xs,
-    width: 20,
-    height: 20,
-    borderRadius: 10,
+    width: 24,
+    height: 24,
+    borderRadius: 12,
     justifyContent: 'center',
     alignItems: 'center',
     borderWidth: 1,
@@ -769,9 +760,7 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
   },
   tag: {
-    paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.xxs,
-    borderRadius: theme.radius.xs,
+    ...tagPill,
   },
   tagText: {
     fontSize: theme.fontSize.caption,

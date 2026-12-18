@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { router, useNavigation } from "expo-router";
-import React, { useState } from "react";
+import React, { useState, useMemo } from "react";
 import {
   ScrollView,
   StyleSheet,
@@ -12,7 +12,7 @@ import CustomButton from "../../components/CustomButton";
 import CustomInput from "../../components/CustomInput";
 import LoadingState from "../../components/LoadingState";
 import ScreenWrapper from "../../components/ScreenWrapper";
-import { screenPadding, spacing, theme } from "../../constants/theme";
+import { screenPadding, spacing, useTheme } from "../../constants/theme";
 import { ENDPOINTS } from "../../helpers/api";
 import { storeTokens } from "../../helpers/auth";
 import { parseJsonResponse } from "../../helpers/common";
@@ -21,6 +21,8 @@ import { resetToHome } from "../../helpers/resetToHome";
 import { useOneShot } from "../../helpers/useSubmitGuard";
 
 const SignIn = () => {
+  const theme = useTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const navigation = useNavigation("/");
   const queryClient = useQueryClient();
   const { isLoading, withLoading } = useLoading();
@@ -156,7 +158,7 @@ const SignIn = () => {
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (theme) => StyleSheet.create({
   scroll: {
     flex: 1,
   },
@@ -203,7 +205,7 @@ const styles = StyleSheet.create({
   },
   errorText: {
     ...theme.typography.bodySmall,
-    color: theme.colors.danger,
+    color: theme.colors.dangerText,
     textAlign: "center",
   },
   forgotPasswordContainer: {

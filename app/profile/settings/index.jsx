@@ -1,11 +1,11 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
-import React from "react";
+import React, { useMemo } from "react";
 import { Alert, FlatList, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import ScreenHeader from "../../../components/ScreenHeader";
 import ScreenWrapper from "../../../components/ScreenWrapper";
-import { screenPadding, spacing, theme } from "../../../constants/theme";
+import { screenPadding, spacing, useTheme } from "../../../constants/theme";
 import { signOut } from "../../../helpers/api";
 import { useOneShot, useSubmitGuard } from "../../../helpers/useSubmitGuard";
 
@@ -15,6 +15,8 @@ const SETTINGS_OPTIONS = [
 ];
 
 const SettingsScreen = () => {
+  const theme = useTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const router = useRouter();
   const queryClient = useQueryClient();
   const { isSubmitting: isSigningOut, run: runSignOut } = useSubmitGuard();
@@ -87,7 +89,7 @@ const SettingsScreen = () => {
               accessibilityRole="button"
               accessibilityState={{ disabled: isSigningOut, busy: isSigningOut }}
             >
-              <Ionicons name="log-out-outline" size={20} color={theme.colors.danger} />
+              <Ionicons name="log-out-outline" size={20} color={theme.colors.dangerText} />
               <Text style={styles.signOutText}>{isSigningOut ? "Signing Out…" : "Sign Out"}</Text>
             </TouchableOpacity>
 
@@ -96,7 +98,7 @@ const SettingsScreen = () => {
               onPress={handleDeleteAccount}
               accessibilityRole="button"
             >
-              <Ionicons name="trash-outline" size={20} color={theme.colors.danger} />
+              <Ionicons name="trash-outline" size={20} color={theme.colors.dangerText} />
               <Text style={styles.deleteActionText}>Delete Account</Text>
             </TouchableOpacity>
           </View>
@@ -106,7 +108,7 @@ const SettingsScreen = () => {
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (theme) => StyleSheet.create({
   listContent: {
     paddingHorizontal: screenPadding,
     paddingBottom: spacing.xxxl,
@@ -146,12 +148,12 @@ const styles = StyleSheet.create({
   },
   signOutText: {
     fontSize: theme.fontSize.md,
-    color: theme.colors.danger,
+    color: theme.colors.dangerText,
     fontWeight: "500",
   },
   deleteActionText: {
     fontSize: theme.fontSize.md,
-    color: theme.colors.danger,
+    color: theme.colors.dangerText,
     fontWeight: "700",
   },
 });

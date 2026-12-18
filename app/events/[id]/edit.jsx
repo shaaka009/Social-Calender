@@ -8,13 +8,14 @@ import HeaderTextButton from '../../../components/HeaderTextButton';
 import ScreenHeader from '../../../components/ScreenHeader';
 import ScreenState from '../../../components/ScreenState';
 import ScreenWrapper from '../../../components/ScreenWrapper';
-import { theme } from '../../../constants/theme';
+import { useTheme } from '../../../constants/theme';
 import { ENDPOINTS, apiFetch } from '../../../helpers/api';
 import { parseDateLocal } from '../../../helpers/common';
 import useDiscardGuard from '../../../helpers/useDiscardGuard';
 import { useOneShot, useSubmitGuard } from '../../../helpers/useSubmitGuard';
 
 const EditEventScreen = () => {
+  const theme = useTheme();
   const { id } = useLocalSearchParams();
   const eventId = Array.isArray(id) ? id[0] : id;
   const queryClient = useQueryClient();

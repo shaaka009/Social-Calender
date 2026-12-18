@@ -1,12 +1,12 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
-import React, { useState } from "react";
+import React, { useState, useMemo } from "react";
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import CustomButton from "../../components/CustomButton";
 import CustomInput from "../../components/CustomInput";
 import LoadingState from "../../components/LoadingState";
 import ScreenWrapper from "../../components/ScreenWrapper";
-import { screenPadding, spacing, theme } from "../../constants/theme";
+import { screenPadding, spacing, useTheme } from "../../constants/theme";
 import { ENDPOINTS } from "../../helpers/api";
 import { storeTokens } from "../../helpers/auth";
 import { parseJsonResponse } from "../../helpers/common";
@@ -14,6 +14,8 @@ import useLoading from "../../helpers/useLoading";
 import { useOneShot } from "../../helpers/useSubmitGuard";
 
 const VerifyEmail = () => {
+  const theme = useTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const queryClient = useQueryClient();
   const { isLoading, withLoading } = useLoading();
   const goOnce = useOneShot();
@@ -163,7 +165,7 @@ const VerifyEmail = () => {
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (theme) => StyleSheet.create({
   scroll: {
     flex: 1,
   },
@@ -210,12 +212,12 @@ const styles = StyleSheet.create({
   },
   errorText: {
     ...theme.typography.bodySmall,
-    color: theme.colors.danger,
+    color: theme.colors.dangerText,
     textAlign: "center",
   },
   infoText: {
     ...theme.typography.bodySmall,
-    color: theme.colors.success,
+    color: theme.colors.successText,
     textAlign: "center",
   },
 });

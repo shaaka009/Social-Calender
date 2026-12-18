@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
-import React from "react";
+import React, { useMemo } from "react";
 import { StyleSheet, Text, View } from "react-native";
-import { spacing, theme } from "../constants/theme";
+import { spacing, useTheme } from "../constants/theme";
 import CustomButton from "./CustomButton";
 
 /**
@@ -11,22 +11,26 @@ import CustomButton from "./CustomButton";
  *     message="Add people you want to keep in touch with."
  *     actionLabel="Add your first contact" onAction={...} />
  */
-const EmptyState = ({ icon = "file-tray-outline", title, message, actionLabel, onAction, actionVariant = "primary" }) => (
-  <View style={styles.container}>
-    <Ionicons name={icon} size={40} color={theme.colors.textLight} />
-    {title ? (
-      <Text style={styles.title} accessibilityRole="header">
-        {title}
-      </Text>
-    ) : null}
-    {message ? <Text style={styles.message}>{message}</Text> : null}
-    {actionLabel && onAction ? (
-      <CustomButton title={actionLabel} onPress={onAction} variant={actionVariant} style={styles.action} />
-    ) : null}
-  </View>
-);
+const EmptyState = ({ icon = "file-tray-outline", title, message, actionLabel, onAction, actionVariant = "primary" }) => {
+  const theme = useTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
+  return (
+    <View style={styles.container}>
+      <Ionicons name={icon} size={40} color={theme.colors.textLight} />
+      {title ? (
+        <Text style={styles.title} accessibilityRole="header">
+          {title}
+        </Text>
+      ) : null}
+      {message ? <Text style={styles.message}>{message}</Text> : null}
+      {actionLabel && onAction ? (
+        <CustomButton title={actionLabel} onPress={onAction} variant={actionVariant} style={styles.action} />
+      ) : null}
+    </View>
+  );
+};
 
-const styles = StyleSheet.create({
+const createStyles = (theme) => StyleSheet.create({
   container: {
     alignItems: "center",
     paddingVertical: spacing.huge,

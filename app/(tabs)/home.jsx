@@ -6,11 +6,12 @@ import HeaderGreeting from "../../components/home/HeaderGreeting";
 import NotificationList from "../../components/home/NotificationList";
 import ScreenState from "../../components/ScreenState";
 import ScreenWrapper from "../../components/ScreenWrapper";
-import { screenPadding, theme } from "../../constants/theme";
+import { screenPadding, useTheme } from "../../constants/theme";
 import useDashboard from "../../helpers/useDashboard";
 import useRefresh from "../../helpers/useRefresh";
 
 const Home = () => {
+  const theme = useTheme();
   const { data: dashboard, isLoading, error, refetch } = useDashboard();
   const { refreshing, onRefresh } = useRefresh(refetch);
 
@@ -50,7 +51,7 @@ const Home = () => {
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="interactive"
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.colors.primary} />
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.colors.primaryDark} />
         }
       >
         <HeaderGreeting user={dashboard?.user} />

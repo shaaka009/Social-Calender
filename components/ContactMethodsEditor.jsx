@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
-import React from "react";
+import React, { useMemo } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
-import { spacing, theme } from "../constants/theme";
+import { spacing, useTheme } from "../constants/theme";
 import IconButton from "./IconButton";
 import { textInputKeyboardProps } from "./KeyboardDoneAccessory";
 
@@ -53,6 +53,8 @@ export function contactPayloadFrom(rows) {
  * contact email: [{ key, type, value, onChangeValue, keyboardType, onInfo, infoLabel }].
  */
 const ContactMethodsEditor = ({ rows, onChange, fixedRows = [], addLabel = "Add contact method" }) => {
+  const theme = useTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const update = (index, patch) => onChange(rows.map((r, i) => (i === index ? { ...r, ...patch } : r)));
   const remove = (index) => onChange(rows.filter((_, i) => i !== index));
   const add = () => onChange([...rows, { _key: newRowKey(), type: "", value: "" }]);
@@ -116,7 +118,7 @@ const ContactMethodsEditor = ({ rows, onChange, fixedRows = [], addLabel = "Add 
           />
           <IconButton
             name="remove-circle-outline"
-            color={theme.colors.danger}
+            color={theme.colors.dangerText}
             size={22}
             onPress={() => remove(index)}
             accessibilityLabel={`Remove ${row.type || "contact method"}`}
@@ -132,19 +134,19 @@ const ContactMethodsEditor = ({ rows, onChange, fixedRows = [], addLabel = "Add 
   );
 };
 
-const inputBase = {
-  minHeight: theme.hitTarget,
-  borderWidth: 1,
-  borderColor: theme.colors.border,
-  borderRadius: theme.radius.sm,
-  paddingHorizontal: spacing.md,
-  paddingVertical: spacing.sm,
-  fontSize: theme.fontSize.md,
-  color: theme.colors.text,
-  backgroundColor: theme.colors.background,
-};
-
-const styles = StyleSheet.create({
+const createStyles = (theme) => {
+  const inputBase = {
+    minHeight: theme.hitTarget,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    borderRadius: theme.radius.sm,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    fontSize: theme.fontSize.md,
+    color: theme.colors.text,
+    backgroundColor: theme.colors.background,
+  };
+  return StyleSheet.create({
   container: {
     gap: spacing.sm,
   },
@@ -188,6 +190,7 @@ const styles = StyleSheet.create({
     fontWeight: "600",
     color: theme.colors.primaryDark,
   },
-});
+  });
+};
 
 export default ContactMethodsEditor;

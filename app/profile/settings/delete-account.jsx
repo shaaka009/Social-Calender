@@ -1,17 +1,19 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
-import React, { useState } from "react";
+import React, { useState, useMemo } from "react";
 import { Alert, ScrollView, StyleSheet, Text } from "react-native";
 import CustomButton from "../../../components/CustomButton";
 import CustomInput from "../../../components/CustomInput";
 import LoadingState from "../../../components/LoadingState";
 import ScreenWrapper from "../../../components/ScreenWrapper";
-import { screenPadding, spacing, theme } from "../../../constants/theme";
+import { screenPadding, spacing, useTheme } from "../../../constants/theme";
 import { ENDPOINTS, apiFetch } from "../../../helpers/api";
 import { clearTokens } from "../../../helpers/auth";
 import { useOneShot, useSubmitGuard } from "../../../helpers/useSubmitGuard";
 
 const DeleteAccountScreen = () => {
+  const theme = useTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const router = useRouter();
   const queryClient = useQueryClient();
   const { isSubmitting, run } = useSubmitGuard();
@@ -86,7 +88,7 @@ const DeleteAccountScreen = () => {
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (theme) => StyleSheet.create({
   scroll: {
     flex: 1,
   },
@@ -101,7 +103,7 @@ const styles = StyleSheet.create({
   },
   errorText: {
     ...theme.typography.bodySmall,
-    color: theme.colors.danger,
+    color: theme.colors.dangerText,
   },
 });
 

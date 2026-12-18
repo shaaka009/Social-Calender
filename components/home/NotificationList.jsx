@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
-import React from 'react';
+import React, { useMemo } from 'react';
 import { FlatList, Image, Pressable, StyleSheet, Text, View } from 'react-native';
-import { spacing, theme } from '../../constants/theme';
+import { spacing, useTheme } from '../../constants/theme';
 import { getPersonAvatarColors, getPersonInitials } from '../../helpers/avatar';
 import { formatDate } from '../../helpers/common';
 import EmptyState from '../EmptyState';
@@ -33,6 +33,8 @@ const formatTimeAgo = (dateString) => {
 };
 
 const NotificationCard = React.memo(({ notification, onPress }) => {
+  const theme = useTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const getIcon = () => {
     switch (notification.type) {
       case 'UPCOMING_EVENT':
@@ -64,7 +66,7 @@ const NotificationCard = React.memo(({ notification, onPress }) => {
     }
     return (
       <View style={[styles.avatar, styles.avatarPlaceholder, styles.iconContainer]}>
-        <Ionicons name={getIcon()} size={24} color={theme.colors.primary} />
+        <Ionicons name={getIcon()} size={24} color={theme.colors.primaryDark} />
       </View>
     );
   };
@@ -101,6 +103,8 @@ const NotificationCard = React.memo(({ notification, onPress }) => {
 NotificationCard.displayName = 'NotificationCard';
 
 const NotificationList = ({ notifications = [], onNotificationPress }) => {
+  const theme = useTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const renderNotificationItem = React.useCallback(({ item }) => (
     <NotificationCard notification={item} onPress={onNotificationPress} />
   ), [onNotificationPress]);
@@ -130,7 +134,7 @@ const NotificationList = ({ notifications = [], onNotificationPress }) => {
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (theme) => StyleSheet.create({
   container: {
     marginBottom: spacing.xl,
   },
@@ -147,7 +151,7 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
     minHeight: theme.hitTarget,
     padding: spacing.lg,
-    backgroundColor: theme.colors.primary + '15',
+    backgroundColor: theme.colors.primaryLight,
     borderRadius: theme.radius.sm,
   },
   pressed: {
@@ -164,7 +168,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   iconContainer: {
-    backgroundColor: theme.colors.primary + '20',
+    backgroundColor: theme.colors.primaryLight,
   },
   avatarText: {
     fontSize: theme.fontSize.md,

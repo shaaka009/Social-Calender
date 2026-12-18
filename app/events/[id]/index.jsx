@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useQueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
-import React from 'react';
+import React, { useMemo } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Toast from 'react-native-root-toast';
 import CustomButton from '../../../components/CustomButton';
@@ -13,7 +13,7 @@ import ScreenHeader from '../../../components/ScreenHeader';
 import ScreenState from '../../../components/ScreenState';
 import ScreenWrapper from '../../../components/ScreenWrapper';
 import { EVENT_TYPES } from '../../../constants/eventTypes';
-import { screenPadding, spacing, theme } from '../../../constants/theme';
+import { screenPadding, spacing, tagPill, useTheme } from '../../../constants/theme';
 import { ENDPOINTS, apiFetch } from '../../../helpers/api';
 import { getPersonAvatarColors, getPersonInitials } from '../../../helpers/avatar';
 import { readableTextOn } from '../../../helpers/color';
@@ -28,6 +28,8 @@ const personName = (person) => (
 );
 
 const EventDetailsScreen = () => {
+  const theme = useTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const { id } = useLocalSearchParams();
   const eventId = Array.isArray(id) ? id[0] : id;
 
@@ -119,7 +121,7 @@ const EventDetailsScreen = () => {
       >
         <Text style={styles.eventTitle} accessibilityRole="header">{event.title}</Text>
         <View style={styles.badge}>
-          <Ionicons name={eventType?.icon || 'calendar-outline'} size={18} color={theme.colors.primaryDark} />
+          <Ionicons name={eventType?.icon || 'calendar-outline'} size={18} color={theme.colors.textDark} />
           <Text style={styles.badgeText}>{eventType?.label || 'Event'}</Text>
         </View>
 
@@ -211,7 +213,7 @@ const EventDetailsScreen = () => {
             <Text style={styles.sectionTitle} accessibilityRole="header">Tags</Text>
             <View style={styles.chipContainer}>
               {event.tags.map((tag) => {
-                const tagColor = tag.color || theme.colors.primary;
+                const tagColor = tag.color || theme.colors.textLight;
                 return (
                   <View key={tag.id} style={[styles.tag, { backgroundColor: tagColor }]}>
                     <Text style={[styles.tagText, { color: readableTextOn(tagColor) }]}>{tag.name}</Text>
@@ -238,6 +240,8 @@ const EventDetailsScreen = () => {
 };
 
 const InfoRow = ({ label, value, onPress }) => {
+  const theme = useTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const content = (
     <>
       <Text style={styles.label}>{label}</Text>
@@ -259,7 +263,7 @@ const InfoRow = ({ label, value, onPress }) => {
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (theme) => StyleSheet.create({
   container: {
     flex: 1,
   },
@@ -287,7 +291,7 @@ const styles = StyleSheet.create({
   badgeText: {
     fontSize: theme.fontSize.md,
     fontWeight: theme.fonts.medium,
-    color: theme.colors.primaryDark,
+    color: theme.colors.textDark,
   },
   section: {
     gap: spacing.md,
@@ -334,7 +338,7 @@ const styles = StyleSheet.create({
     minWidth: 200,
   },
   deleteText: {
-    color: theme.colors.danger,
+    color: theme.colors.dangerText,
   },
   chipContainer: {
     flexDirection: 'row',
@@ -342,9 +346,7 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   tag: {
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    borderRadius: theme.radius.lg,
+    ...tagPill,
   },
   tagText: {
     fontSize: theme.fontSize.sm,

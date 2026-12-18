@@ -1,7 +1,8 @@
 import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { router, Stack } from 'expo-router';
 import { useEffect } from 'react';
-import { AppState, Platform } from 'react-native';
+import { AppState, Platform, StatusBar } from 'react-native';
+import { useTheme } from '../constants/theme';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { RootSiblingParent } from 'react-native-root-siblings';
 import KeyboardDoneAccessory from '../components/KeyboardDoneAccessory';
@@ -20,6 +21,7 @@ const queryClient = new QueryClient({
 });
 
 export default function Layout() {
+  const theme = useTheme();
   useRequireAuth();
 
   useEffect(() => {
@@ -44,7 +46,11 @@ export default function Layout() {
   }, []);
 
   return (
-    <GestureHandlerRootView style={{ flex: 1 }}>
+    <GestureHandlerRootView style={{ flex: 1, backgroundColor: theme.colors.background }}>
+      <StatusBar
+        barStyle={theme.dark ? 'light-content' : 'dark-content'}
+        backgroundColor={theme.colors.background}
+      />
       <QueryClientProvider client={queryClient}>
         <RootSiblingParent>
           <KeyboardDoneAccessory />

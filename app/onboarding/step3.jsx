@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { Image } from "expo-image";
 import { useNavigation } from "expo-router";
-import React from "react";
+import React, { useMemo } from "react";
 import {
   ScrollView,
   StyleSheet,
@@ -11,11 +11,13 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import CustomButton from "../../components/CustomButton";
 import ScreenWrapper from "../../components/ScreenWrapper";
-import { screenPadding, spacing, theme } from "../../constants/theme";
+import { screenPadding, spacing, useTheme } from "../../constants/theme";
 import { resetToHome } from "../../helpers/resetToHome";
 import { useOneShot } from "../../helpers/useSubmitGuard";
 
 const OnboardingStep3 = () => {
+  const theme = useTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const navigation = useNavigation("/");
   const goOnce = useOneShot();
   const insets = useSafeAreaInsets();
@@ -45,7 +47,7 @@ const OnboardingStep3 = () => {
           <View style={styles.featureList}>
             <View style={styles.featureItem}>
               <View style={styles.featureIconContainer}>
-                <Ionicons name="calendar-outline" size={32} color={theme.colors.primary} />
+                <Ionicons name="calendar-outline" size={32} color={theme.colors.primaryDark} />
               </View>
               <View style={styles.featureContent}>
                 <Text style={styles.featureTitle}>Track Events</Text>
@@ -57,7 +59,7 @@ const OnboardingStep3 = () => {
 
             <View style={styles.featureItem}>
               <View style={styles.featureIconContainer}>
-                <Ionicons name="people-outline" size={32} color={theme.colors.primary} />
+                <Ionicons name="people-outline" size={32} color={theme.colors.primaryDark} />
               </View>
               <View style={styles.featureContent}>
                 <Text style={styles.featureTitle}>Manage Contacts</Text>
@@ -69,7 +71,7 @@ const OnboardingStep3 = () => {
 
             <View style={styles.featureItem}>
               <View style={styles.featureIconContainer}>
-                <Ionicons name="time-outline" size={32} color={theme.colors.primary} />
+                <Ionicons name="time-outline" size={32} color={theme.colors.primaryDark} />
               </View>
               <View style={styles.featureContent}>
                 <Text style={styles.featureTitle}>Stay in Touch</Text>
@@ -81,7 +83,7 @@ const OnboardingStep3 = () => {
 
             <View style={styles.featureItem}>
               <View style={styles.featureIconContainer}>
-                <Ionicons name="stats-chart-outline" size={32} color={theme.colors.primary} />
+                <Ionicons name="stats-chart-outline" size={32} color={theme.colors.primaryDark} />
               </View>
               <View style={styles.featureContent}>
                 <Text style={styles.featureTitle}>Stay Organized</Text>
@@ -101,7 +103,7 @@ const OnboardingStep3 = () => {
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (theme) => StyleSheet.create({
   container: {
     flex: 1,
   },

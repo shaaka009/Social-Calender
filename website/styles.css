@@ -1,11 +1,11 @@
 :root {
-  --ink: #14181f;
-  --ink-soft: #3a4250;
-  --muted: #667085;
-  --paper: #eef2f6;
-  --accent: #b44a9e;
-  --accent-ink: #8e347c;
-  --line: rgba(20, 24, 31, 0.12);
+  --ink: #181517;
+  --ink-soft: #353135;
+  --muted: #585358;
+  --paper: #f6f2f6;
+  --accent: #a43ba5;
+  --accent-ink: #a43ba5;
+  --line: rgba(24, 21, 23, 0.12);
   --max: 42rem;
   --font-display: "Fraunces", Georgia, serif;
   --font-body: "Source Sans 3", "Segoe UI", sans-serif;
@@ -29,9 +29,8 @@ body {
   font-size: 1.0625rem;
   line-height: 1.55;
   background:
-    radial-gradient(ellipse 85% 50% at 0% -5%, rgba(180, 74, 158, 0.16), transparent 55%),
-    radial-gradient(ellipse 60% 40% at 100% 5%, rgba(90, 120, 160, 0.12), transparent 50%),
-    linear-gradient(180deg, #f5f7fa 0%, var(--paper) 50%, #e6ebf1 100%);
+    radial-gradient(ellipse 85% 50% at 0% -5%, rgba(164, 59, 165, 0.14), transparent 55%),
+    linear-gradient(180deg, #fefafe 0%, var(--paper) 50%, #f6f2f6 100%);
 }
 
 a {
@@ -130,12 +129,12 @@ a:hover {
 }
 
 .btn-primary {
-  background: var(--ink);
+  background: var(--accent);
   color: #fff;
 }
 
 .btn-primary:hover {
-  background: var(--accent-ink);
+  background: var(--ink);
   color: #fff;
 }
 

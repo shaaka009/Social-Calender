@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useMemo } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -9,7 +9,7 @@ import {
   Text,
   View,
 } from "react-native";
-import { spacing, theme } from "../../constants/theme";
+import { spacing, useTheme } from "../../constants/theme";
 import { TAG_COLOR_OPTIONS } from "../../constants/tagColors";
 import { useSubmitGuard } from "../../helpers/useSubmitGuard";
 import { useDeleteTag, useUpdateTag } from "../../helpers/useTags";
@@ -19,6 +19,8 @@ import TagFormFields from "./TagFormFields";
  * Compact modal for editing/deleting a tag from tab filter chips (long-press).
  */
 const TagEditModal = ({ visible, tag, onClose, onAfterChange }) => {
+  const theme = useTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const [name, setName] = useState("");
   const [color, setColor] = useState(TAG_COLOR_OPTIONS[0]);
   const updateMutation = useUpdateTag();
@@ -172,7 +174,7 @@ const TagEditModal = ({ visible, tag, onClose, onAfterChange }) => {
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (theme) => StyleSheet.create({
   backdrop: {
     flex: 1,
     backgroundColor: theme.colors.overlay,
@@ -181,7 +183,7 @@ const styles = StyleSheet.create({
     padding: spacing.xl,
   },
   card: {
-    backgroundColor: theme.colors.background,
+    backgroundColor: theme.colors.elevated,
     borderRadius: theme.radius.sm,
     padding: spacing.xl,
     width: "100%",
@@ -203,7 +205,7 @@ const styles = StyleSheet.create({
   },
   deleteText: {
     ...theme.typography.bodyStrong,
-    color: theme.colors.danger,
+    color: theme.colors.dangerText,
   },
   actions: {
     flexDirection: "row",

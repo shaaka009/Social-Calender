@@ -1,9 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import React from 'react';
+import React, { useMemo } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { EVENT_TYPES } from '../../constants/eventTypes';
-import { screenPadding, spacing, theme } from '../../constants/theme';
+import { screenPadding, spacing, useTheme } from '../../constants/theme';
 import { getPersonAvatarColors, getPersonInitials } from '../../helpers/avatar';
 import { parseDateLocal } from '../../helpers/common';
 import { formatEventListDate } from './eventDates';
@@ -88,6 +88,8 @@ const EventCard = React.memo(({
   onToggleSelect = null,
   onSelectionDisabledPress = null,
 }) => {
+  const theme = useTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const {
     isToday,
     formattedRange,
@@ -335,7 +337,7 @@ const EventCard = React.memo(({
               isSelectionDisabled
                 ? theme.colors.textLight
                 : isSelected
-                  ? theme.colors.primary
+                  ? theme.colors.primaryDark
                   : theme.colors.textLight
             }
           />
@@ -343,7 +345,7 @@ const EventCard = React.memo(({
           <Ionicons
             name={iconName}
             size={28}
-            color={theme.colors.primary}
+            color={theme.colors.primaryDark}
           />
         )}
       </View>
@@ -351,7 +353,7 @@ const EventCard = React.memo(({
   );
 });
 
-const styles = StyleSheet.create({
+const createStyles = (theme) => StyleSheet.create({
   eventCard: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -363,10 +365,12 @@ const styles = StyleSheet.create({
     borderBottomColor: theme.colors.border,
   },
   eventCardToday: {
-    backgroundColor: `${theme.colors.primary}15`,
+    backgroundColor: theme.colors.primaryLight,
   },
   eventCardSelected: {
-    backgroundColor: `${theme.colors.primary}22`,
+    backgroundColor: theme.colors.primaryLight,
+    borderLeftWidth: 3,
+    borderLeftColor: theme.colors.primaryDark,
   },
   eventCardSelectionDisabled: {
     opacity: 0.7,
@@ -406,7 +410,6 @@ const styles = StyleSheet.create({
     marginBottom: spacing.xxs,
   },
   birthdayAgeText: {
-    color: theme.colors.success,
     fontWeight: theme.fonts.bold,
   },
   iconContainer: {

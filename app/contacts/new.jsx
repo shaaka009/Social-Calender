@@ -12,7 +12,7 @@ import HeaderTextButton from '../../components/HeaderTextButton';
 import ScreenHeader from '../../components/ScreenHeader';
 import ScreenWrapper from '../../components/ScreenWrapper';
 import ContactFormFields, { isLocalImage } from '../../components/contacts/ContactFormFields';
-import { screenPadding, spacing, theme } from '../../constants/theme';
+import { screenPadding, spacing, useTheme } from '../../constants/theme';
 import { ENDPOINTS, apiFetch } from '../../helpers/api';
 import { appendLocalImage } from '../../helpers/localImage';
 import { getPersonAvatarColors, getPersonInitials } from '../../helpers/avatar';
@@ -39,7 +39,7 @@ const EMPTY_FORM = {
 };
 const EMPTY_CONTACT_PAYLOAD = JSON.stringify(contactPayloadFrom([]));
 
-const showSuccessToast = (message) => {
+const showSuccessToast = (message, theme) => {
   Toast.show(message, {
     duration: Toast.durations.LONG,
     position: Toast.positions.BOTTOM,
@@ -52,6 +52,8 @@ const showSuccessToast = (message) => {
 };
 
 const AddContactScreen = () => {
+  const theme = useTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedSearchQuery, setDebouncedSearchQuery] = useState('');
   const [activeTab, setActiveTab] = useState('search');
@@ -125,7 +127,7 @@ const AddContactScreen = () => {
       });
       queryClient.invalidateQueries({ queryKey: ['connections'] });
       queryClient.invalidateQueries({ queryKey: ['userSearch'] });
-      showSuccessToast('Request sent');
+      showSuccessToast('Request sent', theme);
     } catch (err) {
       Alert.alert(
         'Error',
@@ -134,7 +136,7 @@ const AddContactScreen = () => {
           : err.message || 'Failed to add contact'
       );
     }
-  }), [run, queryClient]);
+  }), [queryClient, run, theme]);
 
   const handleManualSubmit = () => run(async () => {
     if (!form.first_name.trim()) {
@@ -181,7 +183,7 @@ const AddContactScreen = () => {
       queryClient.invalidateQueries({ queryKey: ['connections'] });
       queryClient.invalidateQueries({ queryKey: ['dashboard'] });
       queryClient.invalidateQueries({ queryKey: ['events'] });
-      showSuccessToast('Contact added');
+      showSuccessToast('Contact added', theme);
       allowLeave();
       goOnce(() => router.back());
     } catch (err) {
@@ -207,7 +209,7 @@ const AddContactScreen = () => {
     if (isSearching || resultsAreStale) {
       return (
         <View style={styles.loading}>
-          <ActivityIndicator color={theme.colors.primary} accessibilityLabel="Searching" />
+          <ActivityIndicator color={theme.colors.primaryDark} accessibilityLabel="Searching" />
         </View>
       );
     }
@@ -355,7 +357,7 @@ const AddContactScreen = () => {
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (theme) => StyleSheet.create({
   tabs: {
     flexDirection: 'row',
     marginHorizontal: screenPadding,
@@ -385,7 +387,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'transparent',
   },
   tabUnderlineActive: {
-    backgroundColor: theme.colors.primary,
+    backgroundColor: theme.colors.primaryDark,
   },
   scroll: {
     flex: 1,

@@ -1,27 +1,29 @@
 import { Image } from 'expo-image';
-import React from 'react';
+import React, { useMemo } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { screenPadding, spacing, theme } from '../../constants/theme';
+import { screenPadding, spacing, useTheme } from '../../constants/theme';
 import { getPersonAvatarColors, getPersonInitials } from '../../helpers/avatar';
 import { daysSinceLocal } from '../../helpers/common';
 
 const AVATAR_SIZE = 40;
 
-const statusIcon = (days) => {
+const statusIcon = (days, theme) => {
   // Shapes are plain Views so we don't pull MaterialCommunityIcons (extra font download).
-  if (days < 30) return { shape: 'circle', color: theme.colors.success };
-  if (days < 182) return { shape: 'triangle', color: theme.colors.warning };
-  return { shape: 'square', color: theme.colors.danger };
+  if (days < 30) return { shape: 'circle', color: theme.colors.successText };
+  if (days < 182) return { shape: 'triangle', color: theme.colors.warningText };
+  return { shape: 'square', color: theme.colors.dangerText };
 };
 
 const ContactCard = ({ contact, onPress }) => {
+  const theme = useTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const person = contact.target || {};
   const daysSinceContact = daysSinceLocal(contact.last_contact_date);
   const avatarColors = getPersonAvatarColors(person);
   const initials = getPersonInitials(person);
   const name = contact.nickname || `${person.first_name || ''} ${person.last_name || ''}`.trim();
   const organization = contact.effective_organization || person.organization;
-  const status = daysSinceContact !== null ? statusIcon(daysSinceContact) : null;
+  const status = daysSinceContact !== null ? statusIcon(daysSinceContact, theme) : null;
   const statusText = daysSinceContact === 0
     ? 'Contacted today'
     : daysSinceContact === 1
@@ -77,7 +79,7 @@ const ContactCard = ({ contact, onPress }) => {
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (theme) => StyleSheet.create({
   container: {
     flexDirection: 'row',
     alignItems: 'center',

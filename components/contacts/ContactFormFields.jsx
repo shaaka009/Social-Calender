@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
-import React from 'react';
+import React, { useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { spacing, theme } from '../../constants/theme';
+import { spacing, useTheme } from '../../constants/theme';
 import { pickSquareImage } from '../../helpers/localImage';
 import { getPersonAvatarColors, getPersonInitials } from '../../helpers/avatar';
 import ContactMethodsEditor from '../ContactMethodsEditor';
@@ -33,6 +33,8 @@ const ContactFormFields = ({
   avatarPerson,
   firstNameRequired = false,
 }) => {
+  const theme = useTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const seed = avatarPerson || values;
   const avatarColors = getPersonAvatarColors(seed);
   const initials = getPersonInitials(values);
@@ -134,7 +136,7 @@ const ContactFormFields = ({
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (theme) => StyleSheet.create({
   container: {
     gap: spacing.lg,
   },

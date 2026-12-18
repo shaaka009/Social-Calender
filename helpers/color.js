@@ -1,4 +1,4 @@
-const DARK_TEXT = "#1D1D1D";
+const DARK_TEXT = "#181517";
 const LIGHT_TEXT = "#FFFFFF";
 
 const channel = (v) => {

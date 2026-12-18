@@ -13,7 +13,7 @@ import IconButton from '../../../components/IconButton';
 import ScreenHeader from '../../../components/ScreenHeader';
 import ScreenState from '../../../components/ScreenState';
 import ScreenWrapper from '../../../components/ScreenWrapper';
-import { screenPadding, spacing, theme } from '../../../constants/theme';
+import { screenPadding, spacing, tagPill, useTheme } from '../../../constants/theme';
 import { ENDPOINTS, apiFetch } from '../../../helpers/api';
 import { getPersonAvatarColors, getPersonInitials } from '../../../helpers/avatar';
 import { LOCATION_MAP_SPAN, locationMapQuery } from '../../../helpers/cities';
@@ -34,6 +34,8 @@ const openLink = (url) => {
 };
 
 const ContactProfileScreen = () => {
+  const theme = useTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const { id } = useLocalSearchParams();
   const scrollRef = useRef(null);
   const { data: contact, isLoading, isError, error, refetch } = useConnection(id);
@@ -44,7 +46,7 @@ const ContactProfileScreen = () => {
   const [geocodeFailed, setGeocodeFailed] = useState(false);
 
   const { data: tagsPalette = [] } = useTags();
-  const tagColor = (name) => tagsPalette.find((t) => t.name === name)?.color || theme.colors.primary;
+  const tagColor = (name) => tagsPalette.find((t) => t.name === name)?.color || theme.colors.textLight;
 
   const {
     data: interactions = [],
@@ -345,7 +347,7 @@ const ContactProfileScreen = () => {
 
               <View style={styles.lastContactCard}>
                 <View style={styles.lastContactIconWrap}>
-                  <Ionicons name="calendar-outline" size={20} color={theme.colors.primary} />
+                  <Ionicons name="calendar-outline" size={20} color={theme.colors.primaryDark} />
                 </View>
                 <View style={styles.lastContactCopy}>
                   <Text style={styles.lastContactLabel}>Last contact</Text>
@@ -389,7 +391,7 @@ const ContactProfileScreen = () => {
                 />
               ) : (
                 <View style={styles.mapFallback}>
-                  <Ionicons name="map-outline" size={40} color={theme.colors.primary} />
+                  <Ionicons name="map-outline" size={40} color={theme.colors.primaryDark} />
                   <Text style={styles.mapFallbackTitle}>
                     {!person.location
                       ? 'No location added'
@@ -479,7 +481,7 @@ const ContactProfileScreen = () => {
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (theme) => StyleSheet.create({
   container: {
     paddingTop: spacing.sm,
     paddingBottom: spacing.huge,
@@ -570,12 +572,12 @@ const styles = StyleSheet.create({
     borderRadius: 1,
   },
   headingTabUnderlineActive: {
-    backgroundColor: theme.colors.primary,
+    backgroundColor: theme.colors.primaryDark,
   },
   infoSection: {
     backgroundColor: theme.colors.card,
     borderRadius: theme.radius.sm,
-    paddingVertical: spacing.lg,
+    padding: spacing.lg,
     gap: spacing.md,
     marginHorizontal: screenPadding,
   },
@@ -592,7 +594,7 @@ const styles = StyleSheet.create({
     borderRadius: theme.radius.xs,
     backgroundColor: theme.colors.primaryLight,
     borderLeftWidth: 3,
-    borderLeftColor: theme.colors.primary,
+    borderLeftColor: theme.colors.primaryDark,
   },
   lastContactIconWrap: {
     width: 40,
@@ -657,9 +659,7 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   tag: {
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs,
-    borderRadius: theme.radius.lg,
+    ...tagPill,
   },
   tagText: {
     ...theme.typography.bodySmall,
@@ -747,7 +747,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.xxl,
   },
   deleteText: {
-    color: theme.colors.danger,
+    color: theme.colors.dangerText,
   },
 });
 

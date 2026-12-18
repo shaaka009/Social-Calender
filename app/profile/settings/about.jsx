@@ -1,10 +1,10 @@
 import { Ionicons } from "@expo/vector-icons";
 import Constants from "expo-constants";
 import * as WebBrowser from "expo-web-browser";
-import React from "react";
+import React, { useMemo } from "react";
 import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import ScreenWrapper from "../../../components/ScreenWrapper";
-import { screenPadding, spacing, theme } from "../../../constants/theme";
+import { screenPadding, spacing, useTheme } from "../../../constants/theme";
 
 const APP_NAME = Constants.expoConfig?.name ?? "Social Calendar";
 const APP_VERSION = Constants.expoConfig?.version ?? "1.0.0";
@@ -16,6 +16,8 @@ const LINKS = [
 ];
 
 const AboutSettingsScreen = () => {
+  const theme = useTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const openLink = async (url) => {
     try {
       await WebBrowser.openBrowserAsync(url);
@@ -60,7 +62,7 @@ const AboutSettingsScreen = () => {
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (theme) => StyleSheet.create({
   container: {
     flex: 1,
     paddingHorizontal: screenPadding,

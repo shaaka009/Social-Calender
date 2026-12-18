@@ -1,11 +1,11 @@
 import { useRouter } from "expo-router";
-import React, { useState } from "react";
+import React, { useState, useMemo } from "react";
 import { Alert, ScrollView, StyleSheet, Text, View } from "react-native";
 import CustomButton from "../../components/CustomButton";
 import CustomInput from "../../components/CustomInput";
 import LoadingState from "../../components/LoadingState";
 import ScreenWrapper from "../../components/ScreenWrapper";
-import { screenPadding, spacing, theme } from "../../constants/theme";
+import { screenPadding, spacing, useTheme } from "../../constants/theme";
 import useDiscardGuard from "../../helpers/useDiscardGuard";
 import { useOneShot, useSubmitGuard } from "../../helpers/useSubmitGuard";
 import useProfile, {
@@ -14,6 +14,8 @@ import useProfile, {
 } from "../../helpers/useProfile";
 
 const ChangeLoginEmailScreen = () => {
+  const theme = useTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const router = useRouter();
   const { data } = useProfile();
   const requestMutation = useRequestLoginEmailChangeMutation();
@@ -128,7 +130,7 @@ const ChangeLoginEmailScreen = () => {
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (theme) => StyleSheet.create({
   scroll: {
     flex: 1,
   },
@@ -146,7 +148,7 @@ const styles = StyleSheet.create({
   },
   errorText: {
     ...theme.typography.bodySmall,
-    color: theme.colors.danger,
+    color: theme.colors.dangerText,
     textAlign: "center",
   },
 });

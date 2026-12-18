@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { Image } from "expo-image";
 import { router } from "expo-router";
-import React, { useRef, useState } from "react";
+import React, { useRef, useState, useMemo } from "react";
 import {
   Alert,
   Pressable,
@@ -13,7 +13,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import CustomButton from "../../components/CustomButton";
 import ScreenWrapper from "../../components/ScreenWrapper";
-import { screenPadding, spacing, theme } from "../../constants/theme";
+import { screenPadding, spacing, useTheme } from "../../constants/theme";
 import { appendLocalImage, pickSquareImage } from "../../helpers/localImage";
 import useProfile, { useUpdateProfileMutation } from "../../helpers/useProfile";
 import { useSubmitGuard } from "../../helpers/useSubmitGuard";
@@ -27,6 +27,8 @@ const pictureFormData = (uri) => {
 };
 
 const OnboardingStep2 = () => {
+  const theme = useTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const insets = useSafeAreaInsets();
   const { data: profile } = useProfile();
   const updateMutation = useUpdateProfileMutation();
@@ -129,7 +131,7 @@ const OnboardingStep2 = () => {
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (theme) => StyleSheet.create({
   container: {
     flex: 1,
   },

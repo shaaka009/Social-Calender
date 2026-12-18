@@ -1,6 +1,6 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useMemo } from "react";
 import { Platform, StyleSheet, Text, TextInput, View } from "react-native";
-import { spacing, theme } from "../constants/theme";
+import { spacing, useTheme } from "../constants/theme";
 import IconButton from "./IconButton";
 import { textInputKeyboardProps } from "./KeyboardDoneAccessory";
 
@@ -23,6 +23,8 @@ const CustomInput = ({
   onSubmitEditing,
   ...props
 }) => {
+  const theme = useTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const [visible, setVisible] = useState(false);
   const [fontReset, setFontReset] = useState(
     () => Platform.OS === "ios" && secureTextEntry && Boolean(value)
@@ -88,7 +90,7 @@ const CustomInput = ({
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (theme) => StyleSheet.create({
   inputContainer: {
     gap: spacing.sm,
   },
@@ -129,7 +131,7 @@ const styles = StyleSheet.create({
   },
   errorText: {
     ...theme.typography.footnote,
-    color: theme.colors.danger,
+    color: theme.colors.dangerText,
   },
   helperText: {
     ...theme.typography.footnote,

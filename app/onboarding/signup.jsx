@@ -1,6 +1,6 @@
 import { router } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
-import React, { useState } from "react";
+import React, { useState, useMemo } from "react";
 import {
   Platform,
   ScrollView,
@@ -13,7 +13,7 @@ import CustomButton from "../../components/CustomButton";
 import CustomInput from "../../components/CustomInput";
 import LoadingState from "../../components/LoadingState";
 import ScreenWrapper from "../../components/ScreenWrapper";
-import { screenPadding, spacing, theme } from "../../constants/theme";
+import { screenPadding, spacing, useTheme } from "../../constants/theme";
 import { ENDPOINTS } from "../../helpers/api";
 import { parseJsonResponse } from "../../helpers/common";
 import useLoading from "../../helpers/useLoading";
@@ -31,6 +31,8 @@ const openLink = (url) => {
 };
 
 const SignUp = () => {
+  const theme = useTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const { isLoading, withLoading } = useLoading();
   const goOnce = useOneShot();
   const [firstName, setFirstName] = useState("");
@@ -236,7 +238,7 @@ const SignUp = () => {
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (theme) => StyleSheet.create({
   scroll: {
     flex: 1,
   },
@@ -282,7 +284,7 @@ const styles = StyleSheet.create({
   },
   errorText: {
     ...theme.typography.bodySmall,
-    color: theme.colors.danger,
+    color: theme.colors.dangerText,
     textAlign: "center",
     marginVertical: spacing.xs,
   },

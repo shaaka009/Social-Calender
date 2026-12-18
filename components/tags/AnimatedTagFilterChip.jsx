@@ -1,7 +1,7 @@
 import * as Haptics from "expo-haptics";
-import React, { useRef, useState } from "react";
+import React, { useRef, useState, useMemo } from "react";
 import { Animated, Easing, Pressable, StyleSheet, Text } from "react-native";
-import { spacing, theme } from "../../constants/theme";
+import { spacing, TAG_PILL_HEIGHT, tagPill, theme, useTheme } from "../../constants/theme";
 import { readableTextOn } from "../../helpers/color";
 
 const HEX_COLOR = /^#?[0-9a-f]{6}$/i;
@@ -61,6 +61,8 @@ const AnimatedTagFilterChip = ({
   onLongPress: onLongPressEdit,
   delayLongPress = 300,
 }) => {
+  const theme = useTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const scale = useState(() => new Animated.Value(1))[0];
   const longPressHandledRef = useRef(false);
   const modalOpenedRef = useRef(false);
@@ -198,7 +200,7 @@ const AnimatedTagFilterChip = ({
           styles.tagButton,
           {
             backgroundColor,
-            borderColor: borderColor || theme.colors.primary,
+            borderColor: borderColor || theme.colors.textLight,
           },
           animatedStyle,
         ]}
@@ -211,17 +213,12 @@ const AnimatedTagFilterChip = ({
   );
 };
 
-const CHIP_HEIGHT = 36;
-const CHIP_HIT_SLOP = { top: (theme.hitTarget - CHIP_HEIGHT) / 2, bottom: (theme.hitTarget - CHIP_HEIGHT) / 2 };
+const CHIP_HIT_SLOP = { top: (theme.hitTarget - TAG_PILL_HEIGHT) / 2, bottom: (theme.hitTarget - TAG_PILL_HEIGHT) / 2 };
 
-const styles = StyleSheet.create({
+const createStyles = (theme) => StyleSheet.create({
   tagButton: {
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs,
-    borderRadius: CHIP_HEIGHT / 2,
+    ...tagPill,
     borderWidth: 1,
-    minHeight: CHIP_HEIGHT,
-    justifyContent: "center",
   },
   tagText: {
     ...theme.typography.bodySmall,

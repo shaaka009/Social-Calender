@@ -1,6 +1,6 @@
 import { Picker } from '@react-native-picker/picker';
 import { router, useLocalSearchParams } from 'expo-router';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState, useMemo } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import Toast from 'react-native-root-toast';
 import CustomButton from '../../../components/CustomButton';
@@ -9,7 +9,7 @@ import MonthDayYearPicker from '../../../components/MonthDayYearPicker';
 import ScreenHeader from '../../../components/ScreenHeader';
 import ScreenState from '../../../components/ScreenState';
 import ScreenWrapper from '../../../components/ScreenWrapper';
-import { screenPadding, spacing, theme } from '../../../constants/theme';
+import { screenPadding, spacing, useTheme } from '../../../constants/theme';
 import { confirmDestructive } from '../../../helpers/confirm';
 import { todayLocalISO } from '../../../helpers/common';
 import useConnection from '../../../helpers/useConnection';
@@ -47,6 +47,8 @@ const showToast = (message, backgroundColor) => {
 const sameForm = (a, b) => a.date === b.date && a.type === b.type && a.notes === b.notes;
 
 const LogInteractionScreen = () => {
+  const theme = useTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const { id, interactionId } = useLocalSearchParams();
   const isEdit = Boolean(interactionId);
   const screenTitle = isEdit ? 'Edit Interaction' : 'Log Interaction';
@@ -256,7 +258,7 @@ const LogInteractionScreen = () => {
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (theme) => StyleSheet.create({
   container: {
     flex: 1,
   },

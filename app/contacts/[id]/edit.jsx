@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
-import React, { useRef, useState } from 'react';
+import React, { useRef, useState, useMemo } from 'react';
 import { Alert, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import Toast from 'react-native-root-toast';
 import { contactPayloadFrom, contactRowsFrom } from '../../../components/ContactMethodsEditor';
@@ -11,7 +11,7 @@ import ScreenState from '../../../components/ScreenState';
 import ScreenWrapper from '../../../components/ScreenWrapper';
 import ContactFormFields, { isLocalImage } from '../../../components/contacts/ContactFormFields';
 import ContactTagsField from '../../../components/contacts/ContactTagsField';
-import { screenPadding, spacing, theme } from '../../../constants/theme';
+import { screenPadding, spacing, useTheme } from '../../../constants/theme';
 import { ENDPOINTS, apiFetch } from '../../../helpers/api';
 import { appendLocalImage } from '../../../helpers/localImage';
 import { formatDate } from '../../../helpers/common';
@@ -25,6 +25,8 @@ const MAX_THRESHOLD_DAYS = 365;
 const formSnapshot = (form, rows) => JSON.stringify({ ...form, ...contactPayloadFrom(rows) });
 
 const EditContactScreen = () => {
+  const theme = useTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const { id } = useLocalSearchParams();
   const { data: contact, isLoading, isError, error, refetch } = useConnection(id);
   const person = contact?.target || {};
@@ -341,7 +343,7 @@ const EditContactScreen = () => {
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (theme) => StyleSheet.create({
   container: {
     flex: 1,
   },

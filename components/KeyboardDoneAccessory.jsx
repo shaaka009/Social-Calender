@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useMemo } from "react";
 import {
   InputAccessoryView,
   Keyboard,
@@ -8,7 +8,7 @@ import {
   Text,
   View,
 } from "react-native";
-import { spacing, theme } from "../constants/theme";
+import { spacing, useTheme } from "../constants/theme";
 
 /** Native ID — attach via `inputAccessoryViewID` on TextInputs (iOS only). */
 export const KEYBOARD_DONE_ACCESSORY_ID = "social-calendar-keyboard-done";
@@ -66,6 +66,8 @@ export function textInputKeyboardProps({
  * with a Done control that dismisses it. No-op on Android/web.
  */
 export default function KeyboardDoneAccessory() {
+  const theme = useTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
   if (Platform.OS !== "ios") return null;
 
   return (
@@ -86,7 +88,7 @@ export default function KeyboardDoneAccessory() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (theme) => StyleSheet.create({
   bar: {
     flexDirection: "row",
     alignItems: "center",

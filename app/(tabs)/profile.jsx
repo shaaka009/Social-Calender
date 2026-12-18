@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Image } from "expo-image";
 import * as Location from "expo-location";
 import { useRouter } from "expo-router";
-import React from "react";
+import React, { useMemo } from "react";
 import { FlatList, Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, useWindowDimensions, View } from "react-native";
 import CustomButton from "../../components/CustomButton";
 import LocationMap from "../../components/LocationMap";
@@ -12,7 +12,7 @@ import ScreenHeader from "../../components/ScreenHeader";
 import SkeletonBlock from "../../components/SkeletonBlock";
 import ScreenState from "../../components/ScreenState";
 import ScreenWrapper from "../../components/ScreenWrapper";
-import { screenPadding, spacing, theme } from "../../constants/theme";
+import { screenPadding, spacing, TAG_PILL_HEIGHT, tagPill, useTheme } from "../../constants/theme";
 import { apiFetch, ENDPOINTS } from "../../helpers/api";
 import { getPersonAvatarColors, getPersonInitials } from "../../helpers/avatar";
 import { LOCATION_MAP_SPAN, locationMapQuery } from "../../helpers/cities";
@@ -26,10 +26,11 @@ import { useTags } from "../../helpers/useTags";
 
 const TAG_PREVIEW_ROWS = 3;
 const EST_CHIP_WIDTH = 86;
-const TAG_CHIP_HEIGHT = 32;
 const AVATAR_SIZE = 110;
 
 const ProfileSkeleton = () => {
+  const theme = useTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const router = useRouter();
   return (
   <ScreenWrapper>
@@ -74,9 +75,9 @@ const ProfileSkeleton = () => {
       <View style={styles.organizeSection}>
         <SkeletonBlock height={18} width={64} />
         <View style={styles.skeletonChipRow}>
-          <SkeletonBlock height={TAG_CHIP_HEIGHT} width={84} radius={theme.radius.lg} />
-          <SkeletonBlock height={TAG_CHIP_HEIGHT} width={108} radius={theme.radius.lg} />
-          <SkeletonBlock height={TAG_CHIP_HEIGHT} width={72} radius={theme.radius.lg} />
+          <SkeletonBlock height={TAG_PILL_HEIGHT} width={84} radius={TAG_PILL_HEIGHT / 2} />
+          <SkeletonBlock height={TAG_PILL_HEIGHT} width={108} radius={TAG_PILL_HEIGHT / 2} />
+          <SkeletonBlock height={TAG_PILL_HEIGHT} width={72} radius={TAG_PILL_HEIGHT / 2} />
         </View>
       </View>
 
@@ -99,6 +100,8 @@ const ProfileSkeleton = () => {
 };
 
 const ProfileScreen = () => {
+  const theme = useTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const router = useRouter();
   const scrollRef = React.useRef(null);
   const { width: windowWidth } = useWindowDimensions();
@@ -231,8 +234,8 @@ const ProfileScreen = () => {
           <RefreshControl
             refreshing={refreshing}
             onRefresh={onRefresh}
-            tintColor={theme.colors.primary}
-            colors={[theme.colors.primary]}
+            tintColor={theme.colors.primaryDark}
+            colors={[theme.colors.primaryDark]}
           />
         }
       >
@@ -317,6 +320,7 @@ const ProfileScreen = () => {
             onPress={() => router.push("/profile/tags")}
             accessibilityRole="button"
             accessibilityLabel="Open tags"
+            hitSlop={8}
           >
             <Text style={styles.subSectionTitle}>Tags</Text>
             <Ionicons name="chevron-forward" size={20} color={theme.colors.textLight} />
@@ -331,7 +335,7 @@ const ProfileScreen = () => {
               <View
                 style={[
                   styles.tagsPreviewGrid,
-                  { maxHeight: (TAG_CHIP_HEIGHT + spacing.sm) * TAG_PREVIEW_ROWS },
+                  { maxHeight: (TAG_PILL_HEIGHT + spacing.sm) * TAG_PREVIEW_ROWS },
                 ]}
               >
                 {tagsPreview.map((tag) => (
@@ -340,9 +344,10 @@ const ProfileScreen = () => {
                     onPress={() => router.push(`/profile/tags/${tag.id}`)}
                     accessibilityRole="button"
                     accessibilityLabel={`Tag ${tag.name}`}
+                    hitSlop={6}
                     style={[
                       styles.tagChip,
-                      { borderColor: tag.color || theme.colors.primary },
+                      { borderColor: tag.color || theme.colors.textLight },
                     ]}
                   >
                     <Text style={styles.tagChipText} numberOfLines={1} maxFontSizeMultiplier={1.3}>
@@ -415,7 +420,7 @@ const ProfileScreen = () => {
               <Ionicons
                 name="map-outline"
                 size={40}
-                color={theme.colors.primary}
+                color={theme.colors.primaryDark}
                 style={styles.mapFallbackIcon}
               />
               <Text style={styles.mapFallbackTitle}>{mapStatusTitle}</Text>
@@ -462,7 +467,7 @@ const ProfileScreen = () => {
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (theme) => StyleSheet.create({
   container: {
     paddingBottom: 156,
   },
@@ -503,7 +508,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     gap: spacing.sm,
     marginHorizontal: screenPadding,
-    marginBottom: spacing.md,
+    marginBottom: spacing.sm,
   },
   actionButton: {
     flex: 1,
@@ -522,7 +527,8 @@ const styles = StyleSheet.create({
   organizeSection: {
     backgroundColor: theme.colors.card,
     borderRadius: theme.radius.sm,
-    paddingVertical: spacing.lg,
+    paddingTop: spacing.md,
+    paddingBottom: spacing.lg,
     paddingHorizontal: spacing.lg,
     gap: spacing.sm,
     marginHorizontal: screenPadding,
@@ -531,7 +537,6 @@ const styles = StyleSheet.create({
   tagsSectionHeader: {
     flexDirection: "row",
     alignItems: "center",
-    minHeight: theme.hitTarget,
     gap: spacing.sm,
   },
   tagsPreviewHint: {
@@ -545,12 +550,8 @@ const styles = StyleSheet.create({
     overflow: "hidden",
   },
   tagChip: {
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs,
-    borderRadius: theme.radius.lg,
+    ...tagPill,
     borderWidth: 1,
-    minHeight: TAG_CHIP_HEIGHT,
-    justifyContent: "center",
     maxWidth: "100%",
   },
   tagChipText: {
@@ -569,7 +570,7 @@ const styles = StyleSheet.create({
   infoSection: {
     backgroundColor: theme.colors.card,
     borderRadius: theme.radius.sm,
-    paddingVertical: spacing.lg,
+    padding: spacing.lg,
     gap: spacing.sm,
     marginHorizontal: screenPadding,
   },
@@ -623,7 +624,7 @@ const styles = StyleSheet.create({
     padding: spacing.xxl,
   },
   modalCard: {
-    backgroundColor: theme.colors.background,
+    backgroundColor: theme.colors.elevated,
     borderRadius: theme.radius.lg,
     padding: spacing.xl,
     gap: spacing.md,

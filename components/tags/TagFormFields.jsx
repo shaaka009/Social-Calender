@@ -1,7 +1,7 @@
-import React from "react";
+import React, { useMemo } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { TAG_COLOR_OPTIONS } from "../../constants/tagColors";
-import { spacing, theme } from "../../constants/theme";
+import { spacing, useTheme } from "../../constants/theme";
 import { textInputKeyboardProps } from "../KeyboardDoneAccessory";
 
 const COLOR_NAMES = {
@@ -21,6 +21,8 @@ const TagFormFields = ({
   onSelectColor,
   colorOptions = TAG_COLOR_OPTIONS,
 }) => {
+  const theme = useTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
   return (
     <View accessible={false}>
       <Text style={styles.label} accessible={false}>
@@ -66,7 +68,7 @@ const TagFormFields = ({
 
 const DOT_SIZE = 32;
 
-const styles = StyleSheet.create({
+const createStyles = (theme) => StyleSheet.create({
   label: {
     ...theme.typography.label,
     color: theme.colors.textLight,

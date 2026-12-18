@@ -1,17 +1,19 @@
 import { useRouter } from "expo-router";
-import React, { useState } from "react";
+import React, { useState, useMemo } from "react";
 import { Alert, ScrollView, StyleSheet, Text } from "react-native";
 import CustomButton from "../../../components/CustomButton";
 import ScreenHeader from "../../../components/ScreenHeader";
 import TagFormFields from "../../../components/tags/TagFormFields";
 import ScreenWrapper from "../../../components/ScreenWrapper";
 import { TAG_COLOR_OPTIONS } from "../../../constants/tagColors";
-import { screenPadding, spacing, theme } from "../../../constants/theme";
+import { screenPadding, spacing, useTheme } from "../../../constants/theme";
 import useDiscardGuard from "../../../helpers/useDiscardGuard";
 import { useOneShot, useSubmitGuard } from "../../../helpers/useSubmitGuard";
 import { useCreateTag } from "../../../helpers/useTags";
 
 const NewTagScreen = () => {
+  const theme = useTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const router = useRouter();
   const createMutation = useCreateTag();
   const { isSubmitting, run } = useSubmitGuard();
@@ -71,7 +73,7 @@ const NewTagScreen = () => {
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (theme) => StyleSheet.create({
   fill: {
     flex: 1,
   },
