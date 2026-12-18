@@ -25,6 +25,9 @@ const MONTH_SETTLE_MS = 280;
 // How long the selected day's purple fill takes to fade in.
 const SELECT_FADE_MS = 150;
 const WEEK_GRID_HEIGHT = WEEK_VIEW_HEIGHT - WEEKDAY_HEADER_HEIGHT;
+// Cells only draw a right border, so Sunday (column 0) has no left edge.
+const FIRST_COLUMN_BORDER = { borderLeftWidth: StyleSheet.hairlineWidth };
+const columnBorder = (day) => (day.getDay() === 0 ? FIRST_COLUMN_BORDER : undefined);
 
 const getEventColor = (event, theme) => {
   if (event?.tags?.length > 0 && event.tags[0]?.color) {
@@ -450,6 +453,7 @@ const CalendarPreview = ({ events = [] }) => {
             ellipsizeTitle
             moreLabel="+{moreCount}"
             getEventId={(event) => event.calendarId}
+            calendarCellStyle={columnBorder}
             theme={calendarThemeFor(theme)}
             eventCellStyle={(event) => ({ backgroundColor: event.color })}
             onChangeDate={(next) => {
@@ -481,6 +485,7 @@ const CalendarPreview = ({ events = [] }) => {
               ellipsizeTitle
               moreLabel="+{moreCount}"
               getEventId={(event) => event.calendarId}
+              calendarCellStyle={columnBorder}
               theme={calendarThemeFor(theme)}
               eventCellStyle={(event) => ({ backgroundColor: event.color })}
               onChangeDate={onWeekPage}
