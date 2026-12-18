@@ -1,7 +1,7 @@
 import { Picker } from '@react-native-picker/picker';
 import { router, useLocalSearchParams } from 'expo-router';
-import React, { useEffect, useRef, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { useEffect, useRef, useState, useMemo } from 'react';
+import { ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import Toast from 'react-native-root-toast';
 import CustomButton from '../../../components/CustomButton';
 import CustomInput from '../../../components/CustomInput';
@@ -9,7 +9,7 @@ import MonthDayYearPicker from '../../../components/MonthDayYearPicker';
 import ScreenHeader from '../../../components/ScreenHeader';
 import ScreenState from '../../../components/ScreenState';
 import ScreenWrapper from '../../../components/ScreenWrapper';
-import { screenPadding, spacing, theme } from '../../../constants/theme';
+import { screenPadding, spacing, useTheme } from '../../../constants/theme';
 import { confirmDestructive } from '../../../helpers/confirm';
 import { todayLocalISO } from '../../../helpers/common';
 import useConnection from '../../../helpers/useConnection';
@@ -44,9 +44,13 @@ const showToast = (message, backgroundColor) => {
   });
 };
 
-const sameForm = (a, b) => a.date === b.date && a.type === b.type && a.notes === b.notes;
+const sameForm = (a, b) => (
+  a.date === b.date && a.type === b.type && a.notes === b.notes && a.shared === b.shared
+);
 
 const LogInteractionScreen = () => {
+  const theme = useTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const { id, interactionId } = useLocalSearchParams();
   const isEdit = Boolean(interactionId);
   const screenTitle = isEdit ? 'Edit Interaction' : 'Log Interaction';
@@ -79,6 +83,7 @@ const LogInteractionScreen = () => {
     date: todayLocalISO(),
     type: 'call',
     notes: '',
+    shared: false,
   }));
   // Snapshot the form is compared against for the discard prompt.
   const [initialForm, setInitialForm] = useState(() => (isEdit ? null : formData));
@@ -93,6 +98,7 @@ const LogInteractionScreen = () => {
       date: interaction.date || todayLocalISO(),
       type: interaction.type || 'call',
       notes: interaction.notes || '',
+      shared: Boolean(interaction.shared),
     };
     setInitialForm(initial);
     setFormData(initial);
@@ -114,6 +120,7 @@ const LogInteractionScreen = () => {
           date: formData.date,
           type: formData.type,
           notes: formData.notes,
+          shared: formData.shared,
         });
         showToast('Interaction updated', theme.colors.success);
       } else {
@@ -123,6 +130,7 @@ const LogInteractionScreen = () => {
           date: formData.date,
           type: formData.type,
           notes: formData.notes,
+          shared: formData.shared,
         });
         showToast('Interaction logged', theme.colors.success);
       }
@@ -149,7 +157,9 @@ const LogInteractionScreen = () => {
     if (isSubmitting) return;
     const confirmed = await confirmDestructive({
       title: 'Delete interaction?',
-      message: 'This interaction will be permanently removed. This cannot be undone.',
+      message: interaction?.shared
+        ? 'This shared interaction will be removed for both of you. This cannot be undone.'
+        : 'This interaction will be permanently removed. This cannot be undone.',
       confirmLabel: 'Delete',
     });
     if (confirmed) await deleteConfirmed();
@@ -233,6 +243,27 @@ const LogInteractionScreen = () => {
           style={styles.notesInput}
         />
 
+        {person.is_app_user || formData.shared ? (
+          <View style={styles.shareRow}>
+            <View style={styles.shareCopy}>
+              <Text style={styles.label}>
+                {`Share with ${person.first_name || 'them'}`}
+              </Text>
+              <Text style={styles.shareHint}>
+                They can see and edit it. Off, only the person who logged it keeps it.
+              </Text>
+            </View>
+            <Switch
+              value={formData.shared}
+              onValueChange={(shared) => setFormData((prev) => ({ ...prev, shared }))}
+              trackColor={{ false: theme.colors.border, true: theme.colors.primary }}
+              thumbColor={theme.colors.background}
+              ios_backgroundColor={theme.colors.border}
+              accessibilityLabel={`Share with ${person.first_name || 'them'}`}
+            />
+          </View>
+        ) : null}
+
         <View style={styles.actions}>
           <CustomButton
             title={isEdit ? 'Save Changes' : 'Save Interaction'}
@@ -256,7 +287,7 @@ const LogInteractionScreen = () => {
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (theme) => StyleSheet.create({
   container: {
     flex: 1,
   },
@@ -295,6 +326,19 @@ const styles = StyleSheet.create({
   notesInput: {
     minHeight: 120,
     textAlignVertical: 'top',
+  },
+  shareRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+  },
+  shareCopy: {
+    flex: 1,
+    gap: spacing.xxs,
+  },
+  shareHint: {
+    ...theme.typography.footnote,
+    color: theme.colors.textLight,
   },
   actions: {
     marginTop: spacing.sm,

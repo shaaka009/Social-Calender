@@ -1,7 +1,7 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useMemo } from "react";
 import { Alert, Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import { TAG_COLOR_OPTIONS } from "../../constants/tagColors";
-import { spacing, theme } from "../../constants/theme";
+import { spacing, useTheme } from "../../constants/theme";
 import { useSubmitGuard } from "../../helpers/useSubmitGuard";
 import { useCreateTag } from "../../helpers/useTags";
 import TagFormFields from "./TagFormFields";
@@ -11,6 +11,8 @@ import TagFormFields from "./TagFormFields";
  * ({ id, name, color }) after a successful save, then closes.
  */
 const CreateTagModal = ({ visible, onClose, onCreated }) => {
+  const theme = useTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const [name, setName] = useState("");
   const [color, setColor] = useState(TAG_COLOR_OPTIONS[0]);
   const createTag = useCreateTag();
@@ -91,7 +93,7 @@ const CreateTagModal = ({ visible, onClose, onCreated }) => {
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (theme) => StyleSheet.create({
   backdrop: {
     flex: 1,
     backgroundColor: theme.colors.overlay,
@@ -99,7 +101,7 @@ const styles = StyleSheet.create({
     padding: spacing.xxl,
   },
   card: {
-    backgroundColor: theme.colors.background,
+    backgroundColor: theme.colors.elevated,
     borderRadius: theme.radius.lg,
     padding: spacing.xl,
   },

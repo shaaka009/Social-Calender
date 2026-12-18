@@ -1,7 +1,7 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Calendar } from 'react-native-calendars';
-import { spacing, theme } from '../constants/theme';
+import { spacing, useTheme } from '../constants/theme';
 import { formatDate } from '../helpers/common';
 import { formatDateRange } from './events/eventDates';
 
@@ -12,6 +12,8 @@ export default function DateRangePicker({
   onChange, // ({start_date, end_date})
   containerStyle,
 }) {
+  const theme = useTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const [calendarWidth, setCalendarWidth] = useState(0);
 
   const toIsoDate = useCallback((date) => {
@@ -45,7 +47,7 @@ export default function DateRangePicker({
       marks[startIso] = {
         startingDay: true,
         endingDay: true,
-        color: theme.colors.primaryDark,
+        color: theme.colors.primary,
         textColor: theme.colors.onPrimary,
       };
       return marks;
@@ -64,7 +66,7 @@ export default function DateRangePicker({
       const isEnd = currentIso === endIso;
 
       marks[currentIso] = {
-        color: theme.colors.primaryDark,
+        color: theme.colors.primary,
         textColor: theme.colors.onPrimary,
         startingDay: isStart,
         endingDay: isEnd,
@@ -74,7 +76,7 @@ export default function DateRangePicker({
     }
 
     return marks;
-  }, [startIso, endIso, fromIsoDate, toIsoDate]);
+  }, [startIso, endIso, fromIsoDate, toIsoDate, theme]);
 
   const handleDayPress = useCallback((day) => {
     const pressedDate = fromIsoDate(day?.dateString);
@@ -115,7 +117,7 @@ export default function DateRangePicker({
   }, [toIsoDate]);
 
   const calendarTheme = useMemo(() => ({
-    selectedDayBackgroundColor: theme.colors.primaryDark,
+    selectedDayBackgroundColor: theme.colors.primary,
     selectedDayTextColor: theme.colors.onPrimary,
     todayTextColor: theme.colors.primaryDark,
     arrowColor: theme.colors.primaryDark,
@@ -144,7 +146,7 @@ export default function DateRangePicker({
         right: -3,
       },
     },
-  }), []);
+  }), [theme]);
 
   const handleCalendarLayout = useCallback((event) => {
     const width = Math.max(0, Math.floor(event?.nativeEvent?.layout?.width || 0));
@@ -180,7 +182,7 @@ export default function DateRangePicker({
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (theme) => StyleSheet.create({
   wrapper: {
     gap: spacing.md,
   },

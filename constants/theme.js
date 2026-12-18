@@ -1,147 +1,196 @@
-// Fixed point sizes (not screen-width scaled) so text respects the OS
-// text-size setting and looks the same on every phone.
+import { useMemo } from 'react';
+import { useColorScheme } from 'react-native';
+
+// Apple Large (default) text styles. Sizes are points.
 const fontSize = {
   xs: 11,
   caption: 12,
   footnote: 13,
-  sm: 14,
-  callout: 15,
-  md: 16,
-  lg: 18,
+  sm: 15,
+  callout: 16,
+  md: 17,
+  lg: 20,
   xl: 20,
-  xxl: 24,
+  xxl: 22,
   title: 28,
-  largeTitle: 32,
+  largeTitle: 34,
+  // Monogram inside an avatar circle, not a reading style.
   display: 48,
 };
 
-export const theme = {
-  colors: {
-    // Brand accent for icons, borders, highlights, and large text.
-    primary: '#ca60ca',
-    // Use behind white text and for small primary-colored text on white
-    // (~5.3:1 contrast; `primary` is only ~3.5:1).
-    primaryDark: '#a8439f',
-    primaryLight: '#f8d8f8',
-    onPrimary: '#FFFFFF',
-    dark: '#3E3E3E',
-    darkLight: '#E1E1E1',
-    gray: '#e3e3e3',
-    text: '#494949',
-    textLight: '#6B6B6B',
-    textSecondary: '#6B6B6B',
-    textDark: '#1D1D1D',
-    placeholder: '#8A8A8A',
-    border: '#E1E1E1',
-    danger: '#d92d20',
-    error: '#d92d20',
-    rose: '#d92d20',
-    roseLight: '#f87171',
-    dangerLight: '#fee4e2',
-    success: '#1f8a3e',
-    warning: '#b54708',
-    background: '#FFFFFF',
-    backgroundSecondary: '#F8F9FA',
-    card: '#FFFFFF',
-    overlay: 'rgba(0,0,0,0.4)',
+// primary is the button fill. primaryDark is brand text and icons on a
+// surface: the same orchid in light, a lighter one in dark, where the fill
+// is too dim to read as type.
+const lightColors = {
+  primary: '#a43ba5',
+  primaryDark: '#a43ba5',
+  primaryLight: '#f9def8',
+  onPrimary: '#FFFFFF',
+  dark: '#181517',
+  darkLight: '#dcd5dc',
+  gray: '#e6dfe5',
+  text: '#353135',
+  textLight: '#585358',
+  textSecondary: '#585358',
+  textDark: '#181517',
+  placeholder: '#585358',
+  border: '#dcd5dc',
+  danger: '#b33736',
+  error: '#b33736',
+  rose: '#b33736',
+  roseLight: '#eb827b',
+  dangerLight: '#ffe2de',
+  dangerText: '#b33736',
+  success: '#1e7729',
+  successText: '#1e7729',
+  warning: '#a34d00',
+  warningText: '#a34d00',
+  background: '#fefafe',
+  backgroundSecondary: '#f6f2f6',
+  card: '#f6f2f6',
+  elevated: '#fefafe',
+  overlay: 'rgba(24,21,23,0.4)',
+};
+
+const darkColors = {
+  primary: '#a43ba5',
+  primaryDark: '#dd9edc',
+  primaryLight: '#3d2440',
+  onPrimary: '#FFFFFF',
+  dark: '#ebe6eb',
+  darkLight: '#5a4e58',
+  gray: '#3a3039',
+  text: '#ebe6eb',
+  textLight: '#bcb5bb',
+  textSecondary: '#bcb5bb',
+  textDark: '#ebe6eb',
+  placeholder: '#9d959d',
+  border: '#5a4e58',
+  danger: '#b33736',
+  error: '#b33736',
+  rose: '#b33736',
+  roseLight: '#eb827b',
+  dangerLight: '#3d2426',
+  dangerText: '#eb827b',
+  success: '#1e7729',
+  successText: '#6dba70',
+  warning: '#a34d00',
+  warningText: '#e28d4f',
+  background: '#100b10',
+  backgroundSecondary: '#1e181e',
+  card: '#1e181e',
+  elevated: '#2b242b',
+  overlay: 'rgba(0,0,0,0.6)',
+};
+
+const fonts = {
+  medium: '500',
+  semibold: '600',
+  bold: '700',
+};
+
+const radius = {
+  xs: 8,
+  sm: 8,
+  md: 12,
+  lg: 12,
+  xl: 12,
+  xxl: 12,
+};
+
+const typography = {
+  largeTitle: { fontSize: fontSize.largeTitle, fontWeight: '700', lineHeight: 41 },
+  title: { fontSize: fontSize.title, fontWeight: '700', lineHeight: 34 },
+  heading: { fontSize: fontSize.xl, fontWeight: '600', lineHeight: 25 },
+  subheading: { fontSize: fontSize.lg, fontWeight: '600', lineHeight: 25 },
+  body: { fontSize: fontSize.md, fontWeight: '400', lineHeight: 22 },
+  bodyStrong: { fontSize: fontSize.md, fontWeight: '600', lineHeight: 22 },
+  callout: { fontSize: fontSize.callout, fontWeight: '400', lineHeight: 21 },
+  label: { fontSize: fontSize.sm, fontWeight: '600', lineHeight: 20 },
+  bodySmall: { fontSize: fontSize.sm, fontWeight: '400', lineHeight: 20 },
+  footnote: { fontSize: fontSize.footnote, fontWeight: '400', lineHeight: 18 },
+  caption: { fontSize: fontSize.caption, fontWeight: '400', lineHeight: 16 },
+};
+
+const shadows = {
+  small: {
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.05,
+    shadowRadius: 2,
+    elevation: 1,
   },
-  fontSize,
-  // Minimum touch target (Apple HIG / Material).
-  hitTarget: 44,
-  fonts: {
-    medium: '500',
-    semibold: '600',
-    bold: '700',
-    extraBold: '800',
+  medium: {
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 3,
   },
-  radius: {
-    xs: 10,
-    sm: 12,
-    md: 14,
-    lg: 16,
-    xl: 18,
-    xxl: 22,
-  },
-  input: {
-    height: 48,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    fontSize: 16,
-    borderWidth: 1,
-    borderRadius: 12,
-    default: {
-      borderColor: '#E1E1E1',
-      backgroundColor: '#FFFFFF',
-      color: '#494949',
-    },
-    focused: {
-      borderColor: '#ca60ca',
-      backgroundColor: '#FFFFFF',
-      color: '#494949',
-    },
-    error: {
-      borderColor: '#d92d20',
-      backgroundColor: '#FFFFFF',
-      color: '#494949',
-    },
-    disabled: {
-      borderColor: '#E1E1E1',
-      backgroundColor: '#F8F9FA',
-      color: '#7C7C7C',
-    },
-    placeholder: '#8A8A8A',
-  },
-  // Text style presets. Spread into StyleSheet entries:
-  //   title: { ...theme.typography.title, color: theme.colors.text }
-  typography: {
-    largeTitle: { fontSize: fontSize.title, fontWeight: '700', lineHeight: 34 },
-    title: { fontSize: fontSize.xxl, fontWeight: '700', lineHeight: 30 },
-    heading: { fontSize: fontSize.xl, fontWeight: '600', lineHeight: 26 },
-    subheading: { fontSize: fontSize.lg, fontWeight: '600', lineHeight: 24 },
-    body: { fontSize: fontSize.md, fontWeight: '400', lineHeight: 22 },
-    bodyStrong: { fontSize: fontSize.md, fontWeight: '600', lineHeight: 22 },
-    callout: { fontSize: fontSize.callout, fontWeight: '400', lineHeight: 20 },
-    label: { fontSize: fontSize.sm, fontWeight: '600', lineHeight: 18 },
-    bodySmall: { fontSize: fontSize.sm, fontWeight: '400', lineHeight: 20 },
-    footnote: { fontSize: fontSize.footnote, fontWeight: '400', lineHeight: 18 },
-    caption: { fontSize: fontSize.caption, fontWeight: '400', lineHeight: 16 },
-  },
-  shadows: {
-    small: {
-      shadowColor: '#000',
-      shadowOffset: {
-        width: 0,
-        height: 1,
-      },
-      shadowOpacity: 0.05,
-      shadowRadius: 2,
-      elevation: 1,
-    },
-    medium: {
-      shadowColor: '#000',
-      shadowOffset: {
-        width: 0,
-        height: 2,
-      },
-      shadowOpacity: 0.1,
-      shadowRadius: 4,
-      elevation: 3,
-    },
-    large: {
-      shadowColor: '#000',
-      shadowOffset: {
-        width: 0,
-        height: 4,
-      },
-      shadowOpacity: 0.15,
-      shadowRadius: 8,
-      elevation: 6,
-    },
+  large: {
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.15,
+    shadowRadius: 8,
+    elevation: 6,
   },
 };
 
+export function createTheme(colors, dark) {
+  return {
+    dark,
+    colors,
+    fontSize,
+    hitTarget: 44,
+    fonts,
+    radius,
+    input: {
+      height: 48,
+      paddingHorizontal: 16,
+      paddingVertical: 12,
+      fontSize: fontSize.md,
+      borderWidth: 1,
+      borderRadius: radius.sm,
+      default: {
+        borderColor: colors.border,
+        backgroundColor: colors.background,
+        color: colors.text,
+      },
+      focused: {
+        borderColor: colors.primary,
+        backgroundColor: colors.background,
+        color: colors.text,
+      },
+      error: {
+        borderColor: colors.danger,
+        backgroundColor: colors.background,
+        color: colors.text,
+      },
+      disabled: {
+        borderColor: colors.border,
+        backgroundColor: colors.backgroundSecondary,
+        color: colors.placeholder,
+      },
+      placeholder: colors.placeholder,
+    },
+    typography,
+    shadows,
+  };
+}
+
+export const theme = createTheme(lightColors, false);
+
+export function useTheme() {
+  const scheme = useColorScheme();
+  const dark = scheme === 'dark';
+  return useMemo(
+    () => createTheme(dark ? darkColors : lightColors, dark),
+    [dark],
+  );
+}
+
 export const spacing = {
-  xxs: 2,
+  xxs: 4,
   xs: 4,
   sm: 8,
   md: 12,
@@ -152,8 +201,17 @@ export const spacing = {
   huge: 48,
 };
 
-// Screen edge padding used by headers and scroll content.
 export const screenPadding = spacing.xl;
+
+export const TAG_PILL_HEIGHT = 32;
+
+export const tagPill = {
+  paddingHorizontal: spacing.md,
+  paddingVertical: spacing.xs,
+  borderRadius: TAG_PILL_HEIGHT / 2,
+  minHeight: TAG_PILL_HEIGHT,
+  justifyContent: 'center',
+};
 
 export default {
   theme,

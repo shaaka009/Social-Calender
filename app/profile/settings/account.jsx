@@ -1,9 +1,9 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
-import React from "react";
+import React, { useMemo } from "react";
 import { FlatList, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import ScreenWrapper from "../../../components/ScreenWrapper";
-import { screenPadding, spacing, theme } from "../../../constants/theme";
+import { screenPadding, spacing, useTheme } from "../../../constants/theme";
 
 const ACCOUNT_OPTIONS = [
   {
@@ -28,6 +28,8 @@ const ACCOUNT_OPTIONS = [
 ];
 
 const AccountSettingsScreen = () => {
+  const theme = useTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const router = useRouter();
 
   return (
@@ -37,7 +39,7 @@ const AccountSettingsScreen = () => {
         keyExtractor={(item) => item.key}
         contentContainerStyle={styles.container}
         renderItem={({ item }) => {
-          const color = item.destructive ? theme.colors.danger : theme.colors.text;
+          const color = item.destructive ? theme.colors.dangerText : theme.colors.text;
           return (
             <TouchableOpacity
               style={styles.optionRow}
@@ -58,7 +60,7 @@ const AccountSettingsScreen = () => {
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (theme) => StyleSheet.create({
   container: {
     padding: screenPadding,
     paddingBottom: spacing.xxxl,

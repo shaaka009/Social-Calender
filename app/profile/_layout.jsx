@@ -1,8 +1,9 @@
 import { Stack } from "expo-router";
 import React from "react";
-import { theme } from "../../constants/theme";
+import { useTheme } from "../../constants/theme";
 
 const ProfileLayout = () => {
+  const theme = useTheme();
   return (
     <Stack
       screenOptions={{

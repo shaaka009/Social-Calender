@@ -1,5 +1,5 @@
 import { router, useFocusEffect, useNavigation } from "expo-router";
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState, useMemo } from "react";
 import {
     Alert,
     BackHandler,
@@ -16,12 +16,14 @@ import CityLocationField from "../../components/CityLocationField";
 import LoadingState from "../../components/LoadingState";
 import MonthDayYearPicker from "../../components/MonthDayYearPicker";
 import ScreenWrapper from "../../components/ScreenWrapper";
-import { screenPadding, spacing, theme } from "../../constants/theme";
+import { screenPadding, spacing, useTheme } from "../../constants/theme";
 import useProfile, { useUpdateProfileMutation } from "../../helpers/useProfile";
 import { locationProblem } from "../../helpers/cities";
 import { useSubmitGuard } from "../../helpers/useSubmitGuard";
 
 const OnboardingStep1 = () => {
+  const theme = useTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const { data: profile, isLoading: isProfileLoading } = useProfile();
   const updateMutation = useUpdateProfileMutation();
   const { isSubmitting, run } = useSubmitGuard();
@@ -173,7 +175,7 @@ const OnboardingStep1 = () => {
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (theme) => StyleSheet.create({
   container: {
     flex: 1,
   },

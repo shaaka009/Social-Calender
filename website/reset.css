@@ -3,7 +3,7 @@
   margin: 1rem 0 2rem;
   padding: 1.5rem;
   border: 1px solid var(--line);
-  border-radius: 1rem;
+  border-radius: 0.75rem;
   background: rgba(255, 255, 255, 0.72);
 }
 .reset-card label {
@@ -17,7 +17,7 @@
   width: 100%;
   padding: 0.7rem 0.85rem;
   border: 1px solid var(--line);
-  border-radius: 0.65rem;
+  border-radius: 0.5rem;
   font: inherit;
   background: #fff;
 }
@@ -34,10 +34,10 @@
   font-size: 0.95rem;
 }
 .status.error {
-  color: #b42318;
+  color: #b33736;
 }
 .status.ok {
-  color: #027a48;
+  color: #1e7729;
 }
 .app-link {
   display: inline-block;

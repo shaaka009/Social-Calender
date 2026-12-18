@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from "expo-router";
-import React, { useState } from "react";
+import React, { useState, useMemo } from "react";
 import {
   ScrollView,
   StyleSheet,
@@ -11,7 +11,7 @@ import CustomInput from "../../../components/CustomInput";
 import ScreenHeader from "../../../components/ScreenHeader";
 import LoadingState from "../../../components/LoadingState";
 import ScreenWrapper from "../../../components/ScreenWrapper";
-import { screenPadding, spacing, theme } from "../../../constants/theme";
+import { screenPadding, spacing, useTheme } from "../../../constants/theme";
 import { ENDPOINTS } from "../../../helpers/api";
 import useLoading from "../../../helpers/useLoading";
 import { useOneShot } from "../../../helpers/useSubmitGuard";
@@ -27,6 +27,8 @@ const backToSignIn = () => {
 };
 
 const ResetPassword = () => {
+  const theme = useTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const { isLoading, withLoading } = useLoading();
   const goOnce = useOneShot();
   const params = useLocalSearchParams();
@@ -158,7 +160,7 @@ const ResetPassword = () => {
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (theme) => StyleSheet.create({
   scroll: {
     flex: 1,
   },
@@ -191,7 +193,7 @@ const styles = StyleSheet.create({
   },
   errorText: {
     ...theme.typography.bodySmall,
-    color: theme.colors.danger,
+    color: theme.colors.dangerText,
     textAlign: "center",
   },
 });

@@ -1,7 +1,7 @@
 import { BlurView } from "expo-blur";
-import React from "react";
+import React, { useMemo } from "react";
 import { ActivityIndicator, Animated, StyleSheet, Text } from "react-native";
-import { spacing, theme } from "../constants/theme";
+import { spacing, useTheme } from "../constants/theme";
 
 const LoadingState = ({
   isLoading,
@@ -11,6 +11,8 @@ const LoadingState = ({
   subtle = false,
   delay = 500, // only show loader if loading exceeds this duration (ms)
 }) => {
+  const theme = useTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const fadeAnim = React.useState(() => new Animated.Value(0))[0];
   const [show, setShow] = React.useState(false);
 
@@ -49,7 +51,7 @@ const LoadingState = ({
     >
       <ActivityIndicator
         size={subtle ? "small" : "large"}
-        color={theme.colors.primary}
+        color={theme.colors.primaryDark}
         accessibilityLabel="Loading"
       />
       {text && !subtle && <Text style={styles.loadingText}>{text}</Text>}
@@ -72,7 +74,7 @@ const LoadingState = ({
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (theme) => StyleSheet.create({
   loadingOverlay: {
     ...StyleSheet.absoluteFill,
     alignItems: "center",

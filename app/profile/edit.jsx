@@ -1,6 +1,6 @@
 import { Image } from "expo-image";
 import { useNavigation, useRouter } from "expo-router";
-import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState, useMemo } from "react";
 import { Alert, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import ContactMethodsEditor, { contactPayloadFrom, contactRowsFrom } from "../../components/ContactMethodsEditor";
 import CustomInput from "../../components/CustomInput";
@@ -10,11 +10,14 @@ import ScreenHeader from "../../components/ScreenHeader";
 import ScreenState from "../../components/ScreenState";
 import ScreenWrapper from "../../components/ScreenWrapper";
 import CityLocationField from "../../components/CityLocationField";
-import { screenPadding, spacing, theme } from "../../constants/theme";
+import CreateTagModal from "../../components/tags/CreateTagModal";
+import TagEditModal from "../../components/tags/TagEditModal";
+import { screenPadding, spacing, tagPill, useTheme } from "../../constants/theme";
 import { getPersonAvatarColors, getPersonInitials } from "../../helpers/avatar";
 import { appendLocalImage, pickSquareImage } from "../../helpers/localImage";
 import useDiscardGuard from "../../helpers/useDiscardGuard";
 import useProfile, { useUpdateProfileMutation } from "../../helpers/useProfile";
+import { useTags } from "../../helpers/useTags";
 import { locationProblem } from "../../helpers/cities";
 import { useOneShot, useSubmitGuard } from "../../helpers/useSubmitGuard";
 
@@ -31,6 +34,8 @@ const profileSnapshot = (form, contactRows) => JSON.stringify({
 });
 
 const EditProfileScreen = () => {
+  const theme = useTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const router = useRouter();
   const { data, isLoading, isError, error, refetch } = useProfile();
   const updateMutation = useUpdateProfileMutation();
@@ -63,6 +68,9 @@ const EditProfileScreen = () => {
 
   const [contactRows, setContactRows] = useState(() => contactRowsFrom("", []));
   const [showContactEmailInfo, setShowContactEmailInfo] = useState(false);
+  const [createTagOpen, setCreateTagOpen] = useState(false);
+  const [tagToEdit, setTagToEdit] = useState(null);
+  const { data: tags = [], isLoading: tagsLoading } = useTags();
   const [locationError, setLocationError] = useState("");
   const initialLocation = useRef("");
 
@@ -229,6 +237,40 @@ const EditProfileScreen = () => {
         </View>
 
         <View style={styles.section}>
+          <View style={styles.sectionHeader}>
+            <Text style={styles.sectionTitle} accessibilityRole="header">Tags</Text>
+            <Pressable
+              onPress={() => setCreateTagOpen(true)}
+              accessibilityRole="button"
+              accessibilityLabel="Create tag"
+              hitSlop={8}
+              style={styles.addTagButton}
+            >
+              <Text style={styles.addTagText}>Add</Text>
+            </Pressable>
+          </View>
+          {tagsLoading ? (
+            <Text style={styles.tagHint}>Loading tags…</Text>
+          ) : tags.length === 0 ? (
+            <Text style={styles.tagHint}>No tags yet.</Text>
+          ) : (
+            <View style={styles.tagWrap}>
+              {tags.map((tag) => (
+                <Pressable
+                  key={tag.id}
+                  onPress={() => setTagToEdit(tag)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Edit tag ${tag.name}`}
+                  style={[styles.tagChip, { borderColor: tag.color || theme.colors.textLight }]}
+                >
+                  <Text style={styles.tagChipText} numberOfLines={1}>{tag.name}</Text>
+                </Pressable>
+              ))}
+            </View>
+          )}
+        </View>
+
+        <View style={styles.section}>
           <Text style={styles.sectionTitle} accessibilityRole="header">Contact Information</Text>
           <ContactMethodsEditor
             rows={contactRows}
@@ -294,11 +336,18 @@ const EditProfileScreen = () => {
           </View>
         </View>
       </Modal>
+
+      <CreateTagModal visible={createTagOpen} onClose={() => setCreateTagOpen(false)} />
+      <TagEditModal
+        visible={tagToEdit != null}
+        tag={tagToEdit}
+        onClose={() => setTagToEdit(null)}
+      />
     </ScreenWrapper>
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (theme) => StyleSheet.create({
   flex: {
     flex: 1,
   },
@@ -322,7 +371,7 @@ const styles = StyleSheet.create({
     width: AVATAR_SIZE,
     height: AVATAR_SIZE,
     borderRadius: AVATAR_SIZE / 2,
-    backgroundColor: theme.colors.primary,
+    backgroundColor: theme.colors.backgroundSecondary,
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: spacing.md,
@@ -341,6 +390,39 @@ const styles = StyleSheet.create({
   section: {
     gap: spacing.md,
   },
+  sectionHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  addTagButton: {
+    minHeight: theme.hitTarget,
+    justifyContent: "center",
+    paddingHorizontal: spacing.sm,
+  },
+  addTagText: {
+    color: theme.colors.primaryDark,
+    fontSize: theme.fontSize.md,
+    fontWeight: "600",
+  },
+  tagHint: {
+    ...theme.typography.bodySmall,
+    color: theme.colors.textLight,
+  },
+  tagWrap: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: spacing.sm,
+  },
+  tagChip: {
+    ...tagPill,
+    borderWidth: 1,
+    maxWidth: "100%",
+  },
+  tagChipText: {
+    color: theme.colors.textLight,
+    fontSize: theme.fontSize.sm,
+  },
   rowInputs: {
     flexDirection: "row",
     gap: spacing.sm,
@@ -356,7 +438,7 @@ const styles = StyleSheet.create({
     padding: spacing.xxl,
   },
   modalCard: {
-    backgroundColor: theme.colors.background,
+    backgroundColor: theme.colors.elevated,
     borderRadius: theme.radius.lg,
     padding: spacing.xl,
     gap: spacing.md,

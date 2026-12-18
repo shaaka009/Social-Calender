@@ -1,7 +1,7 @@
 import { Picker } from '@react-native-picker/picker';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState, useMemo } from 'react';
 import { Modal, Pressable, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
-import { spacing, theme } from '../constants/theme';
+import { spacing, useTheme } from '../constants/theme';
 import { textInputKeyboardProps } from './KeyboardDoneAccessory';
 
 const MONTHS = [
@@ -49,6 +49,8 @@ export default function MonthDayYearPicker({
   allowClear = false,
   maxYear = new Date().getFullYear(),
 }) {
+  const theme = useTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const initial = parseValue(value);
   const [month, setMonth] = useState(initial.month);
   const [dayStr, setDayStr] = useState(initial.day);
@@ -210,7 +212,7 @@ export default function MonthDayYearPicker({
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (theme) => StyleSheet.create({
   container: { gap: spacing.sm },
   labelRow: {
     flexDirection: 'row',
@@ -262,7 +264,7 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
   },
   wheelContainer: {
-    backgroundColor: theme.colors.background,
+    backgroundColor: theme.colors.elevated,
     borderRadius: theme.radius.sm,
     width: '80%',
     maxWidth: 400,
@@ -270,7 +272,7 @@ const styles = StyleSheet.create({
   },
   picker: {
     width: '100%',
-    backgroundColor: theme.colors.background,
+    backgroundColor: theme.colors.elevated,
     color: theme.colors.text,
   },
   pickerItem: {

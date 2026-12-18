@@ -1,0 +1,10 @@
+---
+description: Do not take screenshots or screen recordings
+alwaysApply: true
+---
+
+# No screenshots or recordings
+
+Do not take screenshots or screen recordings. The user checks the UI themselves.
+
+Do not run simulator screenshots, `simctl recordVideo`, browser screenshots, or computer screenshots. If a check is required, use accessibility state only.

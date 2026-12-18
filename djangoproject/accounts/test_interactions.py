@@ -10,6 +10,8 @@ from rest_framework.test import APITestCase
 from .models import Connection, Interaction
 from .test_main import create_user_with_person
 
+_MISSING = object()
+
 
 class InteractionEditDeleteTests(APITestCase):
     def setUp(self):
@@ -32,16 +34,23 @@ class InteractionEditDeleteTests(APITestCase):
     def detail_url(self, interaction):
         return reverse("interaction-detail", args=[interaction.id])
 
-    def log(self, actor, target, days_ago, type=Interaction.CALL, notes=""):
+    def log(self, actor, target, days_ago, type=Interaction.CALL, notes="", shared=False):
         return Interaction.objects.create(
-            actor=actor, target=target, date=self.days_ago(days_ago), type=type, notes=notes
+            actor=actor,
+            target=target,
+            date=self.days_ago(days_ago),
+            type=type,
+            notes=notes,
+            shared=shared,
         )
 
-    def assert_last_contact(self, expected):
+    def assert_last_contact(self, alice_date, bob_date=_MISSING):
+        if bob_date is _MISSING:
+            bob_date = alice_date
         self.alice_to_bob.refresh_from_db()
         self.bob_to_alice.refresh_from_db()
-        self.assertEqual(self.alice_to_bob.last_contact_date, expected)
-        self.assertEqual(self.bob_to_alice.last_contact_date, expected)
+        self.assertEqual(self.alice_to_bob.last_contact_date, alice_date)
+        self.assertEqual(self.bob_to_alice.last_contact_date, bob_date)
 
     # --- PATCH -------------------------------------------------------------
 
@@ -155,7 +164,7 @@ class InteractionEditDeleteTests(APITestCase):
 
     def test_older_interaction_does_not_regress_last_contact(self):
         self.log(self.alice, self.bob, 2)
-        self.assert_last_contact(self.days_ago(2))
+        self.assert_last_contact(self.days_ago(2), None)
         self.client.force_authenticate(self.alice_user)
         resp = self.client.post(
             self.list_url,
@@ -163,16 +172,21 @@ class InteractionEditDeleteTests(APITestCase):
             format="json",
         )
         self.assertEqual(resp.status_code, status.HTTP_201_CREATED, resp.data)
-        self.assert_last_contact(self.days_ago(2))
+        self.assert_last_contact(self.days_ago(2), None)
 
-    def test_other_direction_counts_toward_last_contact(self):
-        self.log(self.bob, self.alice, 1)
+    def test_personal_interaction_stays_with_the_logger(self):
+        self.log(self.bob, self.alice, 1, notes="bob only")
+        self.log(self.alice, self.bob, 4, notes="alice only")
+        self.assert_last_contact(self.days_ago(4), self.days_ago(1))
+
+    def test_shared_interaction_counts_for_both(self):
+        self.log(self.bob, self.alice, 1, shared=True)
         self.log(self.alice, self.bob, 4)
         self.assert_last_contact(self.days_ago(1))
 
     def test_editing_newest_date_older_recomputes(self):
-        newest = self.log(self.alice, self.bob, 1)
-        self.log(self.bob, self.alice, 3)
+        newest = self.log(self.alice, self.bob, 1, shared=True)
+        self.log(self.bob, self.alice, 3, shared=True)
         self.assert_last_contact(self.days_ago(1))
         self.client.force_authenticate(self.alice_user)
         resp = self.client.patch(
@@ -184,12 +198,12 @@ class InteractionEditDeleteTests(APITestCase):
     def test_delete_recomputes_then_clears(self):
         older = self.log(self.alice, self.bob, 6)
         newest = self.log(self.alice, self.bob, 2)
-        self.assert_last_contact(self.days_ago(2))
+        self.assert_last_contact(self.days_ago(2), None)
         self.client.force_authenticate(self.alice_user)
 
         resp = self.client.delete(self.detail_url(newest))
         self.assertEqual(resp.status_code, status.HTTP_204_NO_CONTENT)
-        self.assert_last_contact(self.days_ago(6))
+        self.assert_last_contact(self.days_ago(6), None)
 
         resp = self.client.delete(self.detail_url(older))
         self.assertEqual(resp.status_code, status.HTTP_204_NO_CONTENT)
@@ -197,7 +211,7 @@ class InteractionEditDeleteTests(APITestCase):
 
     def test_queryset_delete_recomputes(self):
         self.log(self.alice, self.bob, 2)
-        self.log(self.bob, self.alice, 5)
+        self.log(self.bob, self.alice, 5, shared=True)
         Interaction.objects.filter(actor=self.alice).delete()
         self.assert_last_contact(self.days_ago(5))
 
@@ -206,10 +220,94 @@ class InteractionEditDeleteTests(APITestCase):
         self.log(self.alice, self.bob, 4)
         carol_conn = Connection.objects.get(owner=self.alice, target=self.carol)
         self.assertEqual(carol_conn.last_contact_date, self.days_ago(1))
-        self.assert_last_contact(self.days_ago(4))
+        self.assert_last_contact(self.days_ago(4), None)
 
     def test_deleting_person_with_interactions_succeeds(self):
         self.log(self.alice, self.carol, 1)
         self.log(self.carol, self.alice, 2)
         self.carol.delete()
         self.assertFalse(Interaction.objects.filter(target=self.alice).exists())
+
+    # --- shared ------------------------------------------------------------
+
+    def test_personal_is_default_and_invisible_to_the_other_person(self):
+        self.client.force_authenticate(self.alice_user)
+        resp = self.client.post(
+            self.list_url,
+            {
+                "target_person_id": self.bob.id,
+                "date": self.days_ago(1).isoformat(),
+                "type": Interaction.CALL,
+                "notes": "just me",
+            },
+            format="json",
+        )
+        self.assertEqual(resp.status_code, status.HTTP_201_CREATED, resp.data)
+        self.assertFalse(resp.data["shared"])
+        self.assert_last_contact(self.days_ago(1), None)
+
+        self.client.force_authenticate(self.bob_user)
+        listed = self.client.get(self.list_url, {"target": self.alice.id})
+        self.assertEqual(listed.status_code, status.HTTP_200_OK)
+        self.assertEqual(listed.data, [])
+        detail = self.client.get(reverse("interaction-detail", args=[resp.data["id"]]))
+        self.assertEqual(detail.status_code, status.HTTP_404_NOT_FOUND)
+
+    def test_shared_interaction_is_fully_usable_by_both(self):
+        self.client.force_authenticate(self.alice_user)
+        created = self.client.post(
+            self.list_url,
+            {
+                "target_person_id": self.bob.id,
+                "date": self.days_ago(2).isoformat(),
+                "type": Interaction.MEETING,
+                "notes": "coffee",
+                "shared": True,
+            },
+            format="json",
+        )
+        self.assertEqual(created.status_code, status.HTTP_201_CREATED, created.data)
+        self.assertTrue(created.data["shared"])
+        interaction_id = created.data["id"]
+        self.assert_last_contact(self.days_ago(2))
+
+        self.client.force_authenticate(self.bob_user)
+        listed = self.client.get(self.list_url, {"target": self.alice.id})
+        self.assertEqual([row["id"] for row in listed.data], [interaction_id])
+        self.assertEqual(listed.data[0]["notes"], "coffee")
+        self.assertEqual(listed.data[0]["type"], Interaction.MEETING)
+
+        edited = self.client.patch(
+            reverse("interaction-detail", args=[interaction_id]),
+            {"notes": "coffee, bob's edit"},
+            format="json",
+        )
+        self.assertEqual(edited.status_code, status.HTTP_200_OK, edited.data)
+        self.assertEqual(edited.data["notes"], "coffee, bob's edit")
+
+        self.client.force_authenticate(self.alice_user)
+        hidden = self.client.patch(
+            reverse("interaction-detail", args=[interaction_id]),
+            {"shared": False},
+            format="json",
+        )
+        self.assertEqual(hidden.status_code, status.HTTP_200_OK, hidden.data)
+        self.assertFalse(hidden.data["shared"])
+        self.assertEqual(hidden.data["notes"], "coffee, bob's edit")
+        self.assert_last_contact(self.days_ago(2), None)
+
+        self.client.force_authenticate(self.bob_user)
+        self.assertEqual(
+            self.client.get(reverse("interaction-detail", args=[interaction_id])).status_code,
+            status.HTTP_404_NOT_FOUND,
+        )
+        self.assertEqual(self.client.get(self.list_url, {"target": self.alice.id}).data, [])
+
+    def test_other_person_can_delete_shared_interaction(self):
+        interaction = self.log(self.alice, self.bob, 3, notes="ours", shared=True)
+        self.assert_last_contact(self.days_ago(3))
+        self.client.force_authenticate(self.bob_user)
+        resp = self.client.delete(self.detail_url(interaction))
+        self.assertEqual(resp.status_code, status.HTTP_204_NO_CONTENT)
+        self.assertFalse(Interaction.objects.filter(id=interaction.id).exists())
+        self.assert_last_contact(None)

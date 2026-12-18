@@ -7,12 +7,13 @@ import EventForm, { eventFormSnapshot } from '../../components/events/EventForm'
 import HeaderTextButton from '../../components/HeaderTextButton';
 import ScreenHeader from '../../components/ScreenHeader';
 import ScreenWrapper from '../../components/ScreenWrapper';
-import { theme } from '../../constants/theme';
+import { useTheme } from '../../constants/theme';
 import { ENDPOINTS, apiFetch } from '../../helpers/api';
 import useDiscardGuard from '../../helpers/useDiscardGuard';
 import { useOneShot, useSubmitGuard } from '../../helpers/useSubmitGuard';
 
 const AddEventScreen = () => {
+  const theme = useTheme();
   const queryClient = useQueryClient();
   const { isSubmitting, run } = useSubmitGuard();
   const goOnce = useOneShot();

@@ -7,7 +7,7 @@ import EmptyState from '../../components/EmptyState';
 import ScreenHeader from '../../components/ScreenHeader';
 import ScreenState from '../../components/ScreenState';
 import ScreenWrapper from '../../components/ScreenWrapper';
-import { screenPadding, spacing, theme } from '../../constants/theme';
+import { screenPadding, spacing, useTheme } from '../../constants/theme';
 import { ENDPOINTS, apiFetch } from '../../helpers/api';
 import { getPersonAvatarColors, getPersonInitials } from '../../helpers/avatar';
 import { confirmDestructive } from '../../helpers/confirm';
@@ -25,6 +25,8 @@ const TABS = [
 const personName = (person) => `${person?.first_name || ''} ${person?.last_name || ''}`.trim();
 
 const PersonAvatar = ({ person = {} }) => {
+  const theme = useTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
   if (person.profile_picture_url) {
     return <Image source={{ uri: person.profile_picture_url }} style={styles.avatar} contentFit="cover" />;
   }
@@ -39,6 +41,8 @@ const PersonAvatar = ({ person = {} }) => {
 };
 
 const ContactRequestsScreen = () => {
+  const theme = useTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const queryClient = useQueryClient();
   const { isSubmitting, run } = useSubmitGuard();
   const [activeTab, setActiveTab] = useState('received');
@@ -151,7 +155,7 @@ const ContactRequestsScreen = () => {
         />
       </View>
     </View>
-  ), [handleAccept, handleDecline, isSubmitting]);
+  ), [handleAccept, handleDecline, isSubmitting, styles]);
 
   const renderSent = useCallback(({ item: contact }) => {
     const name = personName(contact.target) || 'Someone';
@@ -173,7 +177,7 @@ const ContactRequestsScreen = () => {
         />
       </View>
     );
-  }, [handleCancel, isSubmitting]);
+  }, [handleCancel, isSubmitting, styles]);
 
   if (isLoadingUser || isLoadingConnections) {
     return <ScreenState loading title="Contact Requests" />;
@@ -244,9 +248,13 @@ const ContactRequestsScreen = () => {
   );
 };
 
-const Separator = () => <View style={styles.separator} />;
+const Separator = () => {
+  const theme = useTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
+  return <View style={styles.separator} />;
+};
 
-const styles = StyleSheet.create({
+const createStyles = (theme) => StyleSheet.create({
   tabs: {
     flexDirection: 'row',
     marginHorizontal: screenPadding,
@@ -276,7 +284,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'transparent',
   },
   tabUnderlineActive: {
-    backgroundColor: theme.colors.primary,
+    backgroundColor: theme.colors.primaryDark,
   },
   container: {
     padding: screenPadding,

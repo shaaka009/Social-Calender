@@ -1,4 +1,4 @@
-import { spacing, theme } from '../constants/theme';
+import { spacing, tagPill } from '../constants/theme';
 
 /** Visible + control. plusButton stays a 44pt hit target around it. */
 const PLUS_CIRCLE = 32;
@@ -7,7 +7,8 @@ const PLUS_CIRCLE = 32;
  * Tag filter strip (Contacts / Events).
  * plusButton is the hit target; plusCircle is the visible control.
  */
-export const tagStripStyles = {
+export function tagStripStyles(theme) {
+  return {
   tagStrip: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -52,18 +53,15 @@ export const tagStripStyles = {
     opacity: 0.6,
   },
   ghostTag: {
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs,
-    borderRadius: theme.radius.lg,
+    ...tagPill,
     borderWidth: 1,
     borderColor: theme.colors.border,
     borderStyle: 'dashed',
-    minHeight: PLUS_CIRCLE,
-    justifyContent: 'center',
   },
   ghostTagText: {
     ...theme.typography.footnote,
     color: theme.colors.textLight,
     fontStyle: 'italic',
   },
-};
+  };
+}

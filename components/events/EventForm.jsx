@@ -3,7 +3,7 @@ import { Image } from 'expo-image';
 import React, { useCallback, useMemo, useState } from 'react';
 import { Animated, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { EVENT_TYPES } from '../../constants/eventTypes';
-import { screenPadding, spacing, theme } from '../../constants/theme';
+import { screenPadding, spacing, tagPill, useTheme } from '../../constants/theme';
 import { getPersonAvatarColors, getPersonInitials } from '../../helpers/avatar';
 import { readableTextOn } from '../../helpers/color';
 import useContacts from '../../helpers/useContacts';
@@ -37,6 +37,8 @@ export const eventFormSnapshot = (form) => JSON.stringify({
  * they're no longer accepted connections.
  */
 const EventForm = ({ form, setForm, extraPeople }) => {
+  const theme = useTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const { height: screenHeight } = useWindowDimensions();
   const { data: contacts = [] } = useContacts();
   const { data: tags = [] } = useTags();
@@ -187,7 +189,7 @@ const EventForm = ({ form, setForm, extraPeople }) => {
                         </View>
                       )}
                       {selected && (
-                        <Ionicons name="checkmark-circle" size={24} color={theme.colors.success} style={styles.checkIcon} />
+                        <Ionicons name="checkmark-circle" size={24} color={theme.colors.successText} style={styles.checkIcon} />
                       )}
                     </View>
                     <Text style={styles.gridName} numberOfLines={1}>{option.name}</Text>
@@ -222,7 +224,7 @@ const EventForm = ({ form, setForm, extraPeople }) => {
             >
               {tags.map((tag) => {
                 const selected = form.tag_ids.includes(tag.id);
-                const tagColor = tag.color || theme.colors.primary;
+                const tagColor = tag.color || theme.colors.textLight;
                 return (
                   <Pressable
                     key={tag.id}
@@ -286,7 +288,7 @@ const EventForm = ({ form, setForm, extraPeople }) => {
                   closeTypeSheet();
                 }}
               >
-                <Ionicons name={type.icon} size={20} color={selected ? theme.colors.primaryDark : theme.colors.text} />
+                <Ionicons name={type.icon} size={20} color={selected ? theme.colors.primaryDarkDark : theme.colors.text} />
                 <Text style={[styles.sheetOptionText, selected && styles.sheetOptionTextSelected]}>{type.label}</Text>
                 {selected ? <Ionicons name="checkmark" size={20} color={theme.colors.primaryDark} /> : null}
               </Pressable>
@@ -298,7 +300,7 @@ const EventForm = ({ form, setForm, extraPeople }) => {
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (theme) => StyleSheet.create({
   container: {
     flex: 1,
   },
@@ -408,11 +410,8 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.xs,
   },
   tagChip: {
-    paddingHorizontal: spacing.md,
-    borderRadius: theme.radius.lg,
+    ...tagPill,
     borderWidth: 1,
-    minHeight: TAG_CHIP_HEIGHT,
-    justifyContent: 'center',
   },
   tagText: {
     fontSize: theme.fontSize.sm,
@@ -426,7 +425,7 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.overlay,
   },
   sheetContainer: {
-    backgroundColor: theme.colors.background,
+    backgroundColor: theme.colors.elevated,
     paddingTop: spacing.sm,
     paddingBottom: spacing.xxxl,
     paddingHorizontal: screenPadding,

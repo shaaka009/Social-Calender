@@ -1,10 +1,12 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useRef, useState, useMemo } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { spacing, theme } from "../constants/theme";
+import { spacing, useTheme } from "../constants/theme";
 import { canonicalCity, searchCities } from "../helpers/cities";
 import CustomInput from "./CustomInput";
 
 const CityLocationField = ({ value = "", onChange, optional = false, error = "" }) => {
+  const theme = useTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const [text, setText] = useState(value || "");
   const [open, setOpen] = useState(false);
   const lastEmitted = useRef(value || "");
@@ -75,7 +77,7 @@ const CityLocationField = ({ value = "", onChange, optional = false, error = "" 
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (theme) => StyleSheet.create({
   container: {
     gap: spacing.sm,
   },
@@ -84,7 +86,7 @@ const styles = StyleSheet.create({
     borderColor: theme.colors.border,
     borderRadius: theme.radius.sm,
     overflow: "hidden",
-    backgroundColor: theme.colors.background,
+    backgroundColor: theme.colors.elevated,
   },
   suggestion: {
     minHeight: theme.hitTarget,
@@ -104,7 +106,7 @@ const styles = StyleSheet.create({
   },
   errorText: {
     ...theme.typography.footnote,
-    color: theme.colors.danger,
+    color: theme.colors.dangerText,
   },
   credit: {
     ...theme.typography.caption,

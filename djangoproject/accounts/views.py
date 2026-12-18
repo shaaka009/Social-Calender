@@ -915,16 +915,20 @@ class InteractionViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         user_person = get_or_create_person_for_user(self.request.user)
-        # Interactions (and their notes) are private to the person who logged them.
-        queryset = Interaction.objects.filter(actor=user_person).select_related(
-            'actor', 'target'
-        ).order_by('-date', '-created_at')
+        # Own logs, plus interactions the other person explicitly shared.
+        queryset = Interaction.objects.filter(
+            Q(actor=user_person) | Q(target=user_person, shared=True)
+        ).select_related('actor', 'target').order_by('-date', '-created_at')
 
         target_person_id = self.request.query_params.get('target')
         if target_person_id:
             if not target_person_id.isdigit():
                 return queryset.none()
-            queryset = queryset.filter(target_id=int(target_person_id))
+            other_id = int(target_person_id)
+            queryset = queryset.filter(
+                Q(actor=user_person, target_id=other_id)
+                | Q(actor_id=other_id, target=user_person)
+            )
 
         return queryset
 

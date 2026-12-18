@@ -1,8 +1,9 @@
 import { KeyboardAvoidingView, Platform, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { theme } from "../constants/theme";
+import { useTheme } from "../constants/theme";
 
 const ScreenWrapper = ({ children, bg, keyboardAvoiding = true, keyboardVerticalOffset = 0 }) => {
+  const theme = useTheme();
   const body = keyboardAvoiding ? (
     <KeyboardAvoidingView
       style={styles.flex}

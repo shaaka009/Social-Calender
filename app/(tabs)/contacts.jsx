@@ -8,12 +8,11 @@ import IconButton from '../../components/IconButton';
 import ScreenHeader from '../../components/ScreenHeader';
 import ScreenWrapper from '../../components/ScreenWrapper';
 import ContactCard from '../../components/contacts/ContactCard';
-import AnimatedTagFilterChip from '../../components/tags/AnimatedTagFilterChip';
 import { textInputKeyboardProps } from '../../components/KeyboardDoneAccessory';
 import CreateTagModal from '../../components/tags/CreateTagModal';
 import TagEditModal from '../../components/tags/TagEditModal';
-import { screenPadding, spacing, theme } from '../../constants/theme';
-import { readableTextOn } from '../../helpers/color';
+import TagFilterRow from '../../components/tags/TagFilterRow';
+import { screenPadding, spacing, useTheme } from '../../constants/theme';
 import { tagStripStyles } from '../../helpers/tagStripStyles';
 import useContactRequests from '../../helpers/useContactRequests';
 import useContacts from '../../helpers/useContacts';
@@ -21,6 +20,8 @@ import useRefresh from '../../helpers/useRefresh';
 import { useTags } from '../../helpers/useTags';
 
 const Contacts = () => {
+  const theme = useTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedTags, setSelectedTags] = useState([]);
   const [modalVisible, setModalVisible] = useState(false);
@@ -39,7 +40,7 @@ const Contacts = () => {
     setSelectedTags(prev =>
       prev.includes(tag)
         ? prev.filter(t => t !== tag)
-        : [...prev, tag]
+        : [tag, ...prev]
     );
   };
 
@@ -84,7 +85,7 @@ const Contacts = () => {
     if (isLoading) {
       return (
         <View style={styles.loading}>
-          <ActivityIndicator size="large" color={theme.colors.primary} accessibilityLabel="Loading contacts" />
+          <ActivityIndicator size="large" color={theme.colors.primaryDark} accessibilityLabel="Loading contacts" />
         </View>
       );
     }
@@ -132,10 +133,7 @@ const Contacts = () => {
         return;
       }
       const newName = updated.name;
-      setSelectedTags((prev) => {
-        if (!prev.includes(oldName)) return prev;
-        return [...prev.filter((t) => t !== oldName), newName];
-      });
+      setSelectedTags((prev) => prev.map((t) => (t === oldName ? newName : t)));
     },
     [tagEditTarget]
   );
@@ -161,35 +159,19 @@ const Contacts = () => {
             </View>
           </View>
         ) : (
-          <FlatList
-            data={allTags}
-            horizontal
-            keyExtractor={(item) => String(item.id)}
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.chipRow}
-            renderItem={({ item: tag }) => {
-              const isSelected = selectedTags.includes(tag.name);
-              const color = tag.color || theme.colors.primary;
-              return (
-                <AnimatedTagFilterChip
-                  label={tag.name}
-                  borderColor={color}
-                  backgroundColor={isSelected ? color : 'transparent'}
-                  textColor={isSelected ? readableTextOn(color) : theme.colors.textLight}
-                  onPress={() => toggleTag(tag.name)}
-                  onLongPress={() => {
-                    setTagEditTarget(tag);
-                    setTagEditVisible(true);
-                  }}
-                  delayLongPress={300}
-                />
-              );
+          <TagFilterRow
+            tags={allTags}
+            selectedNames={selectedTags}
+            onToggle={toggleTag}
+            onLongPress={(tag) => {
+              setTagEditTarget(tag);
+              setTagEditVisible(true);
             }}
           />
         )}
         {allTags.length > 0 && (
           <LinearGradient
-            colors={['rgba(255, 255, 255, 0)', theme.colors.background]}
+            colors={[`${theme.colors.background}00`, theme.colors.background]}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 0 }}
             style={styles.tagFade}
@@ -210,7 +192,7 @@ const Contacts = () => {
         onAfterChange={handleTagFilterAfterEdit}
       />
     </View>
-  ), [allTags, handleTagFilterAfterEdit, modalVisible, selectedTags, tagEditTarget, tagEditVisible]);
+  ), [allTags, handleTagFilterAfterEdit, modalVisible, selectedTags, styles, tagEditTarget, tagEditVisible, theme]);
 
   return (
     <ScreenWrapper>
@@ -286,8 +268,8 @@ const Contacts = () => {
   );
 };
 
-const styles = StyleSheet.create({
-  ...tagStripStyles,
+const createStyles = (theme) => StyleSheet.create({
+  ...tagStripStyles(theme),
   container: {
     flex: 1,
   },

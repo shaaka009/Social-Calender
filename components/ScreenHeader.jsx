@@ -1,7 +1,7 @@
 import { router } from "expo-router";
-import React from "react";
+import React, { useMemo } from "react";
 import { StyleSheet, Text, View } from "react-native";
-import { screenPadding, spacing, theme } from "../constants/theme";
+import { screenPadding, spacing, useTheme } from "../constants/theme";
 import IconButton from "./IconButton";
 
 const defaultBack = () => {
@@ -19,6 +19,8 @@ const defaultBack = () => {
  * back behaviour (e.g. to confirm discarding changes).
  */
 const ScreenHeader = ({ title, variant = "default", showBack = true, onBack, backLabel = "Go back", right }) => {
+  const theme = useTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
   if (variant === "large") {
     return (
       <View style={styles.largeContainer}>
@@ -48,7 +50,7 @@ const ScreenHeader = ({ title, variant = "default", showBack = true, onBack, bac
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (theme) => StyleSheet.create({
   container: {
     flexDirection: "row",
     alignItems: "center",

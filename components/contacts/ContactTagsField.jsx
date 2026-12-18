@@ -1,13 +1,15 @@
 import { Ionicons } from '@expo/vector-icons';
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
-import { spacing, theme } from '../../constants/theme';
+import { spacing, tagPill, useTheme } from '../../constants/theme';
 import { readableTextOn } from '../../helpers/color';
 import { useTags } from '../../helpers/useTags';
 import CreateTagModal from '../tags/CreateTagModal';
 
 /** Horizontal tag picker with a "create tag" button. `selected` is a list of tag names. */
 const ContactTagsField = ({ selected, onToggle, onCreated, label = 'Tags' }) => {
+  const theme = useTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const { data: tags = [] } = useTags();
   const [modalVisible, setModalVisible] = useState(false);
 
@@ -38,7 +40,7 @@ const ContactTagsField = ({ selected, onToggle, onCreated, label = 'Tags' }) => 
             keyboardShouldPersistTaps="handled"
             renderItem={({ item: tag }) => {
               const isSelected = selected.includes(tag.name);
-              const color = tag.color || theme.colors.primary;
+              const color = tag.color || theme.colors.textLight;
               return (
                 <Pressable
                   onPress={() => onToggle(tag.name)}
@@ -62,7 +64,7 @@ const ContactTagsField = ({ selected, onToggle, onCreated, label = 'Tags' }) => 
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (theme) => StyleSheet.create({
   container: {
     gap: spacing.sm,
   },
@@ -85,7 +87,7 @@ const styles = StyleSheet.create({
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: theme.colors.primaryDark,
+    backgroundColor: theme.colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -98,12 +100,8 @@ const styles = StyleSheet.create({
     paddingRight: spacing.lg,
   },
   chip: {
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs,
-    borderRadius: theme.radius.lg,
+    ...tagPill,
     borderWidth: 1,
-    minHeight: 36,
-    justifyContent: 'center',
   },
   chipText: {
     ...theme.typography.bodySmall,

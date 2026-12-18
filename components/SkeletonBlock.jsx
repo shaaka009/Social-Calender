@@ -1,7 +1,7 @@
 import { LinearGradient } from "expo-linear-gradient";
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useRef, useState, useMemo } from "react";
 import { Animated, StyleSheet, View } from "react-native";
-import { theme } from "../constants/theme";
+import { theme, useTheme } from "../constants/theme";
 
 const SHIMMER_MS = 1200;
 
@@ -15,6 +15,8 @@ const SkeletonBlock = ({
   radius = theme.radius.sm,
   style,
 }) => {
+  const theme = useTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const travel = useRef(new Animated.Value(0)).current;
   const [trackWidth, setTrackWidth] = useState(0);
 
@@ -65,7 +67,7 @@ const SkeletonBlock = ({
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (theme) => StyleSheet.create({
   block: {
     overflow: "hidden",
     backgroundColor: theme.colors.gray,

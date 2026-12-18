@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
-import React from "react";
+import React, { useMemo } from "react";
 import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from "react-native";
-import { spacing, theme } from "../constants/theme";
+import { spacing, useTheme } from "../constants/theme";
 
 const CustomButton = ({
   title,
@@ -15,6 +15,8 @@ const CustomButton = ({
   textStyle,
   ...props
 }) => {
+  const theme = useTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const isDisabled = disabled || loading;
   const getButtonStyle = () => {
     switch (variant) {
@@ -73,7 +75,7 @@ const CustomButton = ({
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (theme) => StyleSheet.create({
   button: {
     paddingVertical: spacing.md,
     paddingHorizontal: spacing.lg,
@@ -94,7 +96,7 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   buttonPrimary: {
-    backgroundColor: theme.colors.primaryDark,
+    backgroundColor: theme.colors.primary,
   },
   buttonSecondary: {
     backgroundColor: theme.colors.backgroundSecondary,
@@ -102,7 +104,7 @@ const styles = StyleSheet.create({
   buttonOutline: {
     backgroundColor: "transparent",
     borderWidth: 1,
-    borderColor: theme.colors.primary,
+    borderColor: theme.colors.primaryDark,
   },
   buttonDanger: {
     backgroundColor: theme.colors.danger,
