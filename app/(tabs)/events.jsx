@@ -573,7 +573,6 @@ const Events = () => {
         />
 
       {/* Event type selector */}
-      <View style={styles.segmentContainer}>
         <View style={styles.headingTabs} accessibilityRole="tablist">
           {eventTypes.map((type, index) => {
             const isActive = index === selectedIndex;
@@ -594,17 +593,18 @@ const Events = () => {
             );
           })}
         </View>
-      </View>
 
       {/* Tag filter strip */}
-      <View style={styles.tagStrip}>
+      <View style={[styles.tagStrip, styles.eventsTagStrip]}>
         <Pressable
-          style={styles.plusButton}
+          style={({ pressed }) => [styles.plusButton, pressed && styles.pressed]}
           onPress={() => setModalVisible(true)}
           accessibilityRole="button"
           accessibilityLabel="Create tag"
         >
-          <Ionicons name="add" size={24} color={theme.colors.onPrimary} />
+          <View style={styles.plusCircle}>
+            <Ionicons name="add" size={20} color={theme.colors.onPrimary} />
+          </View>
         </Pressable>
 
         <View style={styles.tagScroll}>
@@ -804,10 +804,9 @@ const styles = StyleSheet.create({
   ...tagStripStyles,
   container: {
     flex: 1,
-    paddingTop: spacing.md,
   },
-  segmentContainer: {
-    paddingTop: spacing.xs,
+  eventsTagStrip: {
+    marginTop: spacing.sm,
   },
   headingTabs: {
     marginHorizontal: screenPadding,

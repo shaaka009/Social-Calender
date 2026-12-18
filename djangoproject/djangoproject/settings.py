@@ -407,7 +407,7 @@ elif _email_host:
 else:
     EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
 
-DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "noreply@join-social.com")
+DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "Social Calendar <hello@join-social.com>")
 
 # ---------------------------------------------------------------------------
 # Logging

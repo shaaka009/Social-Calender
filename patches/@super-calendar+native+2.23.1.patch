@@ -1,0 +1,357 @@
+diff --git a/node_modules/@super-calendar/native/src/components/Calendar.tsx b/node_modules/@super-calendar/native/src/components/Calendar.tsx
+index 10eeb75..3c128f0 100644
+--- a/node_modules/@super-calendar/native/src/components/Calendar.tsx
++++ b/node_modules/@super-calendar/native/src/components/Calendar.tsx
+@@ -24,7 +24,7 @@ import {
+   useRef,
+ } from "react";
+ import type { ScrollViewProps, StyleProp, ViewStyle } from "react-native";
+-import { useSharedValue } from "react-native-reanimated";
++import { type SharedValue, useSharedValue } from "react-native-reanimated";
+ import { CalendarThemeProvider, mergeTheme, type PartialCalendarTheme } from "../theme";
+ import type {
+   BusinessHours,
+@@ -417,6 +417,17 @@ export type CalendarProps<T> = SlotStyleProps<CalendarSlot> & {
+    * Event chips and the "+N more" label still render below it.
+    */
+   renderCustomDateForMonth?: (date: Date, info: MonthDateInfo) => React.ReactNode;
++  /**
++   * Month mode only. Collapses every week row except the one containing `date`.
++   * `progress` 0 is the full month; 1 leaves that week at `weekRowHeight`.
++   */
++  weekCollapse?: {
++    date: Date;
++    progress: SharedValue<number>;
++    monthRowHeight: number;
++    weekRowHeight: number;
++    selectedFadeMs?: number;
++  };
+   /** Drawn between rows of the `schedule` (agenda) list. */
+   itemSeparatorComponent?: React.ComponentType<unknown> | null;
+ };
+@@ -627,6 +638,7 @@ function CalendarInner<T>(
+     timeGridBounces,
+     renderHeaderForMonthView,
+     renderCustomDateForMonth,
++    weekCollapse,
+     itemSeparatorComponent,
+     classNames,
+     styles: styleOverrides,
+@@ -878,6 +890,7 @@ function CalendarInner<T>(
+             activeDate={activeDate}
+             renderHeaderForMonthView={renderHeaderForMonthView}
+             renderCustomDateForMonth={renderCustomDateForMonth}
++            weekCollapse={weekCollapse}
+             calendarCellStyle={calendarCellStyle}
+             renderEvent={resolvedRenderEvent}
+             getEventId={getEventId}
+diff --git a/node_modules/@super-calendar/native/src/components/MonthPager.tsx b/node_modules/@super-calendar/native/src/components/MonthPager.tsx
+index bbdae6f..3366f65 100644
+--- a/node_modules/@super-calendar/native/src/components/MonthPager.tsx
++++ b/node_modules/@super-calendar/native/src/components/MonthPager.tsx
+@@ -38,6 +38,7 @@ import {
+   View,
+   type ViewStyle,
+ } from "react-native";
++import type { SharedValue } from "react-native-reanimated";
+ import { useCalendarTheme } from "../theme";
+ import type {
+   CalendarEvent,
+@@ -169,6 +170,13 @@ export type MonthPagerProps<T> = {
+   renderHeaderForMonthView?: (weekDays: Date[]) => React.ReactNode;
+   /** Replace the default date badge in each day cell. Receives the day and its state. */
+   renderCustomDateForMonth?: (date: Date, info: MonthDateInfo) => React.ReactNode;
++  weekCollapse?: {
++    date: Date;
++    progress: SharedValue<number>;
++    monthRowHeight: number;
++    weekRowHeight: number;
++    selectedFadeMs?: number;
++  };
+ } & SlotStyleProps<MonthViewSlot>;
+ 
+ /**
+@@ -253,6 +261,7 @@ function DateRowsPagerInner<T>({
+   activeDate,
+   renderHeaderForMonthView,
+   renderCustomDateForMonth,
++  weekCollapse,
+   classNames,
+   styles: styleOverrides,
+ }: DateRowsPagerProps<T> & { initialAnchor?: Date }): ReactElement {
+@@ -526,6 +535,7 @@ function DateRowsPagerInner<T>({
+       chipGap,
+       renderCreateGhost,
+       onCreateEvent,
++      weekCollapse,
+       createGhostClassName: classNames?.createGhost,
+       createGhostStyle: styleOverrides?.createGhost,
+     }),
+@@ -544,6 +554,7 @@ function DateRowsPagerInner<T>({
+       chipGap,
+       renderCreateGhost,
+       onCreateEvent,
++      weekCollapse,
+       classNames?.createGhost,
+       styleOverrides?.createGhost,
+     ],
+@@ -624,6 +635,7 @@ function DateRowsPagerInner<T>({
+           eventStartEditable={eventStartEditable}
+           eventOverlap={eventOverlap}
+           renderCustomDateForMonth={renderCustomDateForMonth}
++          weekCollapse={weekCollapse}
+           classNames={classNames}
+           styles={styleOverrides}
+         />
+@@ -670,6 +682,7 @@ function DateRowsPagerInner<T>({
+       eventStartEditable,
+       eventOverlap,
+       renderCustomDateForMonth,
++      weekCollapse,
+       classNames,
+       styleOverrides,
+     ],
+diff --git a/node_modules/@super-calendar/native/src/components/MonthView.tsx b/node_modules/@super-calendar/native/src/components/MonthView.tsx
+index 312c6f9..3689bab 100644
+--- a/node_modules/@super-calendar/native/src/components/MonthView.tsx
++++ b/node_modules/@super-calendar/native/src/components/MonthView.tsx
+@@ -29,6 +29,7 @@ import {
+   type ViewStyle,
+ } from "react-native";
+ import { Gesture, GestureDetector } from "react-native-gesture-handler";
++import Animated, { type SharedValue, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
+ 
+ // Web drag-to-select relays cell pointer events up to MonthList; native drag is
+ // driven by a list-level pan there instead.
+@@ -376,8 +377,73 @@ export type DateRowsProps<T> = Omit<
+    * it changes, instead of from the height the grid measured before the resize.
+    */
+   gridHeightHint?: number;
++  /** Collapse every month row except the week containing `date`. `progress` 0 is the full month, 1 is that week alone. */
++  weekCollapse?: {
++    date: Date;
++    progress: SharedValue<number>;
++    monthRowHeight: number;
++    weekRowHeight: number;
++    selectedFadeMs?: number;
++  };
+ };
+ 
++function CollapsingWeekRow({
++  progress,
++  expanded,
++  monthRowHeight,
++  weekRowHeight,
++  children,
++}: {
++  progress: SharedValue<number>;
++  expanded: boolean;
++  monthRowHeight: number;
++  weekRowHeight: number;
++  children: ReactElement;
++}): ReactElement {
++  const slotStyle = useAnimatedStyle(() => {
++    const progressValue = progress.value;
++    const height = expanded
++      ? monthRowHeight + (weekRowHeight - monthRowHeight) * progressValue
++      : monthRowHeight * (1 - progressValue);
++    return {
++      height,
++      // iOS can still composite uncropped row pixels during height animation.
++      opacity: expanded ? 1 : Math.max(0, 1 - progressValue * 3),
++    };
++  });
++  const innerStyle = useAnimatedStyle(() => ({
++    height: expanded
++      ? monthRowHeight + (weekRowHeight - monthRowHeight) * progress.value
++      : monthRowHeight,
++  }));
++  return (
++    <Animated.View collapsable={false} style={[{ width: "100%", overflow: "hidden" }, slotStyle]}>
++      <Animated.View
++        collapsable={false}
++        style={[{ position: "absolute", top: 0, left: 0, right: 0, width: "100%" }, innerStyle]}
++      >
++        {children}
++      </Animated.View>
++    </Animated.View>
++  );
++}
++
++// Fades the selected day's cell in. The month cell and the tall week column
++// are the same day cell, so one fill covers both views.
++function SelectedDayFill({ color, duration }: { color: string; duration: number }): ReactElement {
++  const opacity = useSharedValue(0);
++  useEffect(() => {
++    opacity.value = withTiming(1, { duration });
++  }, [opacity, duration]);
++  const style = useAnimatedStyle(() => ({ opacity: opacity.value }));
++  return (
++    <Animated.View
++      pointerEvents="none"
++      style={[StyleSheet.absoluteFill, { backgroundColor: color }, style]}
++    />
++  );
++}
++
+ /**
+  * True inside a host that sets its own week row height (`MonthList`), so a fixed
+  * `maxVisibleEventCount` keeps those rows instead of growing them and scrolling.
+@@ -448,6 +514,7 @@ function DateRowsInner<T>({
+   classNames,
+   styles: styleOverrides,
+   gridHeightHint,
++  weekCollapse,
+ }: DateRowsProps<T>): ReactElement {
+   const { date } = source;
+   const multiWeek = source.kind === "multiweek";
+@@ -532,6 +599,9 @@ function DateRowsInner<T>({
+         : buildMonthWeeks(date, weekStartsOn, { showSixWeeks, isRTL, hiddenDays }),
+     [multiWeekGrid, date, weekStartsOn, isRTL, showSixWeeks, hiddenDays],
+   );
++  const collapseIndex = weekCollapse
++    ? weeks.findIndex((week) => week.some((day) => isSameCalendarDay(day, weekCollapse.date)))
++    : -1;
+   const title = multiWeekGrid
+     ? `${format(multiWeekGrid.visibleRange.start, "PP", { locale })} – ${format(addDays(multiWeekGrid.visibleRange.endExclusive, -1), "PP", { locale })}`
+     : format(date, "MMMM yyyy", { locale });
+@@ -744,7 +814,9 @@ function DateRowsInner<T>({
+   const rowHeight =
+     multiWeek && drawnWeek.height > 0
+       ? drawnWeek.height + cellGeometry.weekMargin
+-      : gridHeight / weeks.length;
++      : weekCollapse && collapseIndex >= 0 && maxVisibleEventCount == null
++        ? weekCollapse.weekRowHeight
++        : gridHeight / weeks.length;
+ 
+   // How many chips fit per cell: a fixed cap when `maxVisibleEventCount` is set,
+   // else derived from the measured cell height and the (default) chip metrics.
+@@ -1281,6 +1353,8 @@ function DateRowsInner<T>({
+     // days get a filled badge on top. Today's badge wins when it coincides. The
+     // band/badge decisions come from core so both renderers can't disagree.
+     const isFilledBadge = dayBadgeKind({ isSelected }, isHighlighted) !== "none";
++    // A selected day is already filled, except today keeps its current-date circle.
++    const showDateBadge = isHighlighted;
+     const hasBand =
+       rangeBandKind({ isInRange, isRangeStart, isRangeEnd }, fillCellOnSelection) !== "none";
+     const dayKey = day.toISOString();
+@@ -1302,13 +1376,13 @@ function DateRowsInner<T>({
+     const isHovered = isWeb && !isDisabled && !showGrid && hoveredKey === dayKey;
+     const dateColor = isDisabled
+       ? theme.colors.textDisabled
+-      : isFilledBadge
+-        ? isHighlighted
+-          ? theme.colors.todayText
+-          : theme.colors.selectedText
+-        : isCurrentMonth
+-          ? theme.colors.text
+-          : theme.colors.textDisabled;
++      : showDateBadge
++        ? theme.colors.todayText
++        : isSelected
++          ? theme.colors.selectedText
++          : isCurrentMonth
++            ? theme.colors.text
++            : theme.colors.textDisabled;
+ 
+     // Disabled days ignore taps; pass the guards through so a press never fires.
+     // `onPressCell` receives the same day at midnight, so one handler covers both
+@@ -1349,10 +1423,8 @@ function DateRowsInner<T>({
+             !showGrid && pressedKey === dayKey && { opacity: 0.2 },
+           ],
+           themed: [
+-            isFilledBadge && {
+-              backgroundColor: isHighlighted
+-                ? theme.colors.todayBackground
+-                : theme.colors.selectedBackground,
++            showDateBadge && {
++              backgroundColor: theme.colors.todayBackground,
+               borderRadius: theme.todayBadgeRadius,
+             },
+             isHovered &&
+@@ -1439,6 +1511,12 @@ function DateRowsInner<T>({
+         {...(isWeb && showGrid ? { focusable: false } : null)}
+         accessibilityLabel={accessibilityLabel}
+       >
++        {isSelected ? (
++          <SelectedDayFill
++            color={theme.colors.selectedBackground}
++            duration={weekCollapse?.selectedFadeMs ?? 220}
++          />
++        ) : null}
+         {hasBand
+           ? (() => {
+               // Cap the pill at the endpoint circle (half a badge in from centre)
+@@ -1671,7 +1749,9 @@ function DateRowsInner<T>({
+                   multiWeek && {
+                     minHeight: minimumRowHeight * weeks.length + (gridProbe ? gridInnerSpacing : 0),
+                   },
+-                  cappedMonthRows && { minHeight: minimumRowHeight * weeks.length },
++                  cappedMonthRows &&
++                    !weekCollapse && { minHeight: minimumRowHeight * weeks.length },
++                  weekCollapse && { overflow: "hidden" },
+                 ],
+               })}
+               onLayout={handleLayout}
+@@ -1717,7 +1797,7 @@ function DateRowsInner<T>({
+                   (seg) => seg.event !== draftEvent,
+                 );
+                 const barKeys = monthBarKeys(bars, barKeyOf);
+-                return (
++                const row = (
+                   <View
+                     {...slot("week", {
+                       // The grid slot can be larger or smaller than the viewport.
+@@ -1732,6 +1812,25 @@ function DateRowsInner<T>({
+                               flexShrink: 1,
+                             },
+                           ]
++                        : weekCollapse
++                          ? weekIndex === collapseIndex
++                            ? [
++                                styles.weekRowFixed,
++                                {
++                                  flex: 1,
++                                  minHeight: weekCollapse.monthRowHeight,
++                                  overflow: "hidden",
++                                },
++                              ]
++                            : [
++                                styles.weekRowFixed,
++                                {
++                                  height: weekCollapse.monthRowHeight,
++                                  overflow: "hidden",
++                                  flexGrow: 0,
++                                  flexShrink: 0,
++                                },
++                              ]
+                         : cappedMonthRows
+                           ? [styles.weekRow, { minHeight: minimumRowHeight }]
+                           : styles.weekRow,
+@@ -1760,6 +1859,7 @@ function DateRowsInner<T>({
+                       <View
+                         style={[
+                           StyleSheet.absoluteFill,
++                          weekCollapse && { overflow: "hidden" },
+                           multiWeek
+                             ? styles.childrenOnlyPointerEvents
+                             : { pointerEvents: "box-none" },
+@@ -1894,6 +1994,18 @@ function DateRowsInner<T>({
+                     ) : null}
+                   </View>
+                 );
++                if (!weekCollapse || collapseIndex < 0) return row;
++                return (
++                  <CollapsingWeekRow
++                    key={week[0].toISOString()}
++                    progress={weekCollapse.progress}
++                    expanded={weekIndex === collapseIndex}
++                    monthRowHeight={weekCollapse.monthRowHeight}
++                    weekRowHeight={weekCollapse.weekRowHeight}
++                  >
++                    {row}
++                  </CollapsingWeekRow>
++                );
+               })}
+             </View>
+           </MonthGridSurface>

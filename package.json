@@ -1,19 +1,23 @@
 {
   "name": "social-calendar",
   "main": "expo-router/entry",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "scripts": {
     "start": "expo start",
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web",
-    "lint": "expo lint"
+    "lint": "expo lint",
+    "postinstall": "patch-package"
   },
   "dependencies": {
     "@expo/vector-icons": "^15.0.3",
+    "@legendapp/list": "^3.9.4",
     "@react-native-community/datetimepicker": "9.2.1",
     "@react-native-picker/picker": "2.11.4",
+    "@super-calendar/native": "^2.23.1",
     "@tanstack/react-query": "^5.81.5",
+    "date-fns": "^4.4.0",
     "expo": "~58.1.0",
     "expo-blur": "~58.0.6",
     "expo-constants": "~58.0.16",
@@ -47,6 +51,7 @@
     "@types/react": "~19.3.0",
     "eslint": "^9.25.0",
     "eslint-config-expo": "~58.0.4",
+    "patch-package": "^8.0.1",
     "typescript": "~6.0.3"
   },
   "private": true,

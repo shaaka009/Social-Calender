@@ -1,6 +1,5 @@
 import { Ionicons } from "@expo/vector-icons";
 import { Image } from "expo-image";
-import * as ImagePicker from "expo-image-picker";
 import { router } from "expo-router";
 import React, { useRef, useState } from "react";
 import {
@@ -15,17 +14,15 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import CustomButton from "../../components/CustomButton";
 import ScreenWrapper from "../../components/ScreenWrapper";
 import { screenPadding, spacing, theme } from "../../constants/theme";
+import { appendLocalImage, pickSquareImage } from "../../helpers/localImage";
 import useProfile, { useUpdateProfileMutation } from "../../helpers/useProfile";
 import { useSubmitGuard } from "../../helpers/useSubmitGuard";
 
 const PHOTO_SIZE = 156;
 
 const pictureFormData = (uri) => {
-  const extMatch = /\.([a-zA-Z0-9]+)(\?|$)/.exec(uri);
-  const ext = extMatch ? extMatch[1].toLowerCase() : "jpg";
-  const mime = ext === "png" ? "image/png" : ext === "webp" ? "image/webp" : "image/jpeg";
   const fd = new FormData();
-  fd.append("profile_picture", { uri, name: `profile.${ext}`, type: mime });
+  appendLocalImage(fd, "profile_picture", uri);
   return fd;
 };
 
@@ -39,25 +36,8 @@ const OnboardingStep2 = () => {
   const profilePicture = pickedPicture || profile?.profile_picture || null;
 
   const handleImagePick = async () => {
-    try {
-      const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-      if (!permission.granted) {
-        Alert.alert("Permission required", "Please allow photo library access to continue.");
-        return;
-      }
-      const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ['images'],
-        allowsEditing: true,
-        aspect: [1, 1],
-        quality: 0.8,
-      });
-
-      if (!result.canceled) {
-        setPickedPicture(result.assets[0].uri);
-      }
-    } catch {
-      Alert.alert("Error", "Failed to pick image");
-    }
+    const uri = await pickSquareImage();
+    if (uri) setPickedPicture(uri);
   };
 
   const handleContinue = () => run(async () => {

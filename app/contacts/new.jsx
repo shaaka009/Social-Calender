@@ -14,6 +14,7 @@ import ScreenWrapper from '../../components/ScreenWrapper';
 import ContactFormFields, { isLocalImage } from '../../components/contacts/ContactFormFields';
 import { screenPadding, spacing, theme } from '../../constants/theme';
 import { ENDPOINTS, apiFetch } from '../../helpers/api';
+import { appendLocalImage } from '../../helpers/localImage';
 import { getPersonAvatarColors, getPersonInitials } from '../../helpers/avatar';
 import useDiscardGuard from '../../helpers/useDiscardGuard';
 import { useOneShot, useSubmitGuard } from '../../helpers/useSubmitGuard';
@@ -80,6 +81,7 @@ const AddContactScreen = () => {
     placeholderData: keepPreviousData
   });
 
+  const [sentPersonIds, setSentPersonIds] = useState(() => new Set());
   const [form, setForm] = useState(EMPTY_FORM);
   const [contactRows, setContactRows] = useState(() => contactRowsFrom('', []));
   const [selectedTags, setSelectedTags] = useState([]);
@@ -116,11 +118,14 @@ const AddContactScreen = () => {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ target_person_id: id }),
       });
+      setSentPersonIds((prev) => {
+        const next = new Set(prev);
+        next.add(id);
+        return next;
+      });
       queryClient.invalidateQueries({ queryKey: ['connections'] });
       queryClient.invalidateQueries({ queryKey: ['userSearch'] });
       showSuccessToast('Request sent');
-      allowLeave();
-      goOnce(() => router.back());
     } catch (err) {
       Alert.alert(
         'Error',
@@ -129,7 +134,7 @@ const AddContactScreen = () => {
           : err.message || 'Failed to add contact'
       );
     }
-  }), [run, goOnce, queryClient, allowLeave]);
+  }), [run, queryClient]);
 
   const handleManualSubmit = () => run(async () => {
     if (!form.first_name.trim()) {
@@ -161,11 +166,7 @@ const AddContactScreen = () => {
             fd.append(key, value.toString());
           }
         });
-        fd.append('profile_picture', {
-          uri: form.profile_picture,
-          name: 'profile.jpg',
-          type: 'image/jpeg',
-        });
+        appendLocalImage(fd, 'profile_picture', form.profile_picture);
         body = fd;
       } else {
         delete payload.profile_picture;
@@ -237,7 +238,10 @@ const AddContactScreen = () => {
     }
 
     return searchResults.map(user => {
-      const status = user.connection_status?.status;
+      const serverStatus = user.connection_status?.status;
+      const status = sentPersonIds.has(Number(user.person_id)) && serverStatus !== 'accepted'
+        ? 'pending'
+        : serverStatus;
       const name = `${user.first_name || ''} ${user.last_name || ''}`.trim();
       const avatarColors = getPersonAvatarColors(user);
       return (

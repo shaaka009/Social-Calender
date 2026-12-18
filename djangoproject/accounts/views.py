@@ -30,7 +30,7 @@ from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken, OutstandingToken
 from rest_framework.decorators import authentication_classes, throttle_classes
-from rest_framework.exceptions import ParseError
+from rest_framework.exceptions import APIException, ParseError
 from collections.abc import Mapping
 from .throttles import (
     AuthCodeRateThrottle,
@@ -1017,16 +1017,57 @@ class UserProfileAPIView(APIView):
     serializer_class = UserProfileSerializer
     permission_classes = [IsAuthenticated]
 
+    def dispatch(self, request, *args, **kwargs):
+        if request.method == "PATCH":
+            # Before the body is parsed. No line in Render means the request
+            # never reached Django (Cloudflare or the Render proxy stopped it).
+            logger.info(
+                "profile update arrived content_type=%s content_length=%s cf_ray=%s",
+                request.META.get("CONTENT_TYPE"),
+                request.META.get("CONTENT_LENGTH"),
+                request.META.get("HTTP_CF_RAY"),
+            )
+        return super().dispatch(request, *args, **kwargs)
+
+    def handle_exception(self, exc):
+        request = getattr(self, "request", None)
+        if request is not None and request.method == "PATCH":
+            user_id = getattr(getattr(request, "user", None), "pk", None)
+            if isinstance(exc, APIException):
+                logger.warning(
+                    "profile update rejected user_id=%s status=%s detail=%s",
+                    user_id,
+                    exc.status_code,
+                    exc.detail,
+                )
+            else:
+                logger.exception("profile update crashed user_id=%s", user_id)
+        return super().handle_exception(exc)
+
     def get(self, request):
         person = get_or_create_person_for_user(request.user)
         serializer = self.serializer_class(person, context={'request': request})
         return Response(serializer.data)
 
     def patch(self, request):
+        upload = request.FILES.get("profile_picture")
+        logger.info(
+            "profile update file user_id=%s present=%s name=%s bytes=%s content_type=%s",
+            request.user.pk,
+            upload is not None,
+            getattr(upload, "name", None),
+            getattr(upload, "size", None),
+            getattr(upload, "content_type", None),
+        )
         person = get_or_create_person_for_user(request.user)
         serializer = self.serializer_class(person, data=request.data, partial=True, context={'request': request})
         serializer.is_valid(raise_exception=True)
         serializer.save()
+        logger.info(
+            "profile update saved user_id=%s stored_picture=%s",
+            request.user.pk,
+            bool(person.profile_picture),
+        )
         return Response(serializer.data)
 
 
