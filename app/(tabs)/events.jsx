@@ -13,12 +13,11 @@ import { eventDetailKey } from '../../components/events/useEventDetail';
 import HeaderTextButton from '../../components/HeaderTextButton';
 import ScreenHeader from '../../components/ScreenHeader';
 import ScreenWrapper from '../../components/ScreenWrapper';
-import AnimatedTagFilterChip from '../../components/tags/AnimatedTagFilterChip';
 import CreateTagModal from '../../components/tags/CreateTagModal';
 import TagEditModal from '../../components/tags/TagEditModal';
-import { screenPadding, spacing, theme } from '../../constants/theme';
+import TagFilterRow from '../../components/tags/TagFilterRow';
+import { screenPadding, spacing, useTheme } from '../../constants/theme';
 import { ENDPOINTS, apiFetch } from '../../helpers/api';
-import { readableTextOn } from '../../helpers/color';
 import { parseDateLocal } from '../../helpers/common';
 import { tagStripStyles } from '../../helpers/tagStripStyles';
 import useRefresh from '../../helpers/useRefresh';
@@ -40,6 +39,8 @@ const getEndOfWeek = (date) => {
 const getEndOfMonth = (date) => new Date(date.getFullYear(), date.getMonth() + 1, 0);
 
 const Events = () => {
+  const theme = useTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const queryClient = useQueryClient();
   const {
     data: eventsData,
@@ -136,7 +137,7 @@ const Events = () => {
 
   const toggleTag = useCallback((tag) => {
     setSelectedTags(prev => (
-      prev.includes(tag) ? prev.filter(t => t !== tag) : [...prev, tag]
+      prev.includes(tag) ? prev.filter(t => t !== tag) : [tag, ...prev]
     ));
   }, []);
 
@@ -149,10 +150,7 @@ const Events = () => {
         return;
       }
       const newName = updated.name;
-      setSelectedTags((prev) => {
-        if (!prev.includes(oldName)) return prev;
-        return [...prev.filter((t) => t !== oldName), newName];
-      });
+      setSelectedTags((prev) => prev.map((t) => (t === oldName ? newName : t)));
     },
     [tagEditTarget]
   );
@@ -373,7 +371,7 @@ const Events = () => {
       position: Toast.positions.BOTTOM,
       backgroundColor: theme.colors.text,
     });
-  }, []);
+  }, [theme]);
 
   const handleEnterSelectionMode = useCallback(() => {
     setSelectedEventIds(new Set());
@@ -451,7 +449,7 @@ const Events = () => {
       setBulkDeleteTargetIds([]);
       setIsSelectionMode(true);
     });
-  }, [handleExitSelectionMode, modalTargetIds, queryClient, runBulkDelete]);
+  }, [handleExitSelectionMode, modalTargetIds, queryClient, runBulkDelete, theme]);
 
   const openBulkDeleteModal = useCallback(() => {
     const targetIds = [...selectedEventIds];
@@ -489,6 +487,7 @@ const Events = () => {
     isSelectableEvent,
     isSelectionMode,
     selectedEventIds,
+    styles,
   ]);
   const eventKeyExtractor = useCallback((item, index) => (
     item.key || item.id?.toString() || `list-item-${index}`
@@ -500,7 +499,7 @@ const Events = () => {
     if (isLoading) {
       return (
         <View style={styles.loadingState}>
-          <ActivityIndicator color={theme.colors.primary} accessibilityLabel="Loading events" />
+          <ActivityIndicator color={theme.colors.primaryDark} accessibilityLabel="Loading events" />
         </View>
       );
     }
@@ -615,31 +614,13 @@ const Events = () => {
               </View>
             </View>
           ) : (
-            <FlatList
-              data={tags}
-              horizontal
-              keyExtractor={(item) => String(item.id)}
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.chipRow}
-              removeClippedSubviews
-              renderItem={({ item: tag }) => {
-                const isSelected = selectedTags.includes(tag.name);
-                const tagColor = tag.color || theme.colors.primary;
-                return (
-                  <AnimatedTagFilterChip
-                    label={tag.name}
-                    selected={isSelected}
-                    borderColor={tagColor}
-                    backgroundColor={isSelected ? tagColor : 'transparent'}
-                    textColor={isSelected ? readableTextOn(tagColor) : theme.colors.textLight}
-                    onPress={() => toggleTag(tag.name)}
-                    onLongPress={() => {
-                      setTagEditTarget(tag);
-                      setTagEditVisible(true);
-                    }}
-                    delayLongPress={300}
-                  />
-                );
+            <TagFilterRow
+              tags={tags}
+              selectedNames={selectedTags}
+              onToggle={toggleTag}
+              onLongPress={(tag) => {
+                setTagEditTarget(tag);
+                setTagEditVisible(true);
               }}
             />
           )}
@@ -705,7 +686,7 @@ const Events = () => {
                       <RefreshControl
                         refreshing={refreshing}
                         onRefresh={onRefresh}
-                        tintColor={theme.colors.primary}
+                        tintColor={theme.colors.primaryDark}
                       />
                     )}
                     removeClippedSubviews
@@ -800,8 +781,8 @@ const Events = () => {
   );
 };
 
-const styles = StyleSheet.create({
-  ...tagStripStyles,
+const createStyles = (theme) => StyleSheet.create({
+  ...tagStripStyles(theme),
   container: {
     flex: 1,
   },
@@ -837,7 +818,7 @@ const styles = StyleSheet.create({
     borderRadius: 1,
   },
   headingTabUnderlineActive: {
-    backgroundColor: theme.colors.primary,
+    backgroundColor: theme.colors.primaryDark,
   },
   listContent: {
     paddingBottom: 160,
@@ -911,7 +892,7 @@ const styles = StyleSheet.create({
     padding: spacing.xxl,
   },
   modalContent: {
-    backgroundColor: theme.colors.background,
+    backgroundColor: theme.colors.elevated,
     borderRadius: theme.radius.md,
     padding: spacing.xl,
     width: '100%',
@@ -939,7 +920,7 @@ const styles = StyleSheet.create({
     fontSize: theme.fontSize.md,
   },
   deleteText: {
-    color: theme.colors.danger,
+    color: theme.colors.dangerText,
     fontSize: theme.fontSize.md,
     fontWeight: theme.fonts.bold,
   },
