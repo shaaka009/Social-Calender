@@ -3,8 +3,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import * as Location from 'expo-location';
 import { router, useLocalSearchParams } from 'expo-router';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Linking, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Alert, Animated, Linking, PanResponder, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Toast from 'react-native-root-toast';
 import CustomButton from '../../../components/CustomButton';
 import LocationMap from '../../../components/LocationMap';
@@ -28,6 +28,7 @@ import { useOneShot, useSubmitGuard } from '../../../helpers/useSubmitGuard';
 import { useTags } from '../../../helpers/useTags';
 
 const AVATAR_SIZE = 104;
+const TAB_COUNT = 2;
 
 const openLink = (url) => {
   Linking.openURL(url).catch(() => {});
@@ -37,7 +38,8 @@ const ContactProfileScreen = () => {
   const theme = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
   const { id } = useLocalSearchParams();
-  const scrollRef = useRef(null);
+  const infoScrollRef = useRef(null);
+  const interactionsScrollRef = useRef(null);
   const { data: contact, isLoading, isError, error, refetch } = useConnection(id);
   const person = contact?.target || {};
   const avatarColors = getPersonAvatarColors(person);
@@ -59,6 +61,64 @@ const ContactProfileScreen = () => {
   const goOnce = useOneShot();
 
   const [selectedIndex, setSelectedIndex] = useState(0); // 0 => Info, 1 => Interactions
+  const [pagerWidth, setPagerWidth] = useState(0);
+  const pagerTranslateX = useState(() => new Animated.Value(0))[0];
+  const dragStartTranslateX = useRef(0);
+  const mapLocked = useRef(false);
+
+  const clampTranslateX = useCallback((value) => {
+    if (!pagerWidth) return 0;
+    return Math.max(-(TAB_COUNT - 1) * pagerWidth, Math.min(0, value));
+  }, [pagerWidth]);
+
+  const snapToIndex = useCallback((index) => {
+    const clampedIndex = Math.max(0, Math.min(TAB_COUNT - 1, index));
+    if (pagerWidth) {
+      Animated.spring(pagerTranslateX, {
+        toValue: -clampedIndex * pagerWidth,
+        useNativeDriver: true,
+        damping: 22,
+        stiffness: 240,
+        mass: 0.8,
+      }).start();
+    }
+    if (clampedIndex !== selectedIndex) setSelectedIndex(clampedIndex);
+  }, [pagerTranslateX, pagerWidth, selectedIndex]);
+
+  const panResponder = useMemo(() => PanResponder.create({
+    onStartShouldSetPanResponder: () => false,
+    onMoveShouldSetPanResponder: (_, pan) => (
+      !mapLocked.current
+      && pagerWidth > 0
+      && Math.abs(pan.dx) > 12
+      && Math.abs(pan.dx) > Math.abs(pan.dy) + 6
+    ),
+    // Capture so a sideways drag wins over the page's vertical scroll.
+    onMoveShouldSetPanResponderCapture: (_, pan) => (
+      !mapLocked.current
+      && pagerWidth > 0
+      && Math.abs(pan.dx) > 12
+      && Math.abs(pan.dx) > Math.abs(pan.dy) + 6
+    ),
+    onPanResponderTerminationRequest: () => false,
+    onPanResponderGrant: () => {
+      pagerTranslateX.stopAnimation((value) => {
+        dragStartTranslateX.current = value;
+      });
+    },
+    onPanResponderMove: (_, pan) => {
+      pagerTranslateX.setValue(clampTranslateX(dragStartTranslateX.current + pan.dx));
+    },
+    onPanResponderRelease: (_, pan) => {
+      if (!pagerWidth) return;
+      const projected = clampTranslateX(dragStartTranslateX.current + pan.dx + pan.vx * 35);
+      const nextIndex = Math.max(0, Math.min(TAB_COUNT - 1, Math.round(-projected / pagerWidth)));
+      snapToIndex(nextIndex);
+    },
+    onPanResponderTerminate: () => {
+      snapToIndex(selectedIndex);
+    },
+  }), [clampTranslateX, pagerTranslateX, pagerWidth, selectedIndex, snapToIndex]);
 
   const { refreshing, onRefresh } = useRefresh(refetch, person.id ? refetchInteractions : null);
 
@@ -151,8 +211,8 @@ const ContactProfileScreen = () => {
   const lastInteraction = interactions[0] || null;
 
   const openInteractions = () => {
-    setSelectedIndex(1);
-    scrollRef.current?.scrollTo({ y: 0, animated: true });
+    snapToIndex(1);
+    interactionsScrollRef.current?.scrollTo({ y: 0, animated: false });
   };
 
   const handleLogInteraction = () => {
@@ -217,7 +277,7 @@ const ContactProfileScreen = () => {
     return (
       <Pressable
         style={styles.headingTab}
-        onPress={() => setSelectedIndex(index)}
+        onPress={() => snapToIndex(index)}
         accessibilityRole="tab"
         accessibilityState={{ selected }}
       >
@@ -240,13 +300,7 @@ const ContactProfileScreen = () => {
           />
         }
       />
-      <ScrollView
-        ref={scrollRef}
-        contentContainerStyle={styles.container}
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="interactive"
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
-      >
+      <View style={styles.page}>
         <View style={styles.profileHeaderRow}>
           {person.profile_picture_url ? (
             <Image
@@ -304,7 +358,35 @@ const ContactProfileScreen = () => {
           {renderTab(1, 'Interactions')}
         </View>
 
-        {selectedIndex === 0 ? (
+        <View
+          style={styles.pager}
+          onLayout={({ nativeEvent }) => {
+            const nextWidth = nativeEvent.layout.width;
+            if (!nextWidth || Math.abs(nextWidth - pagerWidth) < 1) return;
+            setPagerWidth(nextWidth);
+            pagerTranslateX.setValue(-selectedIndex * nextWidth);
+          }}
+        >
+          <View style={styles.pagerViewport}>
+            <Animated.View
+              {...panResponder.panHandlers}
+              style={[
+                styles.pagerTrack,
+                {
+                  width: pagerWidth ? pagerWidth * TAB_COUNT : '200%',
+                  transform: [{ translateX: pagerTranslateX }],
+                },
+              ]}
+            >
+              <View style={[styles.pagerPage, pagerWidth ? { width: pagerWidth } : null]}>
+                <ScrollView
+                  ref={infoScrollRef}
+                  directionalLockEnabled
+                  contentContainerStyle={styles.pageScroll}
+                  keyboardShouldPersistTaps="handled"
+                  keyboardDismissMode="interactive"
+                  refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+                >
           <View>
             <View style={styles.infoSection}>
               {contact.tags?.length ? (
@@ -419,7 +501,8 @@ const ContactProfileScreen = () => {
                   style={styles.map}
                   region={region}
                   onInteractionChange={(locked) => {
-                    scrollRef.current?.setNativeProps({ scrollEnabled: !locked });
+                    mapLocked.current = locked;
+                    infoScrollRef.current?.setNativeProps({ scrollEnabled: !locked });
                   }}
                 />
               ) : (
@@ -445,7 +528,26 @@ const ContactProfileScreen = () => {
               )}
             </View>
           </View>
-        ) : (
+          <CustomButton
+            title="Delete Contact"
+            variant="text"
+            icon="trash-outline"
+            onPress={handleDeleteContact}
+            loading={isDeleting}
+            style={styles.deleteButton}
+            textStyle={styles.deleteText}
+          />
+                </ScrollView>
+              </View>
+              <View style={[styles.pagerPage, pagerWidth ? { width: pagerWidth } : null]}>
+                <ScrollView
+                  ref={interactionsScrollRef}
+                  directionalLockEnabled
+                  contentContainerStyle={styles.pageScroll}
+                  keyboardShouldPersistTaps="handled"
+                  keyboardDismissMode="interactive"
+                  refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+                >
           <View style={styles.infoSection}>
             <View style={styles.interactionsHeaderRow}>
               <Text style={[styles.subSectionTitle, styles.flexShrink]}>Recent interactions</Text>
@@ -496,25 +598,46 @@ const ContactProfileScreen = () => {
               />
             )}
           </View>
-        )}
-
-        <CustomButton
-          title="Delete Contact"
-          variant="text"
-          icon="trash-outline"
-          onPress={handleDeleteContact}
-          loading={isDeleting}
-          style={styles.deleteButton}
-          textStyle={styles.deleteText}
-        />
-      </ScrollView>
+          <CustomButton
+            title="Delete Contact"
+            variant="text"
+            icon="trash-outline"
+            onPress={handleDeleteContact}
+            loading={isDeleting}
+            style={styles.deleteButton}
+            textStyle={styles.deleteText}
+          />
+                </ScrollView>
+              </View>
+            </Animated.View>
+          </View>
+        </View>
+      </View>
     </ScreenWrapper>
   );
 };
 
 const createStyles = (theme) => StyleSheet.create({
-  container: {
+  page: {
+    flex: 1,
     paddingTop: spacing.sm,
+  },
+  pager: {
+    flex: 1,
+  },
+  pagerViewport: {
+    flex: 1,
+    overflow: 'hidden',
+  },
+  pagerTrack: {
+    flex: 1,
+    flexDirection: 'row',
+  },
+  pagerPage: {
+    flex: 1,
+  },
+  pageScroll: {
+    flexGrow: 1,
     paddingBottom: spacing.huge,
   },
   profileHeaderRow: {
