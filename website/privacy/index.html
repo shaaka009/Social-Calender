@@ -14,18 +14,20 @@
     <link rel="stylesheet" href="/styles.css" />
   </head>
   <body>
+    <a class="skip-link" href="#content">Skip to content</a>
     <div class="wrap">
       <header class="site-header">
         <a class="brand" href="/">Social Calendar</a>
         <nav class="nav" aria-label="Primary">
           <a href="/privacy">Privacy</a>
+          <a href="/terms">Terms</a>
           <a href="/support">Support</a>
         </nav>
       </header>
 
-      <main class="page">
+      <main class="page" id="content">
         <h1>Privacy Policy</h1>
-        <p class="lede">Last updated: December 26, 2026</p>
+        <p class="lede">Last updated: December 27, 2026</p>
 
         <div class="prose">
           <p>
@@ -48,12 +50,23 @@
               to your phone’s contacts, we use the email addresses in that list
               to suggest people whose contact email is in that list. A new
               account’s contact email starts as the sign-in email until you
-              change it. We do not store your address book.
+              change it. We do not store your address book. The match request is
+              used to look up accounts and is not kept.
+            </li>
+            <li>
+              <strong>Location you type</strong> — a city or region you enter on a
+              profile or contact. We turn that place name into map coordinates so
+              we can show it on a map. We do not track your device’s GPS location.
             </li>
             <li>
               <strong>Usage &amp; device data</strong> — basic technical logs needed
               to run and secure the service (for example IP address and request
               metadata on our servers).
+            </li>
+            <li>
+              <strong>Website visits</strong> — join-social.com is served by
+              Cloudflare. Pages load fonts from Google Fonts. Those services
+              receive technical data such as your IP address when you visit.
             </li>
           </ul>
 
@@ -65,39 +78,93 @@
             <li>Prevent abuse and keep the service reliable</li>
           </ul>
 
+          <h2>Lawful bases</h2>
+          <p>
+            Where GDPR or similar law applies, we rely on these bases:
+          </p>
+          <ul>
+            <li>
+              <strong>Contract</strong> — account, contacts, events, and other
+              data needed to run the service you signed up for.
+            </li>
+            <li>
+              <strong>Consent</strong> — optional access such as your phone’s
+              contacts or photo library. You can refuse or turn that access off
+              in system settings.
+            </li>
+            <li>
+              <strong>Legitimate interests</strong> — security logs, abuse
+              prevention, and keeping the service reliable, balanced against
+              your rights.
+            </li>
+          </ul>
+
           <h2>Sharing</h2>
           <p>
-            We do not sell your personal information. We use infrastructure
-            providers (hosting, database, object storage, email delivery) solely to
-            operate the product. They process data under our instructions.
+            We do not sell your personal information. We do not share it for
+            cross-context behavioral advertising. We use infrastructure providers
+            solely to operate the product. They process data under our
+            instructions:
+          </p>
+          <ul>
+            <li>Render — API hosting and database</li>
+            <li>Cloudflare — website, DNS, and private media storage</li>
+            <li>Resend — account emails</li>
+            <li>Google Fonts — fonts on join-social.com</li>
+            <li>Apple Maps, and Google Maps on Android — map display of a city you entered</li>
+          </ul>
+
+          <h2 id="do-not-sell">Do not sell or share</h2>
+          <p>
+            We do not sell personal information, and we do not share it for
+            cross-context behavioral advertising. California residents can still
+            use this page as the “Do Not Sell or Share My Personal Information”
+            notice. To ask what we hold, request a correction, or delete your
+            data, use the app or contact us via
+            <a href="/support">Support</a>.
+          </p>
+
+          <h2>Cookies</h2>
+          <p>
+            join-social.com does not set cookies of its own and does not run
+            advertising or analytics cookies. Cloudflare and Google Fonts may
+            process technical request data as described above. The app stores
+            sign-in tokens on your device, not in browser cookies.
           </p>
 
           <h2>Retention &amp; deletion</h2>
           <p>
             We keep your data while your account is active. You can delete your
             account in the app (Settings → Delete Account). Deletion removes your
-            account and associated data from our primary systems, subject to short
-            backup retention windows.
+            account and associated data from our primary systems. If a hosting
+            provider keeps backups, those copies expire on that provider’s
+            schedule.
           </p>
 
           <h2>Security</h2>
           <p>
             We use industry-standard practices such as encrypted transport (HTTPS),
             hashed passwords, and access-controlled storage for uploaded media.
-            No method of transmission or storage is perfectly secure.
+            No method of transmission or storage is perfectly secure. If we learn
+            of a breach that affects your personal information, we will notify
+            you and regulators as required by applicable law.
           </p>
 
           <h2>Children</h2>
           <p>
             Social Calendar is not directed at children under 13, and we do not
-            knowingly collect personal information from children under 13.
+            knowingly collect personal information from children under 13. You
+            must be at least 13 to create an account.
           </p>
 
-          <h2>Your choices</h2>
+          <h2>Your choices and rights</h2>
           <p>
             You can update profile information in the app, request support, or
-            delete your account. For privacy questions, contact us via the
-            <a href="/support">Support</a> page.
+            delete your account. You can also ask us for a copy of the personal
+            information we hold about you, or ask us to correct it. Email
+            <a href="mailto:support@join-social.com">support@join-social.com</a>
+            or use the <a href="/support">Support</a> page. Where GDPR applies,
+            you may also ask us to restrict or object to certain processing.
           </p>
 
           <h2>Changes</h2>
@@ -112,6 +179,7 @@
         <nav aria-label="Footer">
           <a href="/privacy">Privacy</a>
           <a href="/terms">Terms</a>
+          <a href="/privacy#do-not-sell">Do Not Sell or Share</a>
           <a href="/support">Support</a>
         </nav>
         <p>© <span id="y"></span> Social Calendar · join-social.com</p>
