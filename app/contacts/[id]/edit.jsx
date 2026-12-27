@@ -63,7 +63,7 @@ const EditContactScreen = () => {
       last_name: target.last_name || '',
       email: target.email || '',
       nickname: contact.nickname || '',
-      organization: contact.effective_organization || target.organization || '',
+      organization: contact.organization || '',
       birthday: target.birthday || null,
       no_contact_threshold:
         contact.no_contact_threshold == null ? null : String(contact.no_contact_threshold),
@@ -125,37 +125,23 @@ const EditContactScreen = () => {
         payloadForRequest = editableFields;
       }
 
-      let requestBody = null;
-      let headers = {};
-
-      if (hasLocalImage) {
-        const fd = new FormData();
-        Object.entries(payloadForRequest).forEach(([key, value]) => {
-          if (value === undefined || value === null) return;
-          if (key === 'profile_picture') return;
-          if (key === 'tags' && Array.isArray(value)) {
-            value.forEach(t => fd.append('tags', t));
-            return;
-          }
-          if (typeof value === 'object') {
-            fd.append(key, JSON.stringify(value));
-          } else {
-            fd.append(key, value.toString());
-          }
-        });
-        appendLocalImage(fd, 'profile_picture', formData.profile_picture);
-        requestBody = fd;
-      } else {
-        delete payloadForRequest.profile_picture;
-        requestBody = JSON.stringify(payloadForRequest);
-        headers['Content-Type'] = 'application/json';
-      }
+      delete payloadForRequest.profile_picture;
+      const jsonHeaders = { 'Content-Type': 'application/json' };
 
       await apiFetch(`${ENDPOINTS.CONNECTIONS}${id}/`, {
         method: 'PATCH',
-        body: requestBody,
-        headers,
+        body: JSON.stringify(payloadForRequest),
+        headers: jsonHeaders,
       });
+
+      if (hasLocalImage) {
+        const fd = new FormData();
+        appendLocalImage(fd, 'profile_picture', formData.profile_picture);
+        await apiFetch(`${ENDPOINTS.CONNECTIONS}${id}/`, {
+          method: 'PATCH',
+          body: fd,
+        });
+      }
 
       Toast.show('Contact updated', {
         duration: Toast.durations.LONG,
@@ -265,7 +251,11 @@ const EditContactScreen = () => {
               label="Organization"
               value={formData.organization}
               onChangeText={(text) => handleChange('organization', text)}
-              placeholder="Organization"
+              placeholder={
+                contact.effective_organization && !contact.organization
+                  ? contact.effective_organization
+                  : 'Organization'
+              }
             />
             <CustomInput
               label="Nickname"

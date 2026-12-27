@@ -49,6 +49,8 @@ const AddEventScreen = () => {
         method: 'POST',
         body: JSON.stringify({
           ...form,
+          title: form.title.trim(),
+          notes: form.notes.trim(),
           start_date: format(form.start_date),
           end_date: form.end_date ? format(form.end_date) : null,
         }),

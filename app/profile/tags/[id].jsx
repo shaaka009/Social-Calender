@@ -120,33 +120,45 @@ const EditTagScreen = () => {
     if (!tagId || !name.trim() || !tag) return;
     const nextName = name.trim();
     const prevName = tag.name || "";
+    const selected = memberIds ? new Set(memberIds) : null;
+    const contactPatches = !selected ? [] : acceptedContacts
+      .filter((contact) => hasTag(contact, prevName) !== selected.has(contact.id))
+      .map((contact) => {
+        const tagsForContact = (contact.tags || []).filter((item) => item !== prevName && item !== nextName);
+        if (selected.has(contact.id)) tagsForContact.push(nextName);
+        return apiFetch(`${ENDPOINTS.CONNECTIONS}${contact.id}/`, {
+          method: "PATCH",
+          body: JSON.stringify({ tags: tagsForContact }),
+        });
+      });
+    let partialSave = false;
     try {
       await updateMutation.mutateAsync({
         id: tagId,
         name: nextName,
         color,
       });
-      const selected = memberIds ? new Set(memberIds) : null;
-      const jobs = !selected ? [] : acceptedContacts
-        .filter((contact) => hasTag(contact, prevName) !== selected.has(contact.id))
-        .map((contact) => {
-          const tagsForContact = (contact.tags || []).filter((item) => item !== prevName && item !== nextName);
-          if (selected.has(contact.id)) tagsForContact.push(nextName);
-          return apiFetch(`${ENDPOINTS.CONNECTIONS}${contact.id}/`, {
-            method: "PATCH",
-            body: JSON.stringify({ tags: tagsForContact }),
-          });
-        });
-      if (jobs.length) {
-        await Promise.all(jobs);
-        queryClient.invalidateQueries({ queryKey: ["connections"] });
-        queryClient.invalidateQueries({ queryKey: ["connection"] });
+      if (contactPatches.length) {
+        const results = await Promise.allSettled(contactPatches);
+        partialSave = results.some((result) => result.status === "rejected");
       }
-      allowLeave();
-      goOnce(() => router.back());
+      if (partialSave) {
+        Alert.alert(
+          "Partially saved",
+          "The tag was updated, but some contacts could not be updated. Try saving again."
+        );
+      } else {
+        allowLeave();
+        goOnce(() => router.back());
+      }
     } catch (e) {
       const detail = e?.data?.name?.[0] || e?.data?.detail || e?.message || "Could not save tag.";
       Alert.alert("Could not save", typeof detail === "string" ? detail : "Invalid request.");
+    } finally {
+      if (contactPatches.length) {
+        queryClient.invalidateQueries({ queryKey: ["connections"] });
+        queryClient.invalidateQueries({ queryKey: ["connection"] });
+      }
     }
   });
 

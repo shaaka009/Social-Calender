@@ -5,13 +5,13 @@ import { spacing, useTheme } from "../../constants/theme";
 import { textInputKeyboardProps } from "../KeyboardDoneAccessory";
 
 const COLOR_NAMES = {
-  "#ff8c00": "Orange",
-  "#ff4d4f": "Red",
-  "#40a9ff": "Blue",
-  "#52c41a": "Green",
-  "#faad14": "Yellow",
-  "#722ed1": "Purple",
-  "#13c2c2": "Teal",
+  "#a03f3c": "Red",
+  "#9d4616": "Rust",
+  "#855b00": "Gold",
+  "#27762f": "Green",
+  "#007974": "Teal",
+  "#1666aa": "Blue",
+  "#5d55a9": "Purple",
 };
 
 const TagFormFields = ({

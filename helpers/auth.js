@@ -71,11 +71,6 @@ export async function clearTokens() {
   await _del(REFRESH_TOKEN_KEY);
 }
 
-export async function isAuthenticated() {
-  const token = await getAccessToken();
-  return !!token;
-}
-
 /**
  * Decode a JWT and decide whether it is expired.
  * Returns `true` if the token is missing, unreadable, or past its `exp`

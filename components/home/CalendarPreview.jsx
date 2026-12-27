@@ -45,6 +45,16 @@ const weeksInMonth = (date) => {
 
 const startOfWeek = (date) => new Date(date.getFullYear(), date.getMonth(), date.getDate() - date.getDay());
 
+const focusDateForMonth = (monthAnchor) => {
+  const today = new Date();
+  const sameMonth = today.getFullYear() === monthAnchor.getFullYear()
+    && today.getMonth() === monthAnchor.getMonth();
+  return sameMonth ? today : monthAnchor;
+};
+
+const getCalendarEventId = (event) => event.calendarId;
+const calendarEventCellStyle = (event) => ({ backgroundColor: event.color });
+
 const weekLabel = (date) => {
   const start = startOfWeek(date);
   const end = new Date(start.getFullYear(), start.getMonth(), start.getDate() + 6);
@@ -306,9 +316,7 @@ const CalendarPreview = ({ events = [] }) => {
     }
     setMonthDate((current) => {
       const next = new Date(current.getFullYear(), current.getMonth() + delta, 1);
-      const today = new Date();
-      const sameMonth = today.getFullYear() === next.getFullYear() && today.getMonth() === next.getMonth();
-      setFocusDate(sameMonth ? today : next);
+      setFocusDate(focusDateForMonth(next));
       return next;
     });
   };
@@ -316,10 +324,19 @@ const CalendarPreview = ({ events = [] }) => {
   const finishSwitch = React.useCallback(() => setSwitching(false), []);
 
   const showWeek = () => {
+    if (view === 'week') return;
     weekMode.value = 1;
     slideTo('week');
     setSwitching(true);
     setView('week');
+  };
+
+  const showMonth = () => {
+    if (view === 'month') return;
+    weekMode.value = 0;
+    slideTo('month');
+    setSwitching(true);
+    setView('month');
   };
 
   const monthWeeks = weeksInMonth(monthDate);
@@ -381,12 +398,12 @@ const CalendarPreview = ({ events = [] }) => {
   }, [focusDate, monthDate, monthHeight, monthH, view]);
 
   useEffect(() => {
-    progress.value = withTiming(view === 'week' ? 1 : 0, {
+    progress.set(withTiming(view === 'week' ? 1 : 0, {
       duration: VIEW_SWITCH_MS,
       easing: ReanimatedEasing.inOut(ReanimatedEasing.cubic),
     }, (finished) => {
       if (finished) runOnJS(finishSwitch)();
-    });
+    }));
   }, [view, progress, finishSwitch]);
 
   const frameStyle = useAnimatedStyle(() => ({
@@ -403,6 +420,9 @@ const CalendarPreview = ({ events = [] }) => {
   // Settled week view uses the calendar's own week pager, so a partial swipe
   // shows the neighboring week's days. The pager stays mounted and hidden so it
   // has already measured before the Week/Month animation reveals it.
+  const calTheme = useMemo(() => calendarThemeFor(theme), [theme]);
+  const selectedDates = useMemo(() => [focusDate], [focusDate]);
+
   const weekSettled = view === 'week' && !switching;
   const onWeekPage = (next) => {
     // The week pager stays mounted under the month. Its scroll reports are not swipes.
@@ -448,18 +468,18 @@ const CalendarPreview = ({ events = [] }) => {
             highlightWeekends={false}
             maxVisibleEventCount={view === 'week' && !switching ? undefined : 2}
             weekCollapse={weekCollapse}
-            selectedDates={[focusDate]}
+            selectedDates={selectedDates}
             swipeEnabled={view === 'month' && !switching}
             ellipsizeTitle
             moreLabel="+{moreCount}"
-            getEventId={(event) => event.calendarId}
+            getEventId={getCalendarEventId}
             calendarCellStyle={columnBorder}
-            theme={calendarThemeFor(theme)}
-            eventCellStyle={(event) => ({ backgroundColor: event.color })}
+            theme={calTheme}
+            eventCellStyle={calendarEventCellStyle}
             onChangeDate={(next) => {
               if (view !== 'month' || switching) return;
               setMonthDate(next);
-              setFocusDate(next);
+              setFocusDate(focusDateForMonth(next));
             }}
             onPressDay={openDay}
             onPressMore={(_hidden, day) => openDay(day)}
@@ -480,14 +500,14 @@ const CalendarPreview = ({ events = [] }) => {
               weekStartsOn={0}
               showTitle={false}
               highlightWeekends={false}
-              selectedDates={[focusDate]}
+              selectedDates={selectedDates}
               swipeEnabled
               ellipsizeTitle
               moreLabel="+{moreCount}"
-              getEventId={(event) => event.calendarId}
+              getEventId={getCalendarEventId}
               calendarCellStyle={columnBorder}
-              theme={calendarThemeFor(theme)}
-              eventCellStyle={(event) => ({ backgroundColor: event.color })}
+              theme={calTheme}
+              eventCellStyle={calendarEventCellStyle}
               onChangeDate={onWeekPage}
               onPressDay={openDay}
               onPressMore={(_hidden, day) => openDay(day)}
@@ -522,13 +542,9 @@ const CalendarPreview = ({ events = [] }) => {
             <Pressable
               key={option}
               onPress={() => {
+                if (option === view) return;
                 if (option === 'week') showWeek();
-                else {
-                  weekMode.value = 0;
-                  slideTo('month');
-                  setSwitching(true);
-                  setView('month');
-                }
+                else showMonth();
               }}
               onLayout={measureOption}
               hitSlop={6}

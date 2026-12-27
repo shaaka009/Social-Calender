@@ -3,8 +3,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import * as Location from 'expo-location';
 import { router, useLocalSearchParams } from 'expo-router';
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Animated, Linking, PanResponder, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Alert, Animated, Linking, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Toast from 'react-native-root-toast';
 import CustomButton from '../../../components/CustomButton';
 import LocationMap from '../../../components/LocationMap';
@@ -24,6 +24,7 @@ import { canShowMap } from '../../../helpers/maps';
 import useConnection from '../../../helpers/useConnection';
 import { useInteractions } from '../../../helpers/useInteractions';
 import useRefresh from '../../../helpers/useRefresh';
+import useSwipePager from '../../../helpers/useSwipePager';
 import { useOneShot, useSubmitGuard } from '../../../helpers/useSubmitGuard';
 import { useTags } from '../../../helpers/useTags';
 
@@ -60,65 +61,19 @@ const ContactProfileScreen = () => {
   const { isSubmitting: isDeleting, run } = useSubmitGuard();
   const goOnce = useOneShot();
 
-  const [selectedIndex, setSelectedIndex] = useState(0); // 0 => Info, 1 => Interactions
-  const [pagerWidth, setPagerWidth] = useState(0);
-  const pagerTranslateX = useState(() => new Animated.Value(0))[0];
-  const dragStartTranslateX = useRef(0);
-  const mapLocked = useRef(false);
-
-  const clampTranslateX = useCallback((value) => {
-    if (!pagerWidth) return 0;
-    return Math.max(-(TAB_COUNT - 1) * pagerWidth, Math.min(0, value));
-  }, [pagerWidth]);
-
-  const snapToIndex = useCallback((index) => {
-    const clampedIndex = Math.max(0, Math.min(TAB_COUNT - 1, index));
-    if (pagerWidth) {
-      Animated.spring(pagerTranslateX, {
-        toValue: -clampedIndex * pagerWidth,
-        useNativeDriver: true,
-        damping: 22,
-        stiffness: 240,
-        mass: 0.8,
-      }).start();
-    }
-    if (clampedIndex !== selectedIndex) setSelectedIndex(clampedIndex);
-  }, [pagerTranslateX, pagerWidth, selectedIndex]);
-
-  const panResponder = useMemo(() => PanResponder.create({
-    onStartShouldSetPanResponder: () => false,
-    onMoveShouldSetPanResponder: (_, pan) => (
-      !mapLocked.current
-      && pagerWidth > 0
-      && Math.abs(pan.dx) > 12
-      && Math.abs(pan.dx) > Math.abs(pan.dy) + 6
-    ),
-    // Capture so a sideways drag wins over the page's vertical scroll.
-    onMoveShouldSetPanResponderCapture: (_, pan) => (
-      !mapLocked.current
-      && pagerWidth > 0
-      && Math.abs(pan.dx) > 12
-      && Math.abs(pan.dx) > Math.abs(pan.dy) + 6
-    ),
-    onPanResponderTerminationRequest: () => false,
-    onPanResponderGrant: () => {
-      pagerTranslateX.stopAnimation((value) => {
-        dragStartTranslateX.current = value;
-      });
-    },
-    onPanResponderMove: (_, pan) => {
-      pagerTranslateX.setValue(clampTranslateX(dragStartTranslateX.current + pan.dx));
-    },
-    onPanResponderRelease: (_, pan) => {
-      if (!pagerWidth) return;
-      const projected = clampTranslateX(dragStartTranslateX.current + pan.dx + pan.vx * 35);
-      const nextIndex = Math.max(0, Math.min(TAB_COUNT - 1, Math.round(-projected / pagerWidth)));
-      snapToIndex(nextIndex);
-    },
-    onPanResponderTerminate: () => {
-      snapToIndex(selectedIndex);
-    },
-  }), [clampTranslateX, pagerTranslateX, pagerWidth, selectedIndex, snapToIndex]);
+  const canSwipe = useRef(true);
+  const {
+    selectedIndex,
+    pagerWidth,
+    pagerTranslateX,
+    panHandlers,
+    snapToIndex,
+    onPagerLayout,
+  } = useSwipePager(TAB_COUNT, {
+    canSwipe,
+    capture: true,
+    ignoreLeftEdgePx: 20,
+  });
 
   const { refreshing, onRefresh } = useRefresh(refetch, person.id ? refetchInteractions : null);
 
@@ -360,16 +315,11 @@ const ContactProfileScreen = () => {
 
         <View
           style={styles.pager}
-          onLayout={({ nativeEvent }) => {
-            const nextWidth = nativeEvent.layout.width;
-            if (!nextWidth || Math.abs(nextWidth - pagerWidth) < 1) return;
-            setPagerWidth(nextWidth);
-            pagerTranslateX.setValue(-selectedIndex * nextWidth);
-          }}
+          onLayout={onPagerLayout}
         >
           <View style={styles.pagerViewport}>
             <Animated.View
-              {...panResponder.panHandlers}
+              {...panHandlers}
               style={[
                 styles.pagerTrack,
                 {
@@ -501,7 +451,7 @@ const ContactProfileScreen = () => {
                   style={styles.map}
                   region={region}
                   onInteractionChange={(locked) => {
-                    mapLocked.current = locked;
+                    canSwipe.current = !locked;
                     infoScrollRef.current?.setNativeProps({ scrollEnabled: !locked });
                   }}
                 />

@@ -127,30 +127,15 @@ const EditProfileScreen = () => {
       (form.profile_picture.startsWith("file://") ||
         form.profile_picture.startsWith("content://"));
 
-    let requestPayload = payload;
-    if (hasLocalImage) {
-      const fd = new FormData();
-      Object.entries(payload).forEach(([key, value]) => {
-        if (key === "profile_picture") return;
-        if (key === "birthday" && value === null) {
-          fd.append(key, "");
-          return;
-        }
-        if (value === undefined || value === null) return;
-        if (typeof value === "object") {
-          fd.append(key, JSON.stringify(value));
-        } else {
-          fd.append(key, String(value));
-        }
-      });
-      appendLocalImage(fd, "profile_picture", form.profile_picture);
-      requestPayload = fd;
-    } else {
-      delete payload.profile_picture;
-    }
+    delete payload.profile_picture;
 
     try {
-      await updateMutation.mutateAsync(requestPayload);
+      await updateMutation.mutateAsync(payload);
+      if (hasLocalImage) {
+        const fd = new FormData();
+        appendLocalImage(fd, "profile_picture", form.profile_picture);
+        await updateMutation.mutateAsync(fd);
+      }
       Alert.alert("Success", "Profile updated successfully");
       allowLeave();
       goOnce(() => router.back());

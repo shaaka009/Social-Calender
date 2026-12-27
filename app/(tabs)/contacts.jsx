@@ -47,10 +47,12 @@ const Contacts = () => {
   const filterContacts = useCallback((contact) => {
     const firstName = contact.target?.first_name || '';
     const lastName = contact.target?.last_name || '';
+    const nickname = contact.nickname || '';
     const contactTagList = (contact.tags || contact.target?.tags || []);
     const query = searchQuery.trim().toLowerCase();
     const matchesSearch = query === '' ||
       `${firstName} ${lastName}`.toLowerCase().includes(query) ||
+      nickname.toLowerCase().includes(query) ||
       contactTagList.some((tag) => String(tag).toLowerCase().includes(query));
 
     const matchesTags = selectedTags.length === 0 ||

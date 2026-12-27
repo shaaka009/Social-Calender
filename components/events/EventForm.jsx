@@ -288,7 +288,7 @@ const EventForm = ({ form, setForm, extraPeople }) => {
                   closeTypeSheet();
                 }}
               >
-                <Ionicons name={type.icon} size={20} color={selected ? theme.colors.primaryDarkDark : theme.colors.text} />
+                <Ionicons name={type.icon} size={20} color={selected ? theme.colors.primaryDark : theme.colors.text} />
                 <Text style={[styles.sheetOptionText, selected && styles.sheetOptionTextSelected]}>{type.label}</Text>
                 {selected ? <Ionicons name="checkmark" size={20} color={theme.colors.primaryDark} /> : null}
               </Pressable>

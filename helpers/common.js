@@ -1,15 +1,3 @@
-import { Dimensions } from "react-native";
-
-const { width: deviceWidth, height: deviceHeight } = Dimensions.get('window');
-
-export const hp = percentage => {
-  return (percentage * deviceHeight) / 100;
-}
-
-export const wp = percentage => {
-  return (percentage * deviceWidth) / 100;
-}
-
 export const formatDateLocal = (date) => {
   if (!date) return '';
   if (date.noYear) {
@@ -65,20 +53,6 @@ export const formatDate = (value, style = "medium") => {
   const { year, ...withoutYear } = DATE_FORMATS[style] || DATE_FORMATS.medium;
   const options = date.noYear ? withoutYear : { ...withoutYear, ...(year ? { year } : {}) };
   return date.toLocaleDateString("en-US", options);
-};
-
-export const formatDateForDisplay = (dateStr) => {
-  if (!dateStr) return '';
-  const date = parseDateLocal(dateStr);
-  if (!date) return '';
-  if (date.noYear) {
-    return date.toLocaleDateString('en-US', { month: 'long', day: 'numeric' });
-  }
-  return date.toLocaleDateString('en-US', {
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric'
-  });
 };
 
 /** Safely parse a fetch Response body as JSON (handles empty/HTML error pages). */

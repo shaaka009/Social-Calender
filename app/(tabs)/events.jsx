@@ -2,8 +2,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Animated, FlatList, Modal, PanResponder, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { ActivityIndicator, Animated, FlatList, Modal, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import Toast from 'react-native-root-toast';
 import EmptyState from '../../components/EmptyState';
 import { formatEventListDate } from '../../components/events/eventDates';
@@ -21,6 +21,7 @@ import { ENDPOINTS, apiFetch } from '../../helpers/api';
 import { parseDateLocal } from '../../helpers/common';
 import { tagStripStyles } from '../../helpers/tagStripStyles';
 import useRefresh from '../../helpers/useRefresh';
+import useSwipePager from '../../helpers/useSwipePager';
 import { useSubmitGuard } from '../../helpers/useSubmitGuard';
 import { useTags } from '../../helpers/useTags';
 
@@ -58,65 +59,15 @@ const Events = () => {
   /* --------------------------------------------------
    * Event type selection (upcoming/past)
    * -------------------------------------------------- */
-  const [selectedIndex, setSelectedIndex] = useState(0);
   const eventTypes = ['Upcoming', 'Past'];
-  const [pagerWidth, setPagerWidth] = useState(0);
-  const pagerTranslateX = useState(() => new Animated.Value(0))[0];
-  const dragStartTranslateX = useRef(0);
-  const clampTranslateX = useCallback((value) => {
-    if (!pagerWidth) return 0;
-    const minX = -(eventTypes.length - 1) * pagerWidth;
-    return Math.max(minX, Math.min(0, value));
-  }, [eventTypes.length, pagerWidth]);
-  const snapToIndex = useCallback((index) => {
-    if (!pagerWidth) return;
-    const clampedIndex = Math.max(0, Math.min(eventTypes.length - 1, index));
-    Animated.spring(pagerTranslateX, {
-      toValue: -clampedIndex * pagerWidth,
-      useNativeDriver: true,
-      damping: 22,
-      stiffness: 240,
-      mass: 0.8,
-    }).start();
-    if (clampedIndex !== selectedIndex) {
-      setSelectedIndex(clampedIndex);
-    }
-  }, [eventTypes.length, pagerTranslateX, pagerWidth, selectedIndex]);
-
-  const panResponder = useMemo(() => PanResponder.create({
-    onStartShouldSetPanResponder: () => false,
-    onMoveShouldSetPanResponder: (_, gesture) => (
-      pagerWidth > 0
-      && Math.abs(gesture.dx) > 10
-      && Math.abs(gesture.dx) > Math.abs(gesture.dy) + 4
-    ),
-    onPanResponderGrant: () => {
-      pagerTranslateX.stopAnimation((value) => {
-        dragStartTranslateX.current = value;
-      });
-    },
-    onPanResponderMove: (_, gesture) => {
-      const nextTranslateX = clampTranslateX(dragStartTranslateX.current + gesture.dx);
-      pagerTranslateX.setValue(nextTranslateX);
-    },
-    onPanResponderRelease: (_, gesture) => {
-      if (!pagerWidth) return;
-      const projectedTranslateX = clampTranslateX(
-        dragStartTranslateX.current + gesture.dx + (gesture.vx * 35)
-      );
-      const rawIndex = -projectedTranslateX / pagerWidth;
-      const nextIndex = Math.max(0, Math.min(eventTypes.length - 1, Math.round(rawIndex)));
-      snapToIndex(nextIndex);
-    },
-    onPanResponderTerminate: () => {
-      snapToIndex(selectedIndex);
-    },
-  }), [clampTranslateX, eventTypes.length, pagerTranslateX, pagerWidth, selectedIndex, snapToIndex]);
-
-  useEffect(() => {
-    if (!pagerWidth) return;
-    snapToIndex(selectedIndex);
-  }, [pagerWidth, selectedIndex, snapToIndex]);
+  const {
+    selectedIndex,
+    pagerWidth,
+    pagerTranslateX,
+    panHandlers,
+    snapToIndex,
+    onPagerLayout,
+  } = useSwipePager(eventTypes.length, { moveThreshold: 10, moveBias: 4 });
 
   /* --------------------------------------------------
    * Tag filtering (event types)
@@ -651,16 +602,11 @@ const Events = () => {
 
       <View
         style={styles.listSwipeArea}
-        onLayout={({ nativeEvent }) => {
-          const nextWidth = nativeEvent.layout.width;
-          if (!nextWidth || Math.abs(nextWidth - pagerWidth) < 1) return;
-          setPagerWidth(nextWidth);
-          pagerTranslateX.setValue(-selectedIndex * nextWidth);
-        }}
+        onLayout={onPagerLayout}
       >
         <View style={styles.pagerViewport}>
           <Animated.View
-            {...panResponder.panHandlers}
+            {...panHandlers}
             style={[
               styles.pagerTrack,
               {
