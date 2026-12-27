@@ -12,6 +12,7 @@ https://docs.djangoproject.com/en/4.2/ref/settings/
 
 from pathlib import Path
 from datetime import timedelta
+import logging
 import os
 
 from django.core.exceptions import ImproperlyConfigured
@@ -39,6 +40,8 @@ if not DEBUG and SECRET_KEY == "django-insecure-dev-only-change-me":
         "DJANGO_SECRET_KEY must be set to a real secret when DJANGO_DEBUG is False."
     )
 
+_settings_logger = logging.getLogger(__name__)
+
 ALLOWED_HOSTS = [h.strip() for h in os.environ.get("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1").split(",") if h.strip()]
 # Render injects the service's own external hostname; always trust it so the
 # platform health check and the default *.onrender.com URL work even if
@@ -52,6 +55,11 @@ if DEBUG and not os.environ.get("DJANGO_ALLOWED_HOSTS"):
 
 # The base URL the frontend app lives at (used for password-reset deep links, etc.)
 FRONTEND_BASE_URL = os.environ.get("FRONTEND_BASE_URL", "http://localhost:8081")
+if not DEBUG and not os.environ.get("FRONTEND_BASE_URL"):
+    raise ImproperlyConfigured(
+        "FRONTEND_BASE_URL must be set when DJANGO_DEBUG is False "
+        "(e.g. https://join-social.com)."
+    )
 
 # Scheme for app deep links in reset emails (must match app.json "scheme", e.g. socialcalendar)
 PASSWORD_RESET_APP_SCHEME = os.environ.get("PASSWORD_RESET_APP_SCHEME", "socialcalendar")
@@ -69,6 +77,12 @@ def normalize_admin_path(raw):
 # Mount the Django admin somewhere non-obvious in production,
 # e.g. DJANGO_ADMIN_PATH=manage-7f3k2/
 DJANGO_ADMIN_PATH = normalize_admin_path(os.environ.get("DJANGO_ADMIN_PATH", "admin/"))
+# Warn (not crash) in production when still at the default /admin/ path — crashing would break manage.py and cron.
+if not DEBUG and DJANGO_ADMIN_PATH == "admin/":
+    _settings_logger.warning(
+        "DJANGO_ADMIN_PATH is still the default 'admin/'. Set DJANGO_ADMIN_PATH in the "
+        "host env to a hard-to-guess prefix (see render.yaml)."
+    )
 
 # Origins trusted for CSRF (needed for the Django admin login over HTTPS on a
 # custom domain). Comma-separated, e.g. "https://api.join-social.com".
@@ -163,6 +177,7 @@ if _database_url:
             "PORT": _parsed.port or 5432,
             # Reuse connections across requests (Render Postgres).
             "CONN_MAX_AGE": 600,
+            "CONN_HEALTH_CHECKS": True,
         }
     }
     # Require SSL for remote databases (Render); skip for a local Postgres.
@@ -176,6 +191,20 @@ else:
         }
     }
 
+# Shared throttle history across gunicorn workers when Postgres is configured.
+if _database_url:
+    CACHES = {
+        "default": {
+            "BACKEND": "django.core.cache.backends.db.DatabaseCache",
+            "LOCATION": "django_cache",
+        }
+    }
+else:
+    CACHES = {
+        "default": {
+            "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+        }
+    }
 
 # Password validation
 # https://docs.djangoproject.com/en/4.2/ref/settings/#auth-password-validators
@@ -301,12 +330,13 @@ REST_FRAMEWORK = {
         'accounts.throttles.UserRateThrottle',
         'rest_framework.throttling.ScopedRateThrottle',
     ),
-    # Throttle history lives in the default cache (per-process LocMemCache),
-    # so with several gunicorn workers each worker counts separately.
+    # Throttle history lives in CACHES["default"] (DatabaseCache in production,
+    # LocMem locally) so limits are shared across gunicorn workers when possible.
     'DEFAULT_THROTTLE_RATES': {
         'anon': '60/min',
         'user': '300/min',
         'search': '30/min',
+        'match': '10/hour',
         # Per client IP (or per user when authenticated).
         'auth_signin': '10/min',
         'auth_email': '5/min',

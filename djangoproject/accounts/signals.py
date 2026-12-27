@@ -3,7 +3,7 @@ from django.dispatch import receiver
 from django.contrib.auth import get_user_model
 
 from .dates import today_for_person
-from .models import Account, Interaction, Notification, Connection
+from .models import Account, Interaction, Notification, Connection, recompute_last_contact_date
 
 User = get_user_model()
 
@@ -35,10 +35,10 @@ def check_no_contact_notification_after_interaction(sender, instance, created, *
     After an interaction is logged or edited, check if the NO_CONTACT
     notification should be removed (if the threshold is no longer met).
     
-    Interaction.save() recomputes each side's last_contact_date from the
-    interactions that person can see. Drop a no-contact alert once that date
-    is back under the threshold.
+    Recompute last_contact_date first (post_save runs before Interaction.save
+    returns). Drop a no-contact alert once that date is back under the threshold.
     """
+    recompute_last_contact_date(instance.actor_id, instance.target_id)
     # Check both directions (actor -> target and target -> actor)
     for person_a, person_b in ((instance.actor, instance.target), (instance.target, instance.actor)):
         # Get the connection

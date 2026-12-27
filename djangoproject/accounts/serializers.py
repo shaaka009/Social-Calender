@@ -2,6 +2,7 @@ import json
 from datetime import datetime, timedelta
 
 from django.contrib.auth.models import User
+from django.db import IntegrityError
 from django.db.models import Q
 from django.utils.datastructures import MultiValueDict
 from rest_framework import serializers
@@ -123,9 +124,10 @@ class PersonSerializer(serializers.ModelSerializer):
         data = super().to_representation(instance)
         visible = can_view_person_details(self.context, instance)
         if visible:
-            if instance.is_app_user and instance.contact_email is not None:
-                data["email"] = instance.contact_email
-            data["email"] = data.get("email") or ""
+            if instance.is_app_user:
+                data["email"] = instance.contact_email or ""
+            else:
+                data["email"] = data.get("email") or ""
         else:
             data.update({
                 "email": "",
@@ -239,7 +241,19 @@ class UserSearchSerializer(serializers.ModelSerializer):
 # -------------------------------------------------------------------
 
 
+def _get_or_create_tag(owner, name):
+    name = (name or "").strip()
+    if not name:
+        return None
+    try:
+        return Tag.objects.get_or_create(owner=owner, name=name)[0]
+    except IntegrityError:
+        return Tag.objects.get(owner=owner, name=name)
+
+
 class TagSerializer(serializers.ModelSerializer):
+    name = serializers.CharField(max_length=50)
+
     class Meta:
         model = Tag
         fields = ("id", "name", "color")
@@ -277,7 +291,9 @@ class ConnectionSerializer(serializers.ModelSerializer):
     )
     birthday = serializers.DateField(write_only=True, required=False, allow_null=True)
     notes = serializers.CharField(required=False, allow_blank=True)
-    tags = serializers.ListField(write_only=True, required=False, child=serializers.CharField())
+    tags = serializers.ListField(
+        write_only=True, required=False, child=serializers.CharField(max_length=50)
+    )
     nickname = serializers.CharField(required=False, allow_blank=True)
 
     # Read-only fields
@@ -311,8 +327,21 @@ class ConnectionSerializer(serializers.ModelSerializer):
         if attrs.get('birthday') == '':
             attrs['birthday'] = None
 
+        request = self.context.get("request")
+        try:
+            requester = request.user.account.person
+        except Exception:
+            requester = None
+
+        has_first = "first_name" in attrs
+        has_target = "target_person_id" in attrs
+        if self.instance is None and not has_first and not has_target:
+            raise serializers.ValidationError(
+                "Provide first_name for a manual contact or target_person_id for an app user."
+            )
+
         # For manual contacts, first_name is required
-        if 'first_name' in attrs:
+        if has_first:
             if not attrs['first_name'].strip():
                 raise serializers.ValidationError({'first_name': 'First name is required'})
             return attrs
@@ -325,11 +354,12 @@ class ConnectionSerializer(serializers.ModelSerializer):
             except Person.DoesNotExist:
                 raise serializers.ValidationError({'target_person_id': 'Person does not exist'})
 
-            request = self.context.get("request")
-            try:
-                requester = request.user.account.person
-            except Exception:
+            if requester is None:
                 raise serializers.ValidationError({'target_person_id': 'Unable to resolve your profile'})
+            if attrs["target_person_id"] == requester.id:
+                raise serializers.ValidationError(
+                    {"target_person_id": "You cannot connect to yourself."}
+                )
 
             if not target.is_app_user and getattr(target, "owner_id", None) != requester.id:
                 raise serializers.ValidationError(
@@ -361,16 +391,31 @@ class ConnectionSerializer(serializers.ModelSerializer):
             target_id = validated_data.pop("target_person_id")
             target_person = Person.objects.get(id=target_id)
 
-        # If the connection already exists, return it
+        nickname = validated_data.pop("nickname", "")
+        conn_defaults = {
+            "status": Connection.PENDING if target_person.is_app_user else Connection.ACCEPTED,
+            "organization": conn_org_override,
+            "nickname": nickname,
+        }
+        for key in ("notes", "no_contact_threshold"):
+            if key in validated_data:
+                conn_defaults[key] = validated_data.pop(key)
+        for key in (
+            "last_name",
+            "email",
+            "phone",
+            "extra_contacts",
+            "birthday",
+            "profile_picture",
+            "target_person_id",
+            "first_name",
+        ):
+            validated_data.pop(key, None)
+
         conn, created = Connection.objects.get_or_create(
             owner=owner_person,
             target=target_person,
-            defaults={
-                **validated_data,
-                "status": Connection.PENDING if target_person.is_app_user else Connection.ACCEPTED,
-                "organization": conn_org_override,
-                "nickname": validated_data.pop("nickname", ""),
-            },
+            defaults=conn_defaults,
         )
         # A declined row is the same pair. Re-adding must open it again.
         if not created and conn.status == Connection.DECLINED:
@@ -384,8 +429,14 @@ class ConnectionSerializer(serializers.ModelSerializer):
 
         # Handle tag assignments (only if the request included any)
         if tag_names:
-            tag_objs = [Tag.objects.get_or_create(owner=owner_person, name=n.strip())[0] for n in tag_names]
+            tag_objs = [
+                t for t in (_get_or_create_tag(owner_person, n) for n in tag_names) if t is not None
+            ]
             conn.tags.set(tag_objs)
+        if conn.status == Connection.ACCEPTED:
+            from .models import recompute_last_contact_date
+
+            recompute_last_contact_date(owner_person.id, target_person.id)
         return conn
 
     def update(self, instance, validated_data):
@@ -433,7 +484,9 @@ class ConnectionSerializer(serializers.ModelSerializer):
         if "tags" in validated_data:
             tag_names = validated_data.pop("tags")
             owner = instance.owner
-            tag_objs = [Tag.objects.get_or_create(owner=owner, name=name.strip())[0] for name in tag_names]
+            tag_objs = [
+                t for t in (_get_or_create_tag(owner, name) for name in tag_names) if t is not None
+            ]
             instance.tags.set(tag_objs)
 
         return super().update(instance, validated_data)
@@ -490,7 +543,7 @@ class ConnectionSerializer(serializers.ModelSerializer):
             "extra_contacts",
             "profile_picture",
         )
-        read_only_fields = ("id", "owner", "status", "is_mutual", "created_at")
+        read_only_fields = ("id", "owner", "status", "is_mutual", "created_at", "last_contact_date")
 
 
 # -------------------------------------------------------------------
@@ -590,7 +643,7 @@ class EventSerializer(serializers.ModelSerializer):
         required=False,
         allow_empty=True,
     )
-    title = serializers.CharField()
+    title = serializers.CharField(max_length=255)
     start_date = serializers.DateField()
     end_date = serializers.DateField(allow_null=True, required=False)
     display_title = serializers.CharField(source="title", read_only=True)
@@ -686,9 +739,9 @@ class EventSerializer(serializers.ModelSerializer):
         read_only_fields = ("id", "created_at", "updated_at", "tags", "people")
 
     def validate(self, attrs):
-        start = attrs.get("start_date") or getattr(self.instance, "start_date", None)
-        end = attrs.get("end_date", None)
-        if end and end < start:
+        start = attrs.get("start_date", getattr(self.instance, "start_date", None) if self.instance else None)
+        end = attrs.get("end_date", getattr(self.instance, "end_date", None) if self.instance else None)
+        if end and start and end < start:
             raise serializers.ValidationError({"end_date": "End date cannot be before start_date"})
         return super().validate(attrs)
 
@@ -829,6 +882,11 @@ class UserProfileSerializer(serializers.Serializer):
     email = serializers.EmailField(required=False, allow_blank=True, read_only=True)
     login_email = serializers.EmailField(required=False, allow_blank=True, read_only=True)
     contact_email = serializers.EmailField(required=False, allow_blank=True, allow_null=True)
+
+    def validate_contact_email(self, value):
+        if value is None:
+            return ""
+        return value
     phone = serializers.CharField(required=False, allow_blank=True)
     birthday = serializers.DateField(required=False, allow_null=True)
     organization = serializers.CharField(required=False, allow_blank=True)
@@ -875,7 +933,7 @@ class UserProfileSerializer(serializers.Serializer):
             "last_name": (user.last_name if user and user.last_name else person.last_name) or "",
             "email": (user.email if user else person.email) or "",
             "login_email": (user.email if user else person.email) or "",
-            "contact_email": person.contact_email if person.contact_email is not None else person.email,
+            "contact_email": (person.contact_email or "") if user else (person.contact_email or person.email or ""),
             "phone": person.phone or "",
             "organization": person.organization or "",
             "location": person.location or "",

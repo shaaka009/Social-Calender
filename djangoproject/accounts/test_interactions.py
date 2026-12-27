@@ -7,7 +7,7 @@ from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APITestCase
 
-from .models import Connection, Interaction
+from .models import Connection, Interaction, Notification
 from .test_main import create_user_with_person
 
 _MISSING = object()
@@ -311,3 +311,75 @@ class InteractionEditDeleteTests(APITestCase):
         self.assertEqual(resp.status_code, status.HTTP_204_NO_CONTENT)
         self.assertFalse(Interaction.objects.filter(id=interaction.id).exists())
         self.assert_last_contact(None)
+
+    def test_new_interaction_clears_no_contact_notification(self):
+        self.alice_to_bob.no_contact_threshold = 30
+        self.alice_to_bob.last_contact_date = self.days_ago(40)
+        self.alice_to_bob.save(update_fields=["no_contact_threshold", "last_contact_date"])
+        Notification.objects.create(
+            user=self.alice_user,
+            type=Notification.NO_CONTACT,
+            message="say hi",
+            person=self.bob,
+        )
+        self.client.force_authenticate(self.alice_user)
+        resp = self.client.post(
+            self.list_url,
+            {
+                "target_person_id": self.bob.id,
+                "date": self.today.isoformat(),
+                "type": Interaction.CALL,
+            },
+            format="json",
+        )
+        self.assertEqual(resp.status_code, status.HTTP_201_CREATED)
+        self.assertFalse(
+            Notification.objects.filter(
+                user=self.alice_user, type=Notification.NO_CONTACT, person=self.bob
+            ).exists()
+        )
+        self.alice_to_bob.refresh_from_db()
+        self.assertEqual(self.alice_to_bob.last_contact_date, self.today)
+
+    def test_reconnect_restores_last_contact_date(self):
+        self.log(self.alice, self.bob, 5)
+        self.client.force_authenticate(self.alice_user)
+        self.client.delete(reverse("connection-detail", args=[self.alice_to_bob.id]))
+        self.client.post(
+            reverse("connection-list"),
+            {"target_person_id": self.bob.id},
+            format="json",
+        )
+        pending = Connection.objects.get(owner=self.alice, target=self.bob)
+        self.client.force_authenticate(self.bob_user)
+        self.client.post(reverse("connection-accept", args=[pending.id]))
+        conn = Connection.objects.get(owner=self.alice, target=self.bob)
+        self.assertEqual(conn.last_contact_date, self.days_ago(5))
+
+    def test_patch_last_contact_date_is_read_only(self):
+        self.log(self.alice, self.bob, 3)
+        self.client.force_authenticate(self.alice_user)
+        self.alice_to_bob.refresh_from_db()
+        before = self.alice_to_bob.last_contact_date
+        self.client.patch(
+            reverse("connection-detail", args=[self.alice_to_bob.id]),
+            {"last_contact_date": "2000-01-01"},
+            format="json",
+        )
+        self.alice_to_bob.refresh_from_db()
+        self.assertEqual(self.alice_to_bob.last_contact_date, before)
+
+    def test_disconnect_hides_shared_interaction_from_other_person(self):
+        interaction = self.log(self.alice, self.bob, 1, notes="shared log", shared=True)
+        self.client.force_authenticate(self.alice_user)
+        self.client.delete(reverse("connection-detail", args=[self.alice_to_bob.id]))
+        self.client.force_authenticate(self.bob_user)
+        self.assertEqual(self.client.get(self.list_url).data, [])
+        self.assertEqual(
+            self.client.patch(
+                self.detail_url(interaction),
+                {"notes": "nope"},
+                format="json",
+            ).status_code,
+            status.HTTP_404_NOT_FOUND,
+        )

@@ -1,4 +1,4 @@
-from django.core.management.base import BaseCommand
+from django.core.management.base import BaseCommand, CommandError
 from django.contrib.auth import get_user_model
 from accounts.models import Person, Account
 from django.db import connection
@@ -11,6 +11,12 @@ class Command(BaseCommand):
     help = 'Resets the database, creates test users, and seeds sample data'
 
     def handle(self, *args, **options):
+        engine = settings.DATABASES["default"]["ENGINE"]
+        if engine != "django.db.backends.sqlite3":
+            raise CommandError(
+                f"Refusing to run: database engine is {engine}, not local SQLite."
+            )
+
         # 1. Delete the database file
         db_path = settings.DATABASES['default']['NAME']
         if os.path.exists(db_path):

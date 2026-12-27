@@ -260,6 +260,7 @@ Registered in `accounts/urls.py`:
 | `DELETE /api/account/delete/` | Full account teardown | |
 | ViewSet `/api/connections/` | CRUD + accept/decline-style flows | |
 | ViewSet `/api/users/search/` | Find app users to connect | 3+ chars; names or exact email; max 20; never returns emails |
+| `POST /api/users/match/` | Match address-book emails | Contact email, which starts as the sign-in email; 10/hour; list is not stored; never returns emails |
 | ViewSet `/api/interactions/` | Log / list interactions | |
 | ViewSet `/api/events/` | Event CRUD | |
 | ViewSet `/api/tags/` | Tag list/create/update/delete | |

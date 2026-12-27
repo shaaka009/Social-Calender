@@ -1,4 +1,3 @@
-import json
 import logging
 import secrets
 import string
@@ -8,6 +7,7 @@ from django.contrib.auth.tokens import default_token_generator
 from django.db import IntegrityError
 from django.db import models
 from django.db.models import Q
+from django.db.models.functions import Lower
 from django.db import transaction
 from django.core.mail import send_mail
 from django.contrib.auth.password_validation import validate_password
@@ -17,20 +17,17 @@ from django.utils.http import urlsafe_base64_encode, urlsafe_base64_decode
 from urllib.parse import urlencode
 from django.utils import timezone
 from django.conf import settings
-from django.http import JsonResponse
-from django.views.decorators.csrf import csrf_exempt
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.exceptions import PermissionDenied
 from rest_framework import status
 from rest_framework.decorators import action
-from rest_framework.generics import RetrieveUpdateAPIView
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken, OutstandingToken
 from rest_framework.decorators import authentication_classes, throttle_classes
-from rest_framework.exceptions import APIException, ParseError
+from rest_framework.exceptions import ParseError
 from collections.abc import Mapping
 from .throttles import (
     AuthCodeRateThrottle,
@@ -41,11 +38,9 @@ from .throttles import (
     SigninRateThrottle,
 )
 from datetime import timedelta
-from django.views.decorators.http import require_http_methods
-
 # New imports for DRF class-based view
 from rest_framework.views import APIView
-from rest_framework import viewsets, serializers, mixins
+from rest_framework import viewsets, mixins
 from .serializers import (
     DashboardSerializer,
     ConnectionSerializer,
@@ -55,7 +50,7 @@ from .serializers import (
     UserProfileSerializer,
     TagSerializer,
 )
-from .models import Connection, Interaction, Person, Account, Event, Tag
+from .models import Connection, Interaction, Person, Account, Event, Tag, recompute_last_contact_date
 from .birthday_events import build_virtual_birthday_events
 from .dates import today_for_request
 
@@ -214,18 +209,20 @@ def _send_password_reset_email(user, web_reset_url, app_reset_url=None):
 def get_or_create_person_for_user(user):
     """Get the Person object for a given User, creating one if it doesn't exist."""
     try:
-        account = Account.objects.get(user=user)
-        return account.person
+        return Account.objects.select_related("person").get(user=user).person
     except Account.DoesNotExist:
-        # Create a person and account for this user
-        person = Person.objects.create(
-            first_name=user.first_name,
-            last_name=user.last_name,
-            email=user.email,
-            contact_email=user.email,
-        )
-        Account.objects.create(user=user, person=person)
-        return person
+        try:
+            with transaction.atomic():
+                person = Person.objects.create(
+                    first_name=user.first_name,
+                    last_name=user.last_name,
+                    email=user.email,
+                    contact_email=user.email,
+                )
+                Account.objects.create(user=user, person=person)
+                return person
+        except IntegrityError:
+            return Account.objects.select_related("person").get(user=user).person
 
 # =========================================================================
 # AUTHENTICATION VIEWS (function based)
@@ -816,6 +813,65 @@ class UserSearchViewSet(viewsets.ReadOnlyModelViewSet):
         return Response(serializer.data)
 
 
+class UserMatchAPIView(APIView):
+    """Match address-book emails to app users.
+
+    Matches the contact email. New accounts start with that set to the
+    sign-in email, until the person changes it. The posted list is not stored.
+    """
+    permission_classes = [IsAuthenticated]
+    throttle_scope = "match"
+    MAX_EMAILS = 500
+
+    def post(self, request):
+        if not isinstance(request.data, Mapping):
+            return Response(
+                {"detail": "JSON object body required."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        raw = request.data.get("emails")
+        if not isinstance(raw, list):
+            return Response(
+                {"emails": ["Provide a list of emails."]},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if len(raw) > self.MAX_EMAILS:
+            return Response(
+                {"emails": [f"Send at most {self.MAX_EMAILS} emails."]},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        emails = []
+        seen = set()
+        for item in raw:
+            if not isinstance(item, str):
+                continue
+            email = item.strip().lower()
+            if "@" not in email or email in seen:
+                continue
+            seen.add(email)
+            emails.append(email)
+
+        if not emails:
+            return Response([])
+
+        User = get_user_model()
+        users = (
+            User.objects.filter(is_active=True, account__isnull=False)
+            .exclude(id=request.user.id)
+            .annotate(contact_email_lower=Lower("account__person__contact_email"))
+            .filter(contact_email_lower__in=emails)
+            .select_related("account__person")
+            .order_by(
+                "account__person__first_name",
+                "account__person__last_name",
+                "id",
+            )
+        )
+        serializer = UserSearchSerializer(users, many=True, context={"request": request})
+        return Response(serializer.data)
+
+
 # =========================================================================
 # VIEWSETS FOR MAIN MODELS
 # =========================================================================
@@ -846,65 +902,87 @@ class ConnectionViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=['post'])
     def accept(self, request, pk=None):
         """Accept a connection request."""
-        connection = self.get_object()
         user_person = get_or_create_person_for_user(request.user)
-        
-        if connection.target != user_person:
-            raise PermissionDenied("You can only accept requests sent to you")
-        if connection.status != Connection.PENDING:
-            return Response(
-                {"detail": "Connection is not in pending state"},
-                status=status.HTTP_400_BAD_REQUEST
+        with transaction.atomic():
+            connection = (
+                Connection.objects.select_for_update()
+                .filter(pk=pk, target=user_person, status=Connection.PENDING)
+                .first()
             )
+            if not connection:
+                return Response(
+                    {"detail": "Connection is not in pending state"},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
 
-        connection.status = Connection.ACCEPTED
-        connection.save()
-        
-        # Create reciprocal connection
-        Connection.objects.update_or_create(
-            owner=user_person,
-            target=connection.owner,
-            defaults={'status': Connection.ACCEPTED, 'no_contact_threshold': connection.no_contact_threshold}
-        )
-        
+            connection.status = Connection.ACCEPTED
+            connection.save(update_fields=["status"])
+
+            recip, created = Connection.objects.get_or_create(
+                owner=user_person,
+                target=connection.owner,
+                defaults={"status": Connection.ACCEPTED},
+            )
+            if not created and recip.status != Connection.ACCEPTED:
+                recip.status = Connection.ACCEPTED
+                recip.save(update_fields=["status"])
+
+        recompute_last_contact_date(connection.owner_id, connection.target_id)
         return Response({"detail": "Connection accepted"})
 
     @action(detail=True, methods=['post'])
     def decline(self, request, pk=None):
         """Decline a connection request."""
-        connection = self.get_object()
         user_person = get_or_create_person_for_user(request.user)
-        
-        if connection.target != user_person:
-            raise PermissionDenied("You can only decline requests sent to you")
-        if connection.status != Connection.PENDING:
-            return Response(
-                {"detail": "Connection is not in pending state"},
-                status=status.HTTP_400_BAD_REQUEST
+        with transaction.atomic():
+            connection = (
+                Connection.objects.select_for_update()
+                .filter(pk=pk, target=user_person, status=Connection.PENDING)
+                .first()
             )
+            if not connection:
+                return Response(
+                    {"detail": "Connection is not in pending state"},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
 
-        connection.status = Connection.DECLINED
-        connection.save()
+            connection.status = Connection.DECLINED
+            connection.save(update_fields=["status"])
         return Response({"detail": "Connection declined"})
 
     def destroy(self, request, *args, **kwargs):
         """Delete a connection and its reciprocal."""
         connection = self.get_object()
         user_person = get_or_create_person_for_user(request.user)
-        
-        # Only allow deletion if user is the owner
+
         if connection.owner != user_person:
             raise PermissionDenied("You can only delete connections you own")
-        
-        # Delete reciprocal connection if it exists
-        Connection.objects.filter(
-            owner=connection.target,
-            target=connection.owner
-        ).delete()
-        
-        # Delete the original connection
-        connection.delete()
-        
+
+        target_person = connection.target
+        delete_manual_person = (
+            not target_person.is_app_user and target_person.owner_id == user_person.id
+        )
+        pair = (user_person.id, connection.target_id)
+
+        with transaction.atomic():
+            Interaction.objects.filter(
+                actor=connection.owner, target=connection.target
+            ).update(shared=False)
+            Interaction.objects.filter(
+                actor=connection.target, target=connection.owner
+            ).update(shared=False)
+
+            Connection.objects.filter(
+                owner=connection.target, target=connection.owner
+            ).delete()
+
+            connection.delete()
+
+            if delete_manual_person:
+                target_person.delete()
+            else:
+                recompute_last_contact_date(pair[0], pair[1])
+
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
@@ -996,7 +1074,13 @@ class TagViewSet(mixins.ListModelMixin,
         name = serializer.validated_data.get("name")
         color = serializer.validated_data.get("color", "#cccccc")
 
-        tag, created = Tag.objects.get_or_create(owner=user_person, name=name, defaults={"color": color})
+        try:
+            tag, created = Tag.objects.get_or_create(
+                owner=user_person, name=name, defaults={"color": color}
+            )
+        except IntegrityError:
+            tag = Tag.objects.get(owner=user_person, name=name)
+            created = False
 
         # If tag existed but color changed, update it
         if not created and tag.color != color:
@@ -1021,57 +1105,16 @@ class UserProfileAPIView(APIView):
     serializer_class = UserProfileSerializer
     permission_classes = [IsAuthenticated]
 
-    def dispatch(self, request, *args, **kwargs):
-        if request.method == "PATCH":
-            # Before the body is parsed. No line in Render means the request
-            # never reached Django (Cloudflare or the Render proxy stopped it).
-            logger.info(
-                "profile update arrived content_type=%s content_length=%s cf_ray=%s",
-                request.META.get("CONTENT_TYPE"),
-                request.META.get("CONTENT_LENGTH"),
-                request.META.get("HTTP_CF_RAY"),
-            )
-        return super().dispatch(request, *args, **kwargs)
-
-    def handle_exception(self, exc):
-        request = getattr(self, "request", None)
-        if request is not None and request.method == "PATCH":
-            user_id = getattr(getattr(request, "user", None), "pk", None)
-            if isinstance(exc, APIException):
-                logger.warning(
-                    "profile update rejected user_id=%s status=%s detail=%s",
-                    user_id,
-                    exc.status_code,
-                    exc.detail,
-                )
-            else:
-                logger.exception("profile update crashed user_id=%s", user_id)
-        return super().handle_exception(exc)
-
     def get(self, request):
         person = get_or_create_person_for_user(request.user)
         serializer = self.serializer_class(person, context={'request': request})
         return Response(serializer.data)
 
     def patch(self, request):
-        upload = request.FILES.get("profile_picture")
-        logger.info(
-            "profile update file user_id=%s present=%s name=%s bytes=%s content_type=%s",
-            request.user.pk,
-            upload is not None,
-            getattr(upload, "name", None),
-            getattr(upload, "size", None),
-            getattr(upload, "content_type", None),
-        )
         person = get_or_create_person_for_user(request.user)
         serializer = self.serializer_class(person, data=request.data, partial=True, context={'request': request})
         serializer.is_valid(raise_exception=True)
         serializer.save()
-        logger.info(
-            "profile update saved user_id=%s stored_picture=%s",
-            request.user.pk,
-            bool(person.profile_picture),
-        )
         return Response(serializer.data)
 
 

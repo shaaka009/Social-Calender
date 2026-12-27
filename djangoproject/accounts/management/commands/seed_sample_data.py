@@ -1,6 +1,7 @@
 from datetime import date, timedelta, datetime
 from django.contrib.auth import get_user_model
-from django.core.management.base import BaseCommand
+from django.conf import settings
+from django.core.management.base import BaseCommand, CommandError
 from accounts.models import Event, Notification, Person, Connection, Account, Interaction
 
 
@@ -11,6 +12,12 @@ class Command(BaseCommand):
     """
 
     def handle(self, *args, **options):
+        engine = settings.DATABASES["default"]["ENGINE"]
+        if engine != "django.db.backends.sqlite3":
+            raise CommandError(
+                f"Refusing to run: database engine is {engine}, not local SQLite."
+            )
+
         User = get_user_model()
         today = date.today()
 

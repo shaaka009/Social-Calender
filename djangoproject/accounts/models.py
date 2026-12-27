@@ -399,11 +399,6 @@ class Interaction(models.Model):
     def __str__(self):
         return f"{self.get_type_display()} {self.actor} → {self.target} on {self.date}"
 
-    def save(self, *args, **kwargs):
-        super().save(*args, **kwargs)
-        recompute_last_contact_date(self.actor_id, self.target_id)
-
-
 def _latest_visible_interaction_date(owner_id, other_id):
     """Newest interaction `owner` can see with `other`.
 

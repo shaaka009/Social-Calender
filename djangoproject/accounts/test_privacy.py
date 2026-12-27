@@ -313,6 +313,47 @@ class UserSearchPrivacyTests(PrivacyTestBase):
         self.assertEqual(names, [r["person_id"] for r in self.search("zed")])
 
 
+class UserMatchPrivacyTests(PrivacyTestBase):
+    def setUp(self):
+        super().setUp()
+        self.url = reverse("user-match")
+        self.auth(self.alice_user)
+
+    def match(self, emails):
+        return self.client.post(self.url, {"emails": emails}, format="json")
+
+    def test_matches_contact_email_not_login_email(self):
+        resp = self.match(["BOB.PUBLIC@example.com", "bob@example.com"])
+        self.assertEqual(resp.status_code, status.HTTP_200_OK)
+        self.assertEqual([r["person_id"] for r in resp.data], [self.bob.id])
+        self.assertNotIn("email", resp.data[0])
+        self.assertNotIn("bob@example.com", str(resp.data))
+        self.assertNotIn("bob.public@example.com", str(resp.data))
+
+    def test_blank_contact_email_is_not_found_by_login_email(self):
+        self.bob.contact_email = ""
+        self.bob.save(update_fields=["contact_email"])
+        resp = self.match(["bob@example.com", "bob.public@example.com"])
+        self.assertEqual(resp.data, [])
+
+    def test_self_and_inactive_excluded(self):
+        self.bob_user.is_active = False
+        self.bob_user.save()
+        resp = self.match(["alice.public@example.com", "bob.public@example.com"])
+        self.assertEqual(resp.data, [])
+
+    def test_rejects_non_list_and_oversized_payloads(self):
+        bad = self.client.post(self.url, {"emails": "bob.public@example.com"}, format="json")
+        self.assertEqual(bad.status_code, status.HTTP_400_BAD_REQUEST)
+        too_many = self.match([f"n{i}@example.com" for i in range(501)])
+        self.assertEqual(too_many.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_requires_auth(self):
+        self.client.credentials()
+        resp = self.match(["bob.public@example.com"])
+        self.assertEqual(resp.status_code, status.HTTP_401_UNAUTHORIZED)
+
+
 class InteractionPrivacyTests(PrivacyTestBase):
     def setUp(self):
         super().setUp()
@@ -363,20 +404,14 @@ class UploadLimitTests(PrivacyTestBase):
 
     def test_profile_rejects_oversized_picture(self):
         self.auth(self.alice_user)
-        with self.assertLogs("accounts.views", level="INFO") as logs:
-            resp = self.client.patch(
-                reverse("user_profile"), {"profile_picture": self.oversized_image()}, format="multipart"
-            )
+        resp = self.client.patch(
+            reverse("user_profile"), {"profile_picture": self.oversized_image()}, format="multipart"
+        )
         self.assertEqual(resp.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn("profile_picture", resp.data)
         self.assertIn("10 MB", str(resp.data["profile_picture"]))
         self.alice.refresh_from_db()
         self.assertFalse(self.alice.profile_picture)
-        recorded = "\n".join(logs.output)
-        self.assertIn("profile update arrived", recorded)
-        self.assertIn("profile update file", recorded)
-        self.assertIn("profile update rejected", recorded)
-        self.assertIn("10 MB", recorded)
 
     def test_profile_multipart_upload_with_extra_contacts(self):
         self.auth(self.alice_user)
