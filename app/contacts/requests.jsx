@@ -110,6 +110,7 @@ const ContactRequestsScreen = () => {
       await apiFetch(`${ENDPOINTS.CONNECTIONS}${contactId}/`, { method: 'DELETE' });
       queryClient.invalidateQueries({ queryKey: ['connections'] });
       queryClient.invalidateQueries({ queryKey: ['userSearch'] });
+      queryClient.invalidateQueries({ queryKey: ['contactSuggestions'] });
     } catch (err) {
       Alert.alert('Error', err.message || 'Failed to cancel request');
     }

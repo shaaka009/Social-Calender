@@ -97,6 +97,7 @@ export const ENDPOINTS = {
   DASHBOARD: `${API_BASE_URL}/api/dashboard/`,
   CONNECTIONS: `${API_BASE_URL}/api/connections/`,
   USER_SEARCH: `${API_BASE_URL}/api/users/search/`,
+  USER_MATCH: `${API_BASE_URL}/api/users/match/`,
   INTERACTIONS: `${API_BASE_URL}/api/interactions/`,
   EVENTS: `${API_BASE_URL}/api/events/`,
   EVENT_DETAIL: (id) => `${API_BASE_URL}/api/events/${id}/`,
@@ -243,9 +244,26 @@ export const apiFetch = async (url, options = {}, _retried = false) => {
     }
 
     if (!response.ok) {
+      let fieldMessage = null;
+      if (data && typeof data === 'object' && !Array.isArray(data)) {
+        for (const value of Object.values(data)) {
+          if (typeof value === 'string' && value) {
+            fieldMessage = value;
+            break;
+          }
+          if (Array.isArray(value) && value.length) {
+            const first = value.find((item) => typeof item === 'string' && item);
+            if (first) {
+              fieldMessage = first;
+              break;
+            }
+          }
+        }
+      }
       const message =
         data?.message ||
         data?.detail ||
+        fieldMessage ||
         (response.status >= 500
           ? 'Something went wrong on our end. Please try again.'
           : 'Request failed. Please try again.');

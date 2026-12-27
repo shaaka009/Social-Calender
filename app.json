@@ -16,7 +16,6 @@
       "buildNumber": "1",
       "infoPlist": {
         "LSApplicationQueriesSchemes": [
-          "socialcalendar",
           "socialcalendar"
         ],
         "NSPhotoLibraryUsageDescription": "Social Calendar needs access to your photo library to set a profile picture.",
@@ -53,7 +52,8 @@
         "android.permission.READ_EXTERNAL_STORAGE",
         "android.permission.WRITE_EXTERNAL_STORAGE",
         "android.permission.CAMERA",
-        "android.permission.RECORD_AUDIO"
+        "android.permission.RECORD_AUDIO",
+        "android.permission.WRITE_CONTACTS"
       ]
     },
     "web": {
@@ -80,6 +80,12 @@
           "locationWhenInUsePermission": "Social Calendar shows the cities you type for your profile and contacts on a map. It does not track your location.",
           "locationAlwaysPermission": false,
           "locationAlwaysAndWhenInUsePermission": false
+        }
+      ],
+      [
+        "expo-contacts",
+        {
+          "contactsPermission": "Social Calendar uses emails from your contacts to suggest people who already have an account."
         }
       ]
     ],

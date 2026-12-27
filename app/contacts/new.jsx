@@ -2,7 +2,7 @@ import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-quer
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Toast from 'react-native-root-toast';
 import { contactPayloadFrom, contactRowsFrom } from '../../components/ContactMethodsEditor';
 import CustomButton from '../../components/CustomButton';
@@ -16,6 +16,7 @@ import { screenPadding, spacing, useTheme } from '../../constants/theme';
 import { ENDPOINTS, apiFetch } from '../../helpers/api';
 import { appendLocalImage } from '../../helpers/localImage';
 import { getPersonAvatarColors, getPersonInitials } from '../../helpers/avatar';
+import { getContactPermission, readContactEmails, requestContactPermission } from '../../helpers/phoneContacts';
 import useDiscardGuard from '../../helpers/useDiscardGuard';
 import { useOneShot, useSubmitGuard } from '../../helpers/useSubmitGuard';
 
@@ -84,6 +85,43 @@ const AddContactScreen = () => {
   });
 
   const [sentPersonIds, setSentPersonIds] = useState(() => new Set());
+  const [contactAccess, setContactAccess] = useState(Platform.OS === 'web' ? 'unavailable' : 'unknown');
+
+  useEffect(() => {
+    if (Platform.OS === 'web') return undefined;
+    let cancelled = false;
+    getContactPermission()
+      .then((permission) => {
+        if (!cancelled) setContactAccess(permission.granted ? 'granted' : 'prompt');
+      })
+      .catch(() => {
+        if (!cancelled) setContactAccess('prompt');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const {
+    data: contactSuggestions = [],
+    isLoading: isMatchingContacts,
+    isError: isMatchError,
+    refetch: refetchMatches,
+  } = useQuery({
+    queryKey: ['contactSuggestions'],
+    enabled: contactAccess === 'granted',
+    staleTime: Infinity,
+    refetchOnWindowFocus: false,
+    retry: false,
+    queryFn: async () => {
+      const emails = await readContactEmails();
+      if (!emails.length) return [];
+      return apiFetch(ENDPOINTS.USER_MATCH, {
+        method: 'POST',
+        body: JSON.stringify({ emails }),
+      });
+    },
+  });
   const [form, setForm] = useState(EMPTY_FORM);
   const [contactRows, setContactRows] = useState(() => contactRowsFrom('', []));
   const [selectedTags, setSelectedTags] = useState([]);
@@ -127,11 +165,12 @@ const AddContactScreen = () => {
       });
       queryClient.invalidateQueries({ queryKey: ['connections'] });
       queryClient.invalidateQueries({ queryKey: ['userSearch'] });
+      queryClient.invalidateQueries({ queryKey: ['contactSuggestions'] });
       showSuccessToast('Request sent', theme);
     } catch (err) {
       Alert.alert(
         'Error',
-        typeof err.data === 'object'
+        err.data && typeof err.data === 'object'
           ? Object.values(err.data).flat().join('\n')
           : err.message || 'Failed to add contact'
       );
@@ -156,10 +195,18 @@ const AddContactScreen = () => {
       if (hasLocalImage) {
         const fd = new FormData();
         Object.entries(payload).forEach(([key, value]) => {
-          if (value === undefined || value === null) return;
           if (key === 'profile_picture') return;
+          if (key === 'birthday' && (value === null || value === undefined)) {
+            fd.append(key, '');
+            return;
+          }
+          if (value === undefined || value === null) return;
           if (key === 'tags' && Array.isArray(value)) {
-            value.forEach(tag => fd.append('tags', tag));
+            if (value.length) {
+              value.forEach(tag => fd.append('tags', tag));
+            } else {
+              fd.append('tags', JSON.stringify([]));
+            }
             return;
           }
           if (typeof value === 'object') {
@@ -195,14 +242,134 @@ const AddContactScreen = () => {
     }
   });
 
-  const renderSearchResults = () => {
-    if (searchQuery.trim().length < MIN_SEARCH_LENGTH) {
+  const renderUserCard = (user) => {
+    const serverStatus = user.connection_status?.status;
+    const status = sentPersonIds.has(Number(user.person_id)) && serverStatus !== 'accepted'
+      ? 'pending'
+      : serverStatus;
+    const name = `${user.first_name || ''} ${user.last_name || ''}`.trim();
+    const avatarColors = getPersonAvatarColors(user);
+    return (
+      <View key={user.id} style={styles.userCard}>
+        <View style={styles.userIdentity}>
+          {user.profile_picture_url ? (
+            <Image
+              source={{ uri: user.profile_picture_url }}
+              style={styles.avatar}
+              contentFit="cover"
+              accessibilityElementsHidden
+              importantForAccessibility="no-hide-descendants"
+            />
+          ) : (
+            <View
+              style={[styles.avatar, { backgroundColor: avatarColors.bg }]}
+              accessibilityElementsHidden
+              importantForAccessibility="no-hide-descendants"
+            >
+              <Text style={[styles.avatarText, { color: avatarColors.fg }]} maxFontSizeMultiplier={1.3}>
+                {getPersonInitials(user)}
+              </Text>
+            </View>
+          )}
+          <Text style={styles.userName} numberOfLines={1}>{name}</Text>
+        </View>
+
+        {(status === 'none' || status === 'declined') && (
+          <CustomButton
+            title="Add"
+            icon="person-add-outline"
+            onPress={() => handleAddContact(user.person_id)}
+            disabled={isSubmitting}
+            style={styles.addButton}
+          />
+        )}
+        {status === 'pending' && <Text style={styles.statusText}>Request sent</Text>}
+        {status === 'accepted' && <Text style={styles.statusText}>Already a contact</Text>}
+      </View>
+    );
+  };
+
+  const handleFindFromContacts = async () => {
+    try {
+      const permission = await requestContactPermission();
+      setContactAccess(permission.granted ? 'granted' : 'denied');
+    } catch {
+      setContactAccess('denied');
+    }
+  };
+
+  const renderContactSuggestions = () => {
+    if (contactAccess === 'unavailable' || contactAccess === 'unknown') {
       return (
         <EmptyState
           icon="search-outline"
           message="Type at least 3 characters of a name, or their exact contact email."
         />
       );
+    }
+
+    if (contactAccess === 'prompt') {
+      return (
+        <EmptyState
+          icon="people-outline"
+          title="Find people you know"
+          message="Allow contacts access to see who from your address book is already on Social Calendar."
+          actionLabel="Find from contacts"
+          onAction={handleFindFromContacts}
+        />
+      );
+    }
+
+    if (contactAccess === 'denied') {
+      return (
+        <EmptyState
+          icon="search-outline"
+          message="Type at least 3 characters of a name, or their exact contact email. Contacts access is off, so suggestions from your address book are unavailable."
+        />
+      );
+    }
+
+    if (isMatchingContacts) {
+      return (
+        <View style={styles.loading}>
+          <ActivityIndicator color={theme.colors.primaryDark} accessibilityLabel="Matching contacts" />
+        </View>
+      );
+    }
+
+    if (isMatchError) {
+      return (
+        <EmptyState
+          icon="cloud-offline-outline"
+          title="Couldn't match contacts right now"
+          actionLabel="Try again"
+          actionVariant="outline"
+          onAction={() => refetchMatches()}
+        />
+      );
+    }
+
+    if (contactSuggestions.length === 0) {
+      return (
+        <EmptyState
+          icon="person-outline"
+          title="No matches in your contacts"
+          message="Type at least 3 characters of a name, or their exact contact email."
+        />
+      );
+    }
+
+    return (
+      <>
+        <Text style={styles.sectionLabel}>From your contacts</Text>
+        {contactSuggestions.map(renderUserCard)}
+      </>
+    );
+  };
+
+  const renderSearchResults = () => {
+    if (searchQuery.trim().length < MIN_SEARCH_LENGTH) {
+      return renderContactSuggestions();
     }
 
     const resultsAreStale = searchQuery.trim() !== normalizedSearchQuery || isShowingPreviousResults;
@@ -239,52 +406,7 @@ const AddContactScreen = () => {
       );
     }
 
-    return searchResults.map(user => {
-      const serverStatus = user.connection_status?.status;
-      const status = sentPersonIds.has(Number(user.person_id)) && serverStatus !== 'accepted'
-        ? 'pending'
-        : serverStatus;
-      const name = `${user.first_name || ''} ${user.last_name || ''}`.trim();
-      const avatarColors = getPersonAvatarColors(user);
-      return (
-        <View key={user.id} style={styles.userCard}>
-          <View style={styles.userIdentity}>
-            {user.profile_picture_url ? (
-              <Image
-                source={{ uri: user.profile_picture_url }}
-                style={styles.avatar}
-                contentFit="cover"
-                accessibilityElementsHidden
-                importantForAccessibility="no-hide-descendants"
-              />
-            ) : (
-              <View
-                style={[styles.avatar, { backgroundColor: avatarColors.bg }]}
-                accessibilityElementsHidden
-                importantForAccessibility="no-hide-descendants"
-              >
-                <Text style={[styles.avatarText, { color: avatarColors.fg }]} maxFontSizeMultiplier={1.3}>
-                  {getPersonInitials(user)}
-                </Text>
-              </View>
-            )}
-            <Text style={styles.userName} numberOfLines={1}>{name}</Text>
-          </View>
-
-          {(status === 'none' || status === 'declined') && (
-            <CustomButton
-              title="Add"
-              icon="person-add-outline"
-              onPress={() => handleAddContact(user.person_id)}
-              disabled={isSubmitting}
-              style={styles.addButton}
-            />
-          )}
-          {status === 'pending' && <Text style={styles.statusText}>Request sent</Text>}
-          {status === 'accepted' && <Text style={styles.statusText}>Already a contact</Text>}
-        </View>
-      );
-    });
+    return searchResults.map(renderUserCard);
   };
 
   return (
@@ -401,6 +523,10 @@ const createStyles = (theme) => StyleSheet.create({
   },
   searchResults: {
     gap: spacing.md,
+  },
+  sectionLabel: {
+    ...theme.typography.label,
+    color: theme.colors.textLight,
   },
   loading: {
     paddingVertical: spacing.xxxl,
