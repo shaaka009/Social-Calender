@@ -5,7 +5,16 @@ const expoConfig = require('eslint-config-expo/flat');
 module.exports = defineConfig([
   expoConfig,
   {
-    ignores: ['dist/*'],
+    ignores: [
+      'dist/**',
+      'backendVenv/**',
+      'djangoproject/staticfiles/**',
+      'staticfiles/**',
+      '.npm-cache-eas/**',
+      'ops-console/**',
+      'website/**',
+      'node_modules/**',
+    ],
   },
   {
     rules: {

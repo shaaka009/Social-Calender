@@ -32,8 +32,9 @@ Rules apply in file order and matching rules combine (duplicate values are comma
 
 ## Apple App Site Association
 
-`/.well-known/apple-app-site-association` still has placeholder `TEAMID`.
-Replace before Universal Links will verify (after Apple Developer account).
+`/.well-known/apple-app-site-association` uses `P6R3GJTPJM.com.joinsocial.calendar`
+(Apple Team ID + iOS bundle identifier `com.joinsocial.calendar`). Update the
+`appID` if either value changes.
 
 ## Local preview
 

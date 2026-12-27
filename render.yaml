@@ -37,8 +37,9 @@ services:
       # API domain, e.g. "api.join-social.com,social-calendar-api.onrender.com"
       - key: DJANGO_ALLOWED_HOSTS
         sync: false
-      # URL prefix for the Django admin. Defaults to "admin/" if unset; set a
-      # hard-to-guess value in production, e.g. "manage-<random>/".
+      # URL prefix for the Django admin. REQUIRED in production: if unset, Django
+      # still serves /admin/ and logs a startup warning. Set a hard-to-guess
+      # value here, e.g. "manage-<random>/".
       - key: DJANGO_ADMIN_PATH
         sync: false
       # e.g. "https://join-social.com"
@@ -94,7 +95,7 @@ services:
     runtime: python
     plan: starter
     schedule: "15 * * * *"
-    buildCommand: "./build.sh"
+    buildCommand: pip install -r requirements.txt
     startCommand: "cd djangoproject && python manage.py generate_no_contact_notifications"
     envVars:
       - key: PYTHON_VERSION
@@ -110,3 +111,35 @@ services:
           envVarKey: DJANGO_SECRET_KEY
       - key: DJANGO_DEBUG
         value: "False"
+      - key: FRONTEND_BASE_URL
+        fromService:
+          name: social-calendar-api
+          type: web
+          envVarKey: FRONTEND_BASE_URL
+
+  - type: cron
+    name: social-calendar-flush-tokens
+    runtime: python
+    plan: starter
+    schedule: "20 4 * * *"
+    buildCommand: pip install -r requirements.txt
+    startCommand: "cd djangoproject && python manage.py flushexpiredtokens"
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.4"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: social-calendar-db
+          property: connectionString
+      - key: DJANGO_SECRET_KEY
+        fromService:
+          name: social-calendar-api
+          type: web
+          envVarKey: DJANGO_SECRET_KEY
+      - key: DJANGO_DEBUG
+        value: "False"
+      - key: FRONTEND_BASE_URL
+        fromService:
+          name: social-calendar-api
+          type: web
+          envVarKey: FRONTEND_BASE_URL
