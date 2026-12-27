@@ -18,7 +18,8 @@ import { ENDPOINTS, apiFetch } from '../../../helpers/api';
 import { getPersonAvatarColors, getPersonInitials } from '../../../helpers/avatar';
 import { LOCATION_MAP_SPAN, locationMapQuery } from '../../../helpers/cities';
 import { readableTextOn } from '../../../helpers/color';
-import { daysSinceLocal, formatDate } from '../../../helpers/common';
+import { daysSinceLocal, formatDate, formatPhone, isPhoneContactType } from '../../../helpers/common';
+import { contactHref } from '../../../helpers/contactMethods';
 import { confirmDestructive } from '../../../helpers/confirm';
 import { canShowMap } from '../../../helpers/maps';
 import useConnection from '../../../helpers/useConnection';
@@ -98,20 +99,22 @@ const ContactProfileScreen = () => {
         value: contact.nickname ? `${legal} (${contact.nickname})` : legal || '—',
       },
       { id: 'org', label: 'Organization', value: contact.effective_organization || p.organization },
-      { id: 'email', label: 'Email', value: p.email, url: p.email ? `mailto:${p.email}` : null },
+      { id: 'email', label: 'Email', value: p.email, url: contactHref('Email', p.email) },
       {
         id: 'phone',
         label: 'Phone',
-        value: p.phone,
-        url: p.phone ? `tel:${p.phone.replace(/[^\d+]/g, '')}` : null,
+        value: formatPhone(p.phone),
+        url: contactHref('Phone', p.phone),
       },
     ];
     if (Array.isArray(p.extra_contacts)) {
       p.extra_contacts.forEach((c, idx) => {
+        const value = isPhoneContactType(c?.type) ? formatPhone(c?.value) : (c?.value || '');
         rows.push({
           id: `extra_${idx}`,
           label: c?.type || 'Other Contact',
-          value: c?.value || '',
+          value,
+          url: contactHref(c?.type, c?.value),
         });
       });
     }
@@ -259,6 +262,7 @@ const ContactProfileScreen = () => {
         <View style={styles.profileHeaderRow}>
           {person.profile_picture_url ? (
             <Image
+              key={person.profile_picture_url}
               source={{ uri: person.profile_picture_url }}
               style={styles.avatar}
               contentFit="cover"

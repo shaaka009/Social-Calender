@@ -108,7 +108,8 @@ const EventForm = ({ form, setForm, extraPeople }) => {
       .start(() => setTypeSheetVisible(false));
   };
 
-  const selectedTypeLabel = EVENT_TYPES.find((t) => t.value === form.type)?.label;
+  const selectedType = EVENT_TYPES.find((t) => t.value === form.type);
+  const selectedTypeLabel = selectedType?.label;
 
   return (
     <>
@@ -137,7 +138,12 @@ const EventForm = ({ form, setForm, extraPeople }) => {
             accessibilityLabel={`Event type, ${selectedTypeLabel || 'not set'}`}
             accessibilityHint="Opens the list of event types"
           >
-            <Text style={styles.selectorText}>{selectedTypeLabel}</Text>
+            <View style={styles.selectorValue}>
+              {selectedType?.icon ? (
+                <Ionicons name={selectedType.icon} size={20} color={theme.colors.text} />
+              ) : null}
+              <Text style={styles.selectorText}>{selectedTypeLabel}</Text>
+            </View>
             <Ionicons name="chevron-down" size={20} color={theme.colors.textLight} />
           </Pressable>
 
@@ -337,6 +343,12 @@ const createStyles = (theme) => StyleSheet.create({
     borderRadius: theme.radius.sm,
     backgroundColor: theme.colors.backgroundSecondary,
     marginBottom: spacing.md,
+  },
+  selectorValue: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    flexShrink: 1,
   },
   selectorText: {
     ...theme.typography.body,

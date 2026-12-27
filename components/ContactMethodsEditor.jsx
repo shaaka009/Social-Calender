@@ -1,29 +1,29 @@
 import { Ionicons } from "@expo/vector-icons";
-import React, { useMemo } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { spacing, useTheme } from "../constants/theme";
 import IconButton from "./IconButton";
 import { textInputKeyboardProps } from "./KeyboardDoneAccessory";
+import { formatPhone, isPhoneContactType } from "../helpers/common";
+import {
+  canonicalContactType,
+  keyboardForContactType,
+  matchContactTypes,
+  placeholderForContactType,
+  resolveContactType,
+} from "../helpers/contactMethods";
 
 let nextRowKey = 0;
 const newRowKey = () => `row-${nextRowKey++}`;
 
-const keyboardFor = (type) => {
-  const t = (type || "").trim().toLowerCase();
-  if (t === "phone" || t === "mobile" || t === "work phone") return "phone-pad";
-  if (t.includes("email")) return "email-address";
-  if (t === "website" || t === "url") return "url";
-  return "default";
-};
-
 /** Rows for the editor from a person's `phone` + `extra_contacts`. */
 export function contactRowsFrom(phone, extraContacts) {
   return [
-    { _key: newRowKey(), type: "Phone", value: phone || "" },
+    { _key: newRowKey(), type: "Phone", value: formatPhone(phone) },
     ...(Array.isArray(extraContacts) ? extraContacts : []).map((c) => ({
       _key: newRowKey(),
       type: c?.type || "",
-      value: c?.value || "",
+      value: isPhoneContactType(c?.type) ? formatPhone(c?.value) : (c?.value || ""),
     })),
   ];
 }
@@ -37,11 +37,11 @@ export function contactPayloadFrom(rows) {
   let phone = "";
   const extra = [];
   rows.forEach(({ type, value }) => {
-    const t = (type || "").trim();
+    const t = canonicalContactType(type);
     const v = (value || "").trim();
     if (!v) return;
-    if (!phone && t.toLowerCase() === "phone") phone = v;
-    else extra.push({ type: t || "Other", value: v });
+    if (!phone && t.toLowerCase() === "phone") phone = formatPhone(v);
+    else extra.push({ type: t || "Other", value: isPhoneContactType(t) ? formatPhone(v) : v });
   });
   return { phone, extra_contacts: extra };
 }
@@ -55,9 +55,23 @@ export function contactPayloadFrom(rows) {
 const ContactMethodsEditor = ({ rows, onChange, fixedRows = [], addLabel = "Add contact method" }) => {
   const theme = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
+  const [focusedIndex, setFocusedIndex] = useState(null);
+  const blurTimer = useRef(null);
   const update = (index, patch) => onChange(rows.map((r, i) => (i === index ? { ...r, ...patch } : r)));
   const remove = (index) => onChange(rows.filter((_, i) => i !== index));
   const add = () => onChange([...rows, { _key: newRowKey(), type: "", value: "" }]);
+
+  useEffect(() => () => clearTimeout(blurTimer.current), []);
+
+  const openSuggestions = (index) => {
+    clearTimeout(blurTimer.current);
+    setFocusedIndex(index);
+  };
+
+  const closeSuggestionsSoon = () => {
+    clearTimeout(blurTimer.current);
+    blurTimer.current = setTimeout(() => setFocusedIndex(null), 200);
+  };
 
   return (
     <View style={styles.container}>
@@ -87,44 +101,73 @@ const ContactMethodsEditor = ({ rows, onChange, fixedRows = [], addLabel = "Add 
             autoCapitalize="none"
             accessibilityLabel={row.type}
             {...textInputKeyboardProps({
-              keyboardType: row.keyboardType || keyboardFor(row.type),
+              keyboardType: row.keyboardType || keyboardForContactType(row.type),
             })}
           />
           <View style={styles.removeSpacer} />
         </View>
       ))}
 
-      {rows.map((row, index) => (
-        <View key={row._key ?? index} style={styles.row}>
-          <TextInput
-            style={styles.typeInput}
-            value={row.type}
-            onChangeText={(text) => update(index, { type: text })}
-            placeholder="Type"
-            placeholderTextColor={theme.colors.placeholder}
-            autoCapitalize="words"
-            accessibilityLabel={`Contact method ${index + 1} type`}
-            {...textInputKeyboardProps()}
-          />
-          <TextInput
-            style={styles.valueInput}
-            value={row.value}
-            onChangeText={(text) => update(index, { value: text })}
-            placeholder={row.type ? `Enter ${row.type.toLowerCase()}` : "Enter info"}
-            placeholderTextColor={theme.colors.placeholder}
-            autoCapitalize={keyboardFor(row.type) === "default" ? "sentences" : "none"}
-            accessibilityLabel={row.type || `Contact method ${index + 1}`}
-            {...textInputKeyboardProps({ keyboardType: keyboardFor(row.type) })}
-          />
-          <IconButton
-            name="remove-circle-outline"
-            color={theme.colors.dangerText}
-            size={22}
-            onPress={() => remove(index)}
-            accessibilityLabel={`Remove ${row.type || "contact method"}`}
-          />
-        </View>
-      ))}
+      {rows.map((row, index) => {
+        const suggestions = focusedIndex === index ? matchContactTypes(row.type) : [];
+        const keyboardType = keyboardForContactType(row.type);
+        return (
+          <View key={row._key ?? index} style={styles.rowBlock}>
+            <View style={styles.row}>
+              <TextInput
+                style={styles.typeInput}
+                value={row.type}
+                onChangeText={(text) => update(index, { type: text })}
+                onFocus={() => openSuggestions(index)}
+                onBlur={closeSuggestionsSoon}
+                placeholder="Type"
+                placeholderTextColor={theme.colors.placeholder}
+                autoCapitalize="words"
+                autoCorrect={false}
+                accessibilityLabel={`Contact method ${index + 1} type`}
+                {...textInputKeyboardProps()}
+              />
+              <TextInput
+                style={styles.valueInput}
+                value={row.value}
+                onChangeText={(text) => update(index, { value: text })}
+                onFocus={() => setFocusedIndex(null)}
+                placeholder={placeholderForContactType(row.type)}
+                placeholderTextColor={theme.colors.placeholder}
+                autoCapitalize={keyboardType === "default" && !resolveContactType(row.type) ? "sentences" : "none"}
+                accessibilityLabel={row.type || `Contact method ${index + 1}`}
+                {...textInputKeyboardProps({ keyboardType })}
+              />
+              <IconButton
+                name="remove-circle-outline"
+                color={theme.colors.dangerText}
+                size={22}
+                onPress={() => remove(index)}
+                accessibilityLabel={`Remove ${row.type || "contact method"}`}
+              />
+            </View>
+            {suggestions.length > 0 ? (
+              <View style={styles.suggestions}>
+                {suggestions.map((label) => (
+                  <Pressable
+                    key={label}
+                    style={styles.suggestion}
+                    onPressIn={() => {
+                      clearTimeout(blurTimer.current);
+                      update(index, { type: label });
+                      setFocusedIndex(null);
+                    }}
+                    accessibilityRole="button"
+                    accessibilityLabel={label}
+                  >
+                    <Text style={styles.suggestionText}>{label}</Text>
+                  </Pressable>
+                ))}
+              </View>
+            ) : null}
+          </View>
+        );
+      })}
 
       <Pressable onPress={add} style={styles.addButton} accessibilityRole="button" hitSlop={4}>
         <Ionicons name="add-circle-outline" size={20} color={theme.colors.primaryDark} />
@@ -148,6 +191,9 @@ const createStyles = (theme) => {
   };
   return StyleSheet.create({
   container: {
+    gap: spacing.sm,
+  },
+  rowBlock: {
     gap: spacing.sm,
   },
   row: {
@@ -177,6 +223,25 @@ const createStyles = (theme) => {
   },
   removeSpacer: {
     width: theme.hitTarget,
+  },
+  suggestions: {
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    borderRadius: theme.radius.sm,
+    overflow: "hidden",
+    backgroundColor: theme.colors.elevated,
+  },
+  suggestion: {
+    minHeight: theme.hitTarget,
+    justifyContent: "center",
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.sm,
+    borderBottomWidth: 1,
+    borderBottomColor: theme.colors.border,
+  },
+  suggestionText: {
+    ...theme.typography.body,
+    color: theme.colors.text,
   },
   addButton: {
     flexDirection: "row",

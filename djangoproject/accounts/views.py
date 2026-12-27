@@ -50,9 +50,9 @@ from .serializers import (
     UserProfileSerializer,
     TagSerializer,
 )
-from .models import Connection, Interaction, Person, Account, Event, Tag, recompute_last_contact_date
+from .models import Connection, Interaction, Person, Account, Event, Tag, Notification, recompute_last_contact_date
 from .birthday_events import build_virtual_birthday_events
-from .dates import today_for_request
+from .dates import today_for_person, today_for_request
 
 from .forms import UserRegistrationForm
 
@@ -898,6 +898,19 @@ class ConnectionViewSet(viewsets.ModelViewSet):
         if serializer.instance.owner != user_person:
             raise PermissionDenied("You can only edit connections you own")
         serializer.save()
+        connection = serializer.instance
+        threshold = connection.no_contact_threshold
+        still_due = (
+            threshold is not None
+            and connection.last_contact_date is not None
+            and (today_for_person(user_person) - connection.last_contact_date).days >= threshold
+        )
+        if not still_due:
+            Notification.objects.filter(
+                user=self.request.user,
+                type=Notification.NO_CONTACT,
+                person_id=connection.target_id,
+            ).delete()
 
     @action(detail=True, methods=['post'])
     def accept(self, request, pk=None):

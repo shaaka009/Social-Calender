@@ -13,7 +13,7 @@ const AVATAR_SIZE = 112;
 
 /** True when `uri` is a freshly picked photo that needs uploading. */
 export const isLocalImage = (uri) =>
-  typeof uri === 'string' && (uri.startsWith('file://') || uri.startsWith('content://'));
+  typeof uri === 'string' && uri.length > 0 && !/^https?:\/\//i.test(uri);
 
 /**
  * Fields shared by the add / edit manual-contact screens. Each screen owns its

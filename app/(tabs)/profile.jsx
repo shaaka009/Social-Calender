@@ -4,7 +4,7 @@ import { Image } from "expo-image";
 import * as Location from "expo-location";
 import { useRouter } from "expo-router";
 import React, { useMemo } from "react";
-import { FlatList, Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, useWindowDimensions, View } from "react-native";
+import { FlatList, Linking, Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, useWindowDimensions, View } from "react-native";
 import CustomButton from "../../components/CustomButton";
 import LocationMap from "../../components/LocationMap";
 import IconButton from "../../components/IconButton";
@@ -16,7 +16,8 @@ import { screenPadding, spacing, TAG_PILL_HEIGHT, tagPill, useTheme } from "../.
 import { apiFetch, ENDPOINTS } from "../../helpers/api";
 import { getPersonAvatarColors, getPersonInitials } from "../../helpers/avatar";
 import { LOCATION_MAP_SPAN, locationMapQuery } from "../../helpers/cities";
-import { formatDate } from "../../helpers/common";
+import { formatDate, formatPhone, isPhoneContactType } from "../../helpers/common";
+import { contactHref } from "../../helpers/contactMethods";
 import { canShowMap } from "../../helpers/maps";
 import useContacts from "../../helpers/useContacts";
 import useDashboard from "../../helpers/useDashboard";
@@ -137,7 +138,7 @@ const ProfileScreen = () => {
   const contactInfoItems = React.useMemo(() => {
     const items = [
       { id: "contact_email", label: "Contact email", value: data?.contact_email || "-", isContactEmail: true },
-      { id: "phone", label: "Phone", value: data?.phone || "-" },
+      { id: "phone", label: "Phone", value: data?.phone ? formatPhone(data.phone) : "-" },
     ];
 
     if (Array.isArray(data?.extra_contacts)) {
@@ -145,7 +146,7 @@ const ProfileScreen = () => {
         items.push({
           id: `extra_${idx}`,
           label: c?.type || "Other Contact",
-          value: c?.value || "-",
+          value: c?.value ? (isPhoneContactType(c?.type) ? formatPhone(c.value) : c.value) : "-",
         });
       });
     }
@@ -156,7 +157,10 @@ const ProfileScreen = () => {
       value: data?.birthday ? formatDate(data.birthday, "long") || "-" : "-",
     });
 
-    return items;
+    return items.map((item) => ({
+      ...item,
+      url: item.value && item.value !== "-" ? contactHref(item.label, item.value) : null,
+    }));
   }, [data]);
 
   // Geocode the user's location string to coordinates
@@ -392,9 +396,21 @@ const ProfileScreen = () => {
                 ) : (
                   <Text style={styles.label}>{item.label}</Text>
                 )}
-                <Text style={styles.flatValue} numberOfLines={3} selectable>
-                  {item.value}
-                </Text>
+                {item.url ? (
+                  <Pressable
+                    onPress={() => Linking.openURL(item.url).catch(() => {})}
+                    accessibilityRole="link"
+                    accessibilityLabel={`${item.label}, ${item.value}`}
+                  >
+                    <Text style={[styles.flatValue, styles.linkValue]} numberOfLines={3}>
+                      {item.value}
+                    </Text>
+                  </Pressable>
+                ) : (
+                  <Text style={styles.flatValue} numberOfLines={3} selectable>
+                    {item.value}
+                  </Text>
+                )}
               </View>
             )}
           />
@@ -611,6 +627,9 @@ const createStyles = (theme) => StyleSheet.create({
     ...theme.typography.callout,
     color: theme.colors.text,
     fontWeight: "500",
+  },
+  linkValue: {
+    color: theme.colors.primaryDark,
   },
   contactEmailHeaderRow: {
     flexDirection: "row",

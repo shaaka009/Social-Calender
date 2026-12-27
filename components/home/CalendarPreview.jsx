@@ -96,7 +96,7 @@ const calendarThemeFor = (theme) => ({
     surface: theme.colors.background,
     todayBackground: theme.colors.primary,
     todayText: theme.colors.onPrimary,
-    selectedBackground: theme.colors.primaryLight,
+    selectedBackground: theme.colors.selectedDay,
     selectedText: theme.colors.textDark,
     eventBackground: theme.colors.primaryLight,
     eventText: theme.colors.text,

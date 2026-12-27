@@ -426,6 +426,32 @@ class UploadLimitTests(PrivacyTestBase):
         self.assertEqual(self.alice.extra_contacts, [{"type": "IG", "value": "@al"}])
         self.assertTrue(self.alice.profile_picture)
 
+    def test_manual_contact_multipart_replace_keeps_cleared_fields(self):
+        self.auth(self.alice_user)
+        created = self.client.post(
+            reverse("connection-list"),
+            {"first_name": "Pic", "birthday": "1990-01-02", "tags": ["Friends"]},
+            format="json",
+        )
+        self.assertEqual(created.status_code, status.HTTP_201_CREATED, created.data)
+        image = SimpleUploadedFile("next.png", make_png_bytes(), content_type="image/png")
+        resp = self.client.patch(
+            reverse("connection-detail", args=[created.data["id"]]),
+            {
+                "first_name": "Pic",
+                "birthday": "",
+                "tags": "[]",
+                "no_contact_threshold": "",
+                "profile_picture": image,
+            },
+            format="multipart",
+        )
+        self.assertEqual(resp.status_code, status.HTTP_200_OK, resp.data)
+        self.assertIsNone(resp.data["target"]["birthday"])
+        self.assertEqual(resp.data["tags"], [])
+        self.assertIsNone(resp.data["no_contact_threshold"])
+        self.assertIn("profile_pictures/", resp.data["target"]["profile_picture_url"])
+
     def test_manual_contact_rejects_oversized_picture(self):
         self.auth(self.alice_user)
         resp = self.client.post(

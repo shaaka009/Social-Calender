@@ -26,7 +26,8 @@ The screen is mostly neutral. The orchid is for the action, the link, the select
 | --- | --- | --- | --- |
 | Background | `#fefafe` | Page | — |
 | Surface | `#f6f2f6` | Cards, search fields, grouped rows | 1.07:1 against the page. The hairline does the separating. |
-| Brand container | `#f9def8` | Selected day, Week thumb, tinted banners | Labels on it use Ink. Brand text here is 4.49:1. |
+| Brand container | `#f9def8` | Week thumb, tinted banners, untagged event bars | Labels on it use Ink. Brand text here is 4.49:1. |
+| Selected day | `#d5cdd3` | Selected calendar day | Washed warm gray, so the orchid event bar stays visible. Ink on it is 11.7:1. |
 | Ink | `#181517` | Large titles, and labels on the brand container | 17.5:1 on background |
 | Text | `#353135` | Body | 12.4:1 on background |
 | Secondary | `#585358` | Supporting text, placeholders that are the only name of a field | 7.3:1 on background |
@@ -54,6 +55,7 @@ Dark mode is a second palette, not an inversion. The base is a dark warm gray, n
 | Brand fill | `#a43ba5` | Same buttons as light mode, white label | Label is 5.60:1. The fill is 3.48:1 on the page and 3.11:1 on a card, so the control clears 3:1. On elevated it is 2.70:1, so a brand button does not sit on a menu or popover. |
 | On brand | `#ffffff` | Same white label as light mode | 5.60:1 on the fill |
 | Brand text | `#dd9edc` | Links, active tab, icons on a dark surface | 9.3:1 on background, 8.3:1 on a card, 7.2:1 on elevated |
+| Selected day | `#3c353c` | Selected calendar day | Washed warm gray, close to the untagged event bar `#3d2440` but not the same fill. Text on it is 9.7:1. |
 
 `#a43ba5` as text on the dark page is 3.48:1. Dark-mode links and icons use `#dd9edc`. The button fill does not.
 

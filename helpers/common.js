@@ -55,6 +55,25 @@ export const formatDate = (value, style = "medium") => {
   return date.toLocaleDateString("en-US", options);
 };
 
+const PHONE_TYPE = /phone|mobile|cell/i;
+
+/** True when a contact-method label is a phone number field. */
+export const isPhoneContactType = (type) => PHONE_TYPE.test(String(type || ""));
+
+/**
+ * US-style display: (555) 123-4567. Leaves anything that is not 10 digits,
+ * or 11 digits starting with 1, unchanged.
+ */
+export const formatPhone = (value) => {
+  const raw = String(value || "").trim();
+  if (!raw) return "";
+  const digits = raw.replace(/\D/g, "");
+  const national = digits.length === 11 && digits.startsWith("1") ? digits.slice(1) : digits;
+  if (national.length !== 10) return raw;
+  const formatted = `(${national.slice(0, 3)}) ${national.slice(3, 6)}-${national.slice(6)}`;
+  return digits.length === 11 && raw.startsWith("+") ? `+1 ${formatted}` : formatted;
+};
+
 /** Safely parse a fetch Response body as JSON (handles empty/HTML error pages). */
 export async function parseJsonResponse(response) {
   const text = await response.text();

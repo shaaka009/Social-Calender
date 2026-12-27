@@ -315,9 +315,15 @@ class ConnectionSerializer(serializers.ModelSerializer):
         profile_picture = mutable_data.get("profile_picture")
         if isinstance(profile_picture, str):
             mutable_data.pop("profile_picture", None)
+        sent_lists = [key for key in ("extra_contacts", "tags") if key in mutable_data]
         for key in ("extra_contacts", "tags"):
             _decode_json_list(mutable_data, key)
-        return super().to_internal_value(mutable_data)
+        # Multipart treats an empty list as "field omitted", which would leave the old tags.
+        internal = super().to_internal_value(mutable_data)
+        for key in sent_lists:
+            if key not in internal:
+                internal[key] = []
+        return internal
 
     def validate(self, attrs):
         # Normalize blank numeric fields

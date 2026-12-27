@@ -22,7 +22,9 @@ const Welcome = () => {
                 Welcome to
               </Text>
               <Image
-              source={require("../assets/images/logoV2.svg")}
+              source={theme.dark
+                ? require("../assets/images/logoV2Dark.svg")
+                : require("../assets/images/logoV2.svg")}
               style={styles.image}
               contentFit="contain"
               accessibilityLabel="Social Calendar"

@@ -1,7 +1,9 @@
+import { Ionicons } from "@expo/vector-icons";
 import React, { useMemo } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { TAG_COLOR_OPTIONS } from "../../constants/tagColors";
 import { spacing, useTheme } from "../../constants/theme";
+import { readableTextOn } from "../../helpers/color";
 import { textInputKeyboardProps } from "../KeyboardDoneAccessory";
 
 const COLOR_NAMES = {
@@ -49,18 +51,23 @@ const TagFormFields = ({
         accessibilityRole="radiogroup"
         accessibilityLabel="Tag color"
       >
-        {colorOptions.map((c) => (
-          <Pressable
-            key={c}
-            style={[styles.colorDot, { backgroundColor: c }, color === c && styles.colorDotSelected]}
-            onPress={() => onSelectColor(c)}
-            hitSlop={6}
-            accessible
-            accessibilityRole="radio"
-            accessibilityLabel={COLOR_NAMES[c] || c}
-            accessibilityState={{ selected: color === c, checked: color === c }}
-          />
-        ))}
+        {colorOptions.map((c) => {
+          const selected = color === c;
+          return (
+            <Pressable
+              key={c}
+              style={[styles.colorDot, { backgroundColor: c }, selected && styles.colorDotSelected]}
+              onPress={() => onSelectColor(c)}
+              hitSlop={6}
+              accessible
+              accessibilityRole="radio"
+              accessibilityLabel={COLOR_NAMES[c] || c}
+              accessibilityState={{ selected, checked: selected }}
+            >
+              {selected ? <Ionicons name="checkmark" size={16} color={readableTextOn(c)} /> : null}
+            </Pressable>
+          );
+        })}
       </View>
     </View>
   );
@@ -98,6 +105,8 @@ const createStyles = (theme) => StyleSheet.create({
     borderRadius: DOT_SIZE / 2,
     borderWidth: 2,
     borderColor: "transparent",
+    alignItems: "center",
+    justifyContent: "center",
   },
   colorDotSelected: {
     borderColor: theme.colors.text,

@@ -10,6 +10,7 @@ from rest_framework import status
 from rest_framework.test import APITestCase
 
 from .models import Connection, Event, Interaction, Notification, Person, Tag
+from .dates import today_for_person
 from .test_main import create_user_with_person
 
 User = get_user_model()
@@ -159,6 +160,39 @@ class AcceptThresholdRegressionTests(APITestCase):
         recip = Connection.objects.get(owner=b, target=a)
         self.assertEqual(recip.status, Connection.ACCEPTED)
         self.assertEqual(recip.no_contact_threshold, 45)
+
+
+class NoContactReminderRegressionTests(APITestCase):
+    def test_turning_reminder_off_deletes_home_notification(self):
+        user, person = create_user_with_person("owner@example.com")
+        contact = Person.objects.create(owner=person, first_name="Sam")
+        today = today_for_person(person)
+        connection = Connection.objects.create(
+            owner=person,
+            target=contact,
+            status=Connection.ACCEPTED,
+            last_contact_date=today - timedelta(days=40),
+            no_contact_threshold=30,
+        )
+        Notification.objects.create(
+            user=user,
+            type=Notification.NO_CONTACT,
+            person=contact,
+            message="stale",
+            date=connection.last_contact_date,
+        )
+        self.client.force_authenticate(user)
+        resp = self.client.patch(
+            reverse("connection-detail", args=[connection.id]),
+            {"no_contact_threshold": None},
+            format="json",
+        )
+        self.assertEqual(resp.status_code, status.HTTP_200_OK)
+        self.assertFalse(
+            Notification.objects.filter(
+                user=user, type=Notification.NO_CONTACT, person=contact
+            ).exists()
+        )
 
 
 class ManualContactDeleteRegressionTests(APITestCase):

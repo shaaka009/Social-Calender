@@ -54,7 +54,9 @@ export default function useSwipePager(count, options = {}) {
     const allowsSwipe = (gesture) => {
       if (swipeGateRef.current?.current === false) return false;
       if (!pagerWidth) return false;
-      if (ignoreLeftEdgePx > 0 && gesture.x0 < ignoreLeftEdgePx) return false;
+      // x0 stays 0 until the responder is granted, so it cannot mark the left edge here.
+      const startX = gesture.moveX - gesture.dx;
+      if (ignoreLeftEdgePx > 0 && startX < ignoreLeftEdgePx) return false;
       return Math.abs(gesture.dx) > moveThreshold
         && Math.abs(gesture.dx) > Math.abs(gesture.dy) + moveBias;
     };

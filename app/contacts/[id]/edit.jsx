@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useRef, useState, useMemo } from 'react';
-import { Alert, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { Alert, Linking, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import Toast from 'react-native-root-toast';
 import { contactPayloadFrom, contactRowsFrom } from '../../../components/ContactMethodsEditor';
 import CustomInput from '../../../components/CustomInput';
@@ -14,7 +14,8 @@ import ContactTagsField from '../../../components/contacts/ContactTagsField';
 import { screenPadding, spacing, useTheme } from '../../../constants/theme';
 import { ENDPOINTS, apiFetch } from '../../../helpers/api';
 import { appendLocalImage } from '../../../helpers/localImage';
-import { formatDate } from '../../../helpers/common';
+import { formatDate, formatPhone, isPhoneContactType } from '../../../helpers/common';
+import { contactHref } from '../../../helpers/contactMethods';
 import useConnection from '../../../helpers/useConnection';
 import useDiscardGuard from '../../../helpers/useDiscardGuard';
 import { useOneShot, useSubmitGuard } from '../../../helpers/useSubmitGuard';
@@ -23,6 +24,20 @@ const DEFAULT_THRESHOLD_DAYS = '30';
 const MAX_THRESHOLD_DAYS = 365;
 
 const formSnapshot = (form, rows) => JSON.stringify({ ...form, ...contactPayloadFrom(rows) });
+
+const ReadOnlyContactValue = ({ label, value, href, styles }) => (
+  href ? (
+    <Pressable
+      onPress={() => Linking.openURL(href).catch(() => {})}
+      accessibilityRole="link"
+      accessibilityLabel={`${label}, ${value}`}
+    >
+      <Text style={[styles.value, styles.linkValue]}>{value}</Text>
+    </Pressable>
+  ) : (
+    <Text style={styles.value}>{value}</Text>
+  )
+);
 
 const EditContactScreen = () => {
   const theme = useTheme();
@@ -126,20 +141,39 @@ const EditContactScreen = () => {
       }
 
       delete payloadForRequest.profile_picture;
-      const jsonHeaders = { 'Content-Type': 'application/json' };
 
-      await apiFetch(`${ENDPOINTS.CONNECTIONS}${id}/`, {
-        method: 'PATCH',
-        body: JSON.stringify(payloadForRequest),
-        headers: jsonHeaders,
-      });
-
+      // One multipart save, same as creating a contact. A follow-up photo-only
+      // PATCH was leaving the previous picture in place.
       if (hasLocalImage) {
         const fd = new FormData();
+        Object.entries(payloadForRequest).forEach(([key, value]) => {
+          if (key === 'birthday' && (value === null || value === undefined)) {
+            fd.append(key, '');
+            return;
+          }
+          if (key === 'no_contact_threshold' && (value === null || value === undefined)) {
+            fd.append(key, '');
+            return;
+          }
+          if (value === undefined || value === null) return;
+          if (key === 'tags' && Array.isArray(value)) {
+            if (value.length) value.forEach((tag) => fd.append('tags', tag));
+            else fd.append('tags', JSON.stringify([]));
+            return;
+          }
+          if (typeof value === 'object') fd.append(key, JSON.stringify(value));
+          else fd.append(key, value.toString());
+        });
         appendLocalImage(fd, 'profile_picture', formData.profile_picture);
         await apiFetch(`${ENDPOINTS.CONNECTIONS}${id}/`, {
           method: 'PATCH',
           body: fd,
+        });
+      } else {
+        await apiFetch(`${ENDPOINTS.CONNECTIONS}${id}/`, {
+          method: 'PATCH',
+          body: JSON.stringify(payloadForRequest),
+          headers: { 'Content-Type': 'application/json' },
         });
       }
 
@@ -230,7 +264,23 @@ const EditContactScreen = () => {
             {person.email ? (
               <View style={styles.readOnlyField}>
                 <Text style={styles.label}>Email</Text>
-                <Text style={styles.value}>{person.email}</Text>
+                <ReadOnlyContactValue
+                  label="Email"
+                  value={person.email}
+                  href={contactHref('Email', person.email)}
+                  styles={styles}
+                />
+              </View>
+            ) : null}
+            {person.phone ? (
+              <View style={styles.readOnlyField}>
+                <Text style={styles.label}>Phone</Text>
+                <ReadOnlyContactValue
+                  label="Phone"
+                  value={formatPhone(person.phone)}
+                  href={contactHref('Phone', person.phone)}
+                  styles={styles}
+                />
               </View>
             ) : null}
             {person.birthday ? (
@@ -239,14 +289,22 @@ const EditContactScreen = () => {
                 <Text style={styles.value}>{formatDate(person.birthday, 'long')}</Text>
               </View>
             ) : null}
-            {Array.isArray(person.extra_contacts) && person.extra_contacts.map((c, idx) => (
-              c?.value ? (
+            {Array.isArray(person.extra_contacts) && person.extra_contacts.map((c, idx) => {
+              if (!c?.value) return null;
+              const label = c.type || 'Other Contact';
+              const value = isPhoneContactType(c.type) ? formatPhone(c.value) : c.value;
+              return (
                 <View key={`extra_${idx}`} style={styles.readOnlyField}>
-                  <Text style={styles.label}>{c.type || 'Other Contact'}</Text>
-                  <Text style={styles.value}>{c.value}</Text>
+                  <Text style={styles.label}>{label}</Text>
+                  <ReadOnlyContactValue
+                    label={label}
+                    value={value}
+                    href={contactHref(c.type, c.value)}
+                    styles={styles}
+                  />
                 </View>
-              ) : null
-            ))}
+              );
+            })}
             <CustomInput
               label="Organization"
               value={formData.organization}
@@ -366,6 +424,9 @@ const createStyles = (theme) => StyleSheet.create({
   value: {
     ...theme.typography.body,
     color: theme.colors.text,
+  },
+  linkValue: {
+    color: theme.colors.primaryDark,
   },
   notesInput: {
     minHeight: 100,
