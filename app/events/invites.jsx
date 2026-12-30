@@ -1,0 +1,173 @@
+import { useQueryClient } from '@tanstack/react-query';
+import { router } from 'expo-router';
+import React, { useMemo, useState } from 'react';
+import { Alert, FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import ContactAvatar from '../../components/contacts/ContactAvatar';
+import ReportModal from '../../components/contacts/ReportModal';
+import CustomButton from '../../components/CustomButton';
+import EmptyState from '../../components/EmptyState';
+import { formatListDateRange } from '../../components/events/eventDates';
+import { eventDetailKey } from '../../components/events/useEventDetail';
+import ScreenHeader from '../../components/ScreenHeader';
+import ScreenState from '../../components/ScreenState';
+import ScreenWrapper from '../../components/ScreenWrapper';
+import { screenPadding, spacing, useTheme } from '../../constants/theme';
+import { ENDPOINTS, apiFetch } from '../../helpers/api';
+import { confirmDestructive } from '../../helpers/confirm';
+import { useEventInvites } from '../../helpers/useDashboard';
+import useRefresh from '../../helpers/useRefresh';
+import { useSubmitGuard } from '../../helpers/useSubmitGuard';
+
+const EventInvitesScreen = () => {
+  const theme = useTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
+  const queryClient = useQueryClient();
+  const { isSubmitting, run } = useSubmitGuard();
+  const [reported, setReported] = useState(null);
+  const { data: invites, isLoading, error, refetch } = useEventInvites();
+  const { refreshing, onRefresh } = useRefresh(refetch);
+
+  const respond = (invite, action) => run(async () => {
+    try {
+      const updated = await apiFetch(`${ENDPOINTS.EVENT_DETAIL(invite.event)}${action}/`, { method: 'POST' });
+      if (updated) queryClient.setQueryData(eventDetailKey(invite.event), updated);
+      else queryClient.removeQueries({ queryKey: eventDetailKey(invite.event) });
+      queryClient.invalidateQueries({ queryKey: ['events'] });
+    } catch (err) {
+      Alert.alert('Error', err.message || 'Something went wrong. Please try again.');
+    }
+    // Also after a failure, which usually means the invite is gone.
+    await queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+  });
+
+  const handleDecline = async (invite) => {
+    const confirmed = await confirmDestructive({
+      title: 'Decline this invite?',
+      message: "The host will see that you declined, and you can't rejoin from this invite.",
+      confirmLabel: 'Decline',
+    });
+    if (confirmed) await respond(invite, 'decline');
+  };
+
+  if (isLoading) return <ScreenState loading title="Event Invites" />;
+  if (error && !invites) return <ScreenState title="Event Invites" error={error} onRetry={refetch} />;
+
+  const renderInvite = ({ item: invite }) => {
+    const host = invite.person || {};
+    const date = formatListDateRange(invite.date);
+    return (
+      <View style={styles.card}>
+        <Pressable
+          style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+          onPress={() => router.push(`/events/${invite.event}`)}
+          accessibilityRole="button"
+          accessibilityLabel={[invite.message, date].filter(Boolean).join(', ')}
+          accessibilityHint="Opens the event"
+        >
+          <ContactAvatar person={host} />
+          <View style={styles.text}>
+            <Text style={styles.title}>{invite.message}</Text>
+            {date ? <Text style={styles.subtitle}>{date}</Text> : null}
+          </View>
+        </Pressable>
+        <View style={styles.actions}>
+          <CustomButton
+            title="Accept"
+            onPress={() => respond(invite, 'accept')}
+            style={styles.action}
+            disabled={isSubmitting}
+            accessibilityLabel={`Accept: ${invite.message}`}
+          />
+          <CustomButton
+            title="Decline"
+            variant="outline"
+            onPress={() => handleDecline(invite)}
+            style={styles.action}
+            disabled={isSubmitting}
+            accessibilityLabel={`Decline: ${invite.message}`}
+          />
+        </View>
+        <CustomButton
+          title="Report"
+          variant="text"
+          size="sm"
+          onPress={() => setReported(invite)}
+          textStyle={styles.safetyText}
+          disabled={isSubmitting}
+          accessibilityLabel={`Report: ${invite.message}`}
+        />
+      </View>
+    );
+  };
+
+  return (
+    <ScreenWrapper>
+      <ScreenHeader title="Event Invites" />
+      <FlatList
+        data={invites}
+        renderItem={renderInvite}
+        keyExtractor={(item) => String(item.id)}
+        contentContainerStyle={styles.container}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+        ListEmptyComponent={
+          <EmptyState
+            icon="mail-open-outline"
+            title="No pending invites"
+            message="When someone invites you to an event, their invite shows up here."
+          />
+        }
+      />
+      {reported ? (
+        <ReportModal person={reported.person || {}} eventId={reported.event} onClose={() => setReported(null)} />
+      ) : null}
+    </ScreenWrapper>
+  );
+};
+
+const createStyles = (theme) => StyleSheet.create({
+  container: {
+    padding: screenPadding,
+    flexGrow: 1,
+    gap: spacing.md,
+  },
+  card: {
+    backgroundColor: theme.colors.backgroundSecondary,
+    borderRadius: theme.radius.sm,
+    padding: spacing.lg,
+    gap: spacing.lg,
+    ...theme.shadows.small,
+  },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+  },
+  pressed: {
+    opacity: 0.6,
+  },
+  text: {
+    flex: 1,
+    minWidth: 0,
+    gap: spacing.xs,
+  },
+  title: {
+    ...theme.typography.bodyStrong,
+    color: theme.colors.text,
+  },
+  subtitle: {
+    ...theme.typography.bodySmall,
+    color: theme.colors.textLight,
+  },
+  actions: {
+    flexDirection: 'row',
+    gap: spacing.md,
+  },
+  action: {
+    flex: 1,
+  },
+  safetyText: {
+    color: theme.colors.dangerText,
+  },
+});
+
+export default EventInvitesScreen;

@@ -115,6 +115,7 @@ app/
 │       └── log-interaction.jsx
 ├── events/
 │   ├── new.jsx
+│   ├── invites.jsx             # Pending event invites
 │   └── [id]/
 │       ├── index.jsx
 │       ├── edit.jsx
