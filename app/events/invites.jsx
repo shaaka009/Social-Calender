@@ -75,6 +75,7 @@ const EventInvitesScreen = () => {
             title="Accept"
             onPress={() => respond(invite, 'accept')}
             style={styles.action}
+            hitSlop={{ top: spacing.xs, bottom: spacing.xs }}
             disabled={isSubmitting}
             accessibilityLabel={`Accept: ${invite.message}`}
           />
@@ -83,6 +84,7 @@ const EventInvitesScreen = () => {
             variant="outline"
             onPress={() => handleDecline(invite)}
             style={styles.action}
+            hitSlop={{ top: spacing.xs, bottom: spacing.xs }}
             disabled={isSubmitting}
             accessibilityLabel={`Decline: ${invite.message}`}
           />
@@ -164,6 +166,8 @@ const createStyles = (theme) => StyleSheet.create({
   },
   action: {
     flex: 1,
+    minHeight: 40,
+    paddingVertical: spacing.sm,
   },
   safetyText: {
     color: theme.colors.dangerText,

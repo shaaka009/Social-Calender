@@ -158,6 +158,7 @@ const ContactRequestsScreen = () => {
           title="Accept"
           onPress={() => handleAccept(contact.id)}
           style={styles.actionButton}
+            hitSlop={{ top: spacing.xs, bottom: spacing.xs }}
           disabled={isSubmitting}
         />
         <CustomButton
@@ -165,6 +166,7 @@ const ContactRequestsScreen = () => {
           variant="outline"
           onPress={() => handleDecline(contact.id)}
           style={styles.actionButton}
+            hitSlop={{ top: spacing.xs, bottom: spacing.xs }}
           disabled={isSubmitting}
         />
       </View>
@@ -353,6 +355,8 @@ const createStyles = (theme) => StyleSheet.create({
   },
   actionButton: {
     flex: 1,
+    minHeight: 40,
+    paddingVertical: spacing.sm,
   },
 });
 
