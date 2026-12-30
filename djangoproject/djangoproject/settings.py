@@ -355,7 +355,7 @@ REST_FRAMEWORK = {
 # SimpleJWT settings
 SIMPLE_JWT = {
     'ACCESS_TOKEN_LIFETIME': timedelta(minutes=30),
-    'REFRESH_TOKEN_LIFETIME': timedelta(days=7),
+    'REFRESH_TOKEN_LIFETIME': timedelta(days=90),
     'ROTATE_REFRESH_TOKENS': True,       # Issue new refresh token on each refresh
     # Requires rest_framework_simplejwt.token_blacklist. Run
     # `manage.py flushexpiredtokens` periodically to prune the tables.

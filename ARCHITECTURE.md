@@ -136,7 +136,7 @@ app/
 2. **`useRequireAuth`** (root layout) treats segments `welcome`, `(auth)`, `onboarding`, `reset-password`, `verify-email` as public; everything else requires a valid JWT session.
 3. **`apiFetch`** attaches `Authorization: Bearer <access>`, refreshes on **401** via `/api/token/refresh/`, and on hard failure clears tokens and invokes `setOnSessionExpired` → clear React Query cache → `/welcome`.
 
-Token lifetimes (backend): access **30 minutes**, refresh **7 days**, refresh rotation enabled. Rotated refresh tokens are **blacklisted** (SimpleJWT `token_blacklist`); sign-out, password change, and password reset also revoke the user's refresh tokens, so other devices are signed out once their access token expires.
+Token lifetimes (backend): access **30 minutes**, refresh **90 days**, refresh rotation enabled. Rotated refresh tokens are **blacklisted** (SimpleJWT `token_blacklist`); sign-out, password change, and password reset also revoke the user's refresh tokens, so other devices are signed out once their access token expires.
 
 ### 3.4 API base URL resolution (`helpers/api.js`)
 
