@@ -1,21 +1,20 @@
 """Helpers for processing user-uploaded images (profile pictures for now,
 connection photos later)."""
 
-import os
+import uuid
 from io import BytesIO
 
 from django.core.exceptions import ValidationError
 from django.core.files.base import ContentFile
-
-try:
-    from PIL import Image, ImageOps
-except ImportError:  # pragma: no cover - Pillow is a hard dependency, but be safe
-    Image = None
-    ImageOps = None
+from PIL import Image, ImageOps
 
 
 MAX_IMAGE_UPLOAD_MB = 10
 MAX_IMAGE_UPLOAD_BYTES = MAX_IMAGE_UPLOAD_MB * 1024 * 1024
+
+
+class InvalidImageError(ValidationError):
+    pass
 
 
 def validate_image_upload(file):
@@ -33,12 +32,12 @@ def resize_profile_picture(field_file, *, max_size=512, quality=85):
     """Downscale + re-encode an uploaded profile image to a small JPEG, in place.
 
     - Honors EXIF orientation, flattens to RGB, caps the longest edge at
-      ``max_size`` px, and re-encodes as optimized JPEG.
+      ``max_size`` px, and re-encodes as optimized JPEG without metadata.
     - Must be called BEFORE the model row is saved (uses ``save=False``).
-    - Safe no-op if Pillow is unavailable or the file can't be decoded as an
-      image, so a bad upload never blocks saving the record.
+    - Raises ``InvalidImageError`` if the file can't be re-encoded, so the
+      original and its metadata are never stored.
     """
-    if Image is None or not field_file:
+    if not field_file:
         return
     try:
         field_file.open("rb")
@@ -47,11 +46,12 @@ def resize_profile_picture(field_file, *, max_size=512, quality=85):
         img = ImageOps.exif_transpose(img)
         img = img.convert("RGB")
         img.thumbnail((max_size, max_size), Image.LANCZOS)
+        img.info = {}  # Pillow otherwise carries JPEG comments over.
         buffer = BytesIO()
         img.save(buffer, format="JPEG", quality=quality, optimize=True)
         buffer.seek(0)
-    except Exception:
-        return  # leave the original file untouched on any failure
+    except Exception as exc:
+        raise InvalidImageError("This image couldn't be processed. Try a different photo.") from exc
 
-    base = os.path.splitext(os.path.basename(field_file.name or "profile"))[0]
-    field_file.save(f"{base}.jpg", ContentFile(buffer.read()), save=False)
+    # Uploaded filenames can contain personal details.
+    field_file.save(f"{uuid.uuid4().hex}.jpg", ContentFile(buffer.read()), save=False)
