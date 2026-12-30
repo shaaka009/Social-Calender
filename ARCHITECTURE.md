@@ -109,7 +109,7 @@ app/
 │   ├── new.jsx
 │   ├── requests.jsx            # Incoming connection requests
 │   └── [id]/
-│       ├── index.jsx           # Contact detail
+│       ├── index.jsx           # Contact detail: Info · Interactions · Gallery
 │       ├── edit.jsx
 │       ├── delete.jsx
 │       └── log-interaction.jsx

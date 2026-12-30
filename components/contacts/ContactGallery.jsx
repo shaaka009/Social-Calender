@@ -196,7 +196,6 @@ const createStyles = (theme) => StyleSheet.create({
     borderRadius: theme.radius.sm,
     padding: spacing.lg,
     gap: spacing.md,
-    marginTop: spacing.sm,
     marginHorizontal: screenPadding,
   },
   header: {

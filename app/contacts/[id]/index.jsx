@@ -32,7 +32,6 @@ import { useOneShot, useSubmitGuard } from '../../../helpers/useSubmitGuard';
 import { useTags } from '../../../helpers/useTags';
 
 const AVATAR_SIZE = 104;
-const TAB_COUNT = 2;
 
 const interactionNotes = (interaction) => {
   if (!interaction.shared) {
@@ -77,6 +76,8 @@ const ContactProfileScreen = () => {
   const [reporting, setReporting] = useState(false);
   const goOnce = useOneShot();
 
+  const hasGallery = Boolean(contact) && (!person.is_app_user || Boolean(contact.is_mutual));
+  const tabCount = hasGallery ? 3 : 2;
   const canSwipe = useRef(true);
   const {
     selectedIndex,
@@ -85,7 +86,7 @@ const ContactProfileScreen = () => {
     panHandlers,
     snapToIndex,
     onPagerLayout,
-  } = useSwipePager(TAB_COUNT, {
+  } = useSwipePager(tabCount, {
     canSwipe,
     capture: true,
     ignoreLeftEdgePx: 20,
@@ -350,6 +351,7 @@ const ContactProfileScreen = () => {
         <View style={styles.headingTabs} accessibilityRole="tablist">
           {renderTab(0, 'Info')}
           {renderTab(1, 'Interactions')}
+          {hasGallery ? renderTab(2, 'Gallery') : null}
         </View>
 
         <View
@@ -362,7 +364,7 @@ const ContactProfileScreen = () => {
               style={[
                 styles.pagerTrack,
                 {
-                  width: pagerWidth ? pagerWidth * TAB_COUNT : '200%',
+                  width: pagerWidth ? pagerWidth * tabCount : `${tabCount * 100}%`,
                   transform: [{ translateX: pagerTranslateX }],
                 },
               ]}
@@ -484,15 +486,6 @@ const ContactProfileScreen = () => {
               ) : null}
             </View>
 
-            {!person.is_app_user || contact.is_mutual ? (
-              <ContactGallery
-                contact={contact}
-                onViewerChange={(open) => {
-                  canSwipe.current = !open;
-                }}
-              />
-            ) : null}
-
             <View style={styles.mapContainer}>
               {showMap ? (
                 <LocationMap
@@ -594,6 +587,23 @@ const ContactProfileScreen = () => {
           {contactActions}
                 </ScrollView>
               </View>
+              {hasGallery ? (
+                <View style={[styles.pagerPage, pagerWidth ? { width: pagerWidth } : null]}>
+                  <ScrollView
+                    directionalLockEnabled
+                    contentContainerStyle={styles.pageScroll}
+                    refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+                  >
+                    <ContactGallery
+                      contact={contact}
+                      onViewerChange={(open) => {
+                        canSwipe.current = !open;
+                      }}
+                    />
+                    {contactActions}
+                  </ScrollView>
+                </View>
+              ) : null}
             </Animated.View>
           </View>
         </View>
