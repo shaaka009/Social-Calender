@@ -126,6 +126,9 @@ const EditEventScreen = () => {
   if (!event) {
     return <ScreenState message="This event no longer exists." title="Edit Event" />;
   }
+  if (event.invite_status) {
+    return <ScreenState title="Edit Event" message="Only the host can edit this event." />;
+  }
   if (event.is_virtual || isVirtualEventId(eventId)) {
     return (
       <ScreenState

@@ -174,6 +174,7 @@ const ContactProfileScreen = () => {
       queryClient.invalidateQueries({ queryKey: ['connections'] });
       queryClient.invalidateQueries({ queryKey: ['dashboard'] });
       queryClient.invalidateQueries({ queryKey: ['events'] });
+      queryClient.invalidateQueries({ queryKey: ['event'] });
 
       Toast.show('Contact deleted', {
         duration: Toast.durations.LONG,
