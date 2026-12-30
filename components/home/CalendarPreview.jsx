@@ -474,7 +474,8 @@ const CalendarPreview = ({ events = [] }) => {
             weekStartsOn={0}
             showTitle={false}
             highlightWeekends={false}
-            maxVisibleEventCount={view === 'week' && !switching ? undefined : 2}
+            // Fixed, because the pager doesn't redraw cached months when this changes.
+            maxVisibleEventCount={2}
             weekCollapse={weekCollapse}
             selectedDates={selectedDates}
             swipeEnabled={view === 'month' && !switching}
