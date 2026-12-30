@@ -383,3 +383,22 @@ class InteractionEditDeleteTests(APITestCase):
             ).status_code,
             status.HTTP_404_NOT_FOUND,
         )
+
+    def test_cannot_reshare_after_disconnect(self):
+        interaction = self.log(self.alice, self.bob, 1, shared=True)
+        self.client.force_authenticate(self.bob_user)
+        self.client.delete(reverse("connection-detail", args=[self.bob_to_alice.id]))
+        self.client.force_authenticate(self.alice_user)
+        resp = self.client.patch(self.detail_url(interaction), {"shared": True}, format="json")
+        self.assertEqual(resp.status_code, status.HTTP_400_BAD_REQUEST)
+        interaction.refresh_from_db()
+        self.assertFalse(interaction.shared)
+
+    def test_cannot_share_with_one_sided_connection(self):
+        self.client.force_authenticate(self.alice_user)
+        resp = self.client.post(
+            self.list_url,
+            {"target_person_id": self.carol.id, "date": self.days_ago(1).isoformat(), "type": "call", "shared": True},
+            format="json",
+        )
+        self.assertEqual(resp.status_code, status.HTTP_400_BAD_REQUEST)

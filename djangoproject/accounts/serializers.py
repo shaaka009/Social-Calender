@@ -14,6 +14,7 @@ from .models import (
     Event,
     Notification,
     Tag,
+    are_mutually_connected,
 )
 from .dates import UTC, today_for_request
 from .image_utils import validate_image_upload
@@ -578,11 +579,17 @@ class InteractionSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError("Interaction date cannot be in the future.")
         return value
 
+    def _check_can_share(self, actor_id, target_id):
+        if not are_mutually_connected(actor_id, target_id):
+            raise serializers.ValidationError("You can only share interactions with a connected contact.")
+
     def validate(self, attrs):
         # Actor and target are fixed once an interaction exists.
         if self.instance is not None:
             attrs.pop("actor_person_id", None)
             attrs.pop("target_person_id", None)
+            if attrs.get("shared", self.instance.shared):
+                self._check_can_share(self.instance.actor_id, self.instance.target_id)
             return attrs
 
         if "target_person_id" not in attrs:
@@ -604,6 +611,8 @@ class InteractionSerializer(serializers.ModelSerializer):
         ).exists()
         if not has_connection:
             raise serializers.ValidationError("You need an accepted connection before logging an interaction.")
+        if attrs.get("shared"):
+            self._check_can_share(actor_person.id, target_id)
         return attrs
 
     def create(self, validated_data):

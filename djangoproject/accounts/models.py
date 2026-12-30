@@ -429,3 +429,11 @@ def recompute_last_contact_date(person_a_id, person_b_id):
 def _recompute_last_contact_after_interaction_delete(sender, instance, **kwargs):
     # Ids only: during a Person cascade the related rows may already be gone.
     recompute_last_contact_date(instance.actor_id, instance.target_id)
+
+
+def are_mutually_connected(person_a_id, person_b_id):
+    return Connection.objects.filter(
+        models.Q(owner_id=person_a_id, target_id=person_b_id)
+        | models.Q(owner_id=person_b_id, target_id=person_a_id),
+        status=Connection.ACCEPTED,
+    ).count() == 2
