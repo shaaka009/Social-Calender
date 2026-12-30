@@ -98,3 +98,30 @@ class BlockTests(PairTestCase):
 
     def test_cannot_block_self(self):
         self.assertEqual(self.block(self.alice).status_code, status.HTTP_400_BAD_REQUEST)
+
+
+class BlockEnforcementTests(PairTestCase):
+    def setUp(self):
+        super().setUp()
+        for person in (self.alice, self.bob):
+            person.contact_email = person.account.user.email
+            person.save()
+        self.block(self.bob)
+
+    def test_blocked_pair_cannot_find_or_connect_either_way(self):
+        for user, other in ((self.alice_user, self.bob), (self.bob_user, self.alice)):
+            self.client.force_authenticate(user)
+            self.assertEqual(self.client.get(reverse("user-search-list"), {"q": other.contact_email}).data, [])
+            resp = self.client.post(reverse("user-match"), {"emails": [other.contact_email]}, format="json")
+            self.assertEqual(resp.data, [])
+            resp = self.client.post(reverse("connection-list"), {"target_person_id": other.id}, format="json")
+            self.assertEqual(resp.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertFalse(Connection.objects.exists())
+
+    def test_block_prevents_sharing_even_if_a_connection_remains(self):
+        self.connect()
+        interaction = self.log(self.alice, self.bob)
+        resp = self.client.patch(
+            reverse("interaction-detail", args=[interaction.id]), {"shared": True}, format="json"
+        )
+        self.assertEqual(resp.status_code, status.HTTP_400_BAD_REQUEST)

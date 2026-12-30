@@ -483,3 +483,11 @@ class Block(models.Model):
 
     def __str__(self):
         return f"{self.blocker} blocked {self.blocked}"
+
+
+def blocked_person_ids(person_id):
+    """Ids of everyone this person blocked or was blocked by."""
+    rows = Block.objects.filter(
+        models.Q(blocker_id=person_id) | models.Q(blocked_id=person_id)
+    ).values_list("blocker_id", "blocked_id")
+    return {blocked if blocker == person_id else blocker for blocker, blocked in rows}

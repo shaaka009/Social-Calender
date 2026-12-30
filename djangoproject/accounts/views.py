@@ -51,7 +51,7 @@ from .serializers import (
     UserProfileSerializer,
     TagSerializer,
 )
-from .models import Block, disconnect_people, Connection, Interaction, Person, Account, Event, Tag, Notification, recompute_last_contact_date
+from .models import Block, blocked_person_ids, disconnect_people, Connection, Interaction, Person, Account, Event, Tag, Notification, recompute_last_contact_date
 from .birthday_events import build_virtual_birthday_events
 from .dates import today_for_person, today_for_request
 
@@ -804,6 +804,9 @@ class UserSearchViewSet(viewsets.ReadOnlyModelViewSet):
             is_active=True,
             account__isnull=False,
         ).exclude(id=self.request.user.id)
+        queryset = queryset.exclude(
+            account__person_id__in=blocked_person_ids(get_or_create_person_for_user(self.request.user).id)
+        )
 
         if '@' in query:
             queryset = queryset.filter(account__person__contact_email__iexact=query)
@@ -871,6 +874,7 @@ class UserMatchAPIView(APIView):
         users = (
             User.objects.filter(is_active=True, account__isnull=False)
             .exclude(id=request.user.id)
+            .exclude(account__person_id__in=blocked_person_ids(get_or_create_person_for_user(request.user).id))
             .annotate(contact_email_lower=Lower("account__person__contact_email"))
             .filter(contact_email_lower__in=emails)
             .select_related("account__person")

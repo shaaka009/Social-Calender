@@ -16,6 +16,7 @@ from .models import (
     Notification,
     Tag,
     are_mutually_connected,
+    blocked_person_ids,
 )
 from .dates import UTC, today_for_request
 from .image_utils import validate_image_upload
@@ -369,7 +370,9 @@ class ConnectionSerializer(serializers.ModelSerializer):
                     {"target_person_id": "You cannot connect to yourself."}
                 )
 
-            if not target.is_app_user and getattr(target, "owner_id", None) != requester.id:
+            if target.id in blocked_person_ids(requester.id) or (
+                not target.is_app_user and getattr(target, "owner_id", None) != requester.id
+            ):
                 raise serializers.ValidationError(
                     {'target_person_id': 'You cannot connect to this contact.'}
                 )
@@ -581,7 +584,7 @@ class InteractionSerializer(serializers.ModelSerializer):
         return value
 
     def _check_can_share(self, actor_id, target_id):
-        if not are_mutually_connected(actor_id, target_id):
+        if not are_mutually_connected(actor_id, target_id) or target_id in blocked_person_ids(actor_id):
             raise serializers.ValidationError("You can only share interactions with a connected contact.")
 
     def validate(self, attrs):
