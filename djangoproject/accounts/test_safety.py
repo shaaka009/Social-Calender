@@ -59,6 +59,24 @@ class SuspensionTests(APITestCase):
         self.assertEqual(resp.status_code, status.HTTP_401_UNAUTHORIZED)
         self.assertEqual(self.signin().status_code, status.HTTP_200_OK)
 
+    def test_deactivating_a_user_suspends_and_reactivating_lifts_it(self):
+        refresh = self.signin().data["tokens"]["refresh"]
+        self.user.is_active = False
+        self.user.save()
+        self.account.save()  # A stale cached copy must not undo it.
+        self.account.refresh_from_db()
+        self.assertTrue(self.account.suspended)
+        self.client.post(reverse("resend_verification_email"), {"email": "sam@example.com"}, format="json")
+        self.assertEqual(len(mail.outbox), 0)
+
+        self.user.is_active = True
+        self.user.save()
+        self.account.refresh_from_db()
+        self.assertFalse(self.account.suspended)
+        resp = self.client.post(reverse("token_refresh"), {"refresh": refresh}, format="json")
+        self.assertEqual(resp.status_code, status.HTTP_401_UNAUTHORIZED)
+        self.assertEqual(self.signin().status_code, status.HTTP_200_OK)
+
 
 class PairTestCase(APITestCase):
     def setUp(self):

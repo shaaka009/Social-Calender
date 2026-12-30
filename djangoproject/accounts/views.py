@@ -1040,7 +1040,7 @@ class ReportAPIView(APIView):
         message = (
             f"Report #{report.id}: {report.get_reason_display()}\n"
             f"Reported account: {report.content['reported_email']}\n\n"
-            "Review the saved content under Reports in the admin."
+            "Review the saved content under Reports in the ops console or Django admin."
         )
         try:
             send_mail(f"New report #{report.id}", message, settings.DEFAULT_FROM_EMAIL, [settings.SUPPORT_EMAIL])
