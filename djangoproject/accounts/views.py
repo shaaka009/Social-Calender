@@ -56,6 +56,7 @@ from .serializers import (
     TagSerializer,
 )
 from .models import PushDevice, ContactPhoto, delete_user_account, Block, blocked_person_ids, are_mutually_connected, disconnect_people, Connection, Interaction, Person, Account, Event, EventInvite, events_for_user, Tag, Notification, recompute_last_contact_date
+from . import push
 from .content_filter import BLOCKED_MESSAGE, has_blocked_terms
 from .birthday_events import build_virtual_birthday_events
 from .dates import remember_client_timezone, today_for_person, today_for_request
@@ -937,6 +938,8 @@ class ConnectionViewSet(viewsets.ModelViewSet):
         # Only uploads share the tighter budget; listing uses the same action.
         if self.action == 'photos' and request.method == 'POST':
             self.throttle_scope = "photo_upload"
+        elif self.action == 'create' and isinstance(request.data, Mapping) and "target_person_id" in request.data:
+            self.throttle_scope = "connection_request"
         super().check_throttles(request)
 
     def get_queryset(self):
@@ -1226,6 +1229,7 @@ class EventViewSet(viewsets.ModelViewSet):
             )
             notification.message = notification.invite_message()
             notification.save()
+            push.notify_invite(notification.user_id, owner, event)
         return Response(self.get_serializer(self.get_object()).data, status=status.HTTP_201_CREATED)
 
     def _respond(self, request, new_status):

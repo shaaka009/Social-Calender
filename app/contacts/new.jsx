@@ -170,9 +170,9 @@ const AddContactScreen = () => {
     } catch (err) {
       Alert.alert(
         'Error',
-        err.data && typeof err.data === 'object'
+        err.data?.message || (err.data && typeof err.data === 'object'
           ? Object.values(err.data).flat().join('\n')
-          : err.message || 'Failed to add contact'
+          : err.message || 'Failed to add contact')
       );
     }
   }), [queryClient, run, theme]);

@@ -12,12 +12,13 @@ from django.core.management import call_command
 from django.test import override_settings
 from django.urls import reverse
 from django.utils import timezone
+from rest_framework.throttling import SimpleRateThrottle
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from . import push
 from .management.commands.export_user_data import export_user_data
 from .management.commands.generate_no_contact_notifications import refresh_notifications_for_user
-from .models import Connection, Notification, Person, PushDevice
+from .models import Connection, Event, EventInvite, Notification, Person, PushDevice
 from .test_safety import PairTestCase
 from .views import _revoke_all_refresh_tokens
 
@@ -138,6 +139,17 @@ class PushTestCase(PairTestCase):
         patcher = mock.patch("accounts.push.urlopen", side_effect=self.fake_expo)
         self.urlopen = patcher.start()
         self.addCleanup(patcher.stop)
+        for target, fake in (
+            ("accounts.push.threading.Thread", lambda target, args, daemon: mock.Mock(start=lambda: target(*args))),
+            ("accounts.push.connections.close_all", lambda: None),
+        ):
+            patcher = mock.patch(target, fake)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def post(self, url, **body):
+        with self.captureOnCommitCallbacks(execute=True):
+            return self.client.post(url, body, format="json")
 
     def fake_expo(self, request, timeout):
         self.assertEqual(request.get_header("Authorization"), "Bearer secret")
@@ -205,3 +217,44 @@ class PushSenderTests(PushTestCase):
             self.assertEqual(self.send(), set())
         self.assertEqual(json.loads(self.urlopen.call_args.args[0].data)[0]["to"], TOKEN)
         self.assertEqual(PushDevice.objects.get().receipt_id, "r1")
+
+
+class SocialPushTests(PushTestCase):
+    def invite(self):
+        self.connect()
+        self.event = Event.objects.create(
+            user=self.alice_user, title="Secret party", notes="Secret note", guest_note="Secret guest",
+            start_date=date(2027, 1, 1),
+        )
+        self.event.people.add(self.bob)
+        return self.post(reverse("event-invite", args=[self.event.id]), person_id=self.bob.id)
+
+    def request(self):
+        return self.post(reverse("connection-list"), target_person_id=self.bob.id)
+
+    def test_invite_pushes_first_name_only(self):
+        self.assertEqual(self.invite().status_code, 201)
+        self.assertEqual(self.sent, [{
+            "to": TOKEN, "sound": "default", "body": "Alice invited you to an event",
+            "data": {"type": "EVENT_INVITE", "event": self.event.id},
+        }])
+
+    def test_failed_send_leaves_the_invite(self):
+        self.urlopen.side_effect = OSError
+        with self.assertLogs("accounts.push"):
+            self.assertEqual(self.invite().status_code, 201)
+        self.assertTrue(EventInvite.objects.exists())
+
+    def test_only_new_connection_requests_push(self):
+        self.request()
+        self.request()
+        Connection.objects.update(status=Connection.DECLINED)
+        self.request()
+        self.assertEqual([m["body"] for m in self.sent], ["You have a new connection request"])
+        self.assertEqual(self.sent[0]["data"], {"type": "CONNECTION_REQUEST"})
+
+    def test_connection_requests_are_rate_limited(self):
+        with mock.patch.dict(SimpleRateThrottle.THROTTLE_RATES, {"connection_request": "1/hour"}):
+            self.assertEqual(self.request().status_code, 201)
+            self.assertEqual(self.request().status_code, 429)
+            self.assertEqual(self.post(reverse("connection-list"), first_name="Manual").status_code, 201)

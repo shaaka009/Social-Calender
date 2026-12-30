@@ -339,6 +339,7 @@ REST_FRAMEWORK = {
         'match': '10/hour',
         'report': '10/hour',
         'event_invite': '50/hour',
+        'connection_request': '50/hour',
         'photo_upload': '60/hour',
         # Per client IP (or per user when authenticated).
         'auth_signin': '10/min',

@@ -2,12 +2,14 @@
 
 import json
 import logging
+import threading
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 from django.conf import settings
+from django.db import connections, transaction
 
-from .models import PushDevice
+from .models import Notification, PushDevice
 
 logger = logging.getLogger(__name__)
 
@@ -112,3 +114,45 @@ def check_receipts():
             if receipt.get("status") != "ok" and receipt_id in pending:
                 _handle_error(pending[receipt_id], receipt)
         PushDevice.objects.filter(receipt_id__in=list(receipts)).update(receipt_id="")
+
+
+def _first_name(person):
+    name = (person.first_name or "").strip()
+    return "" if "@" in name else name
+
+
+def _send_in_thread(messages):
+    try:
+        send(messages)
+    except Exception as exc:
+        logger.error("Push failed: %s", type(exc).__name__)
+    finally:
+        connections.close_all()
+
+
+def _send_after_commit(user_id, body, data):
+    # shortcut: best-effort delivery in a thread, move to a queue and worker if lost invites matter.
+    if not settings.EXPO_ACCESS_TOKEN:
+        return
+
+    def start():
+        try:
+            threading.Thread(
+                target=_send_in_thread, args=({user_id: {"body": body, "data": data}},), daemon=True
+            ).start()
+        except RuntimeError:
+            logger.error("Push failed: could not start a thread")
+
+    transaction.on_commit(start)
+
+
+def notify_invite(user_id, host, event):
+    _send_after_commit(
+        user_id,
+        f"{_first_name(host) or 'Someone'} invited you to an event",
+        {"type": Notification.EVENT_INVITE, "event": event.id},
+    )
+
+
+def notify_connection_request(user_id):
+    _send_after_commit(user_id, "You have a new connection request", {"type": "CONNECTION_REQUEST"})

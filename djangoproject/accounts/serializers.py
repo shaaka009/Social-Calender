@@ -25,6 +25,7 @@ from .models import (
     are_mutually_connected,
     blocked_person_ids,
 )
+from . import push
 from .content_filter import BLOCKED_MESSAGE, has_blocked_terms
 from .dates import UNDERAGE_MESSAGE, UTC, is_underage, today_for_request
 from .image_utils import validate_image_upload
@@ -439,6 +440,9 @@ class ConnectionSerializer(serializers.ModelSerializer):
             target=target_person,
             defaults=conn_defaults,
         )
+        # Only new requests push, so reopening a declined one can't be used to pester.
+        if created and conn.status == Connection.PENDING:
+            push.notify_connection_request(target_person.account.user_id)
         # A declined row is the same pair. Re-adding must open it again.
         if not created and conn.status == Connection.DECLINED:
             conn.status = Connection.PENDING if target_person.is_app_user else Connection.ACCEPTED
