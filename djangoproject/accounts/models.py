@@ -1,8 +1,10 @@
 import logging
 
+from django.conf import settings
 from django.db import models, router, transaction
 from django.db.models.signals import post_delete, pre_delete
 from django.dispatch import receiver
+from django.utils import timezone
 from django.contrib.auth import get_user_model
 
 from .image_utils import resize_profile_picture
@@ -349,6 +351,24 @@ class Account(models.Model):
 
     def __str__(self):
         return str(self.user)
+
+
+class PushDevice(models.Model):
+    """A phone that receives push notifications for `user` while its session lasts."""
+
+    MAX_PER_USER = 5
+
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="push_devices")
+    token = models.CharField(max_length=255, unique=True)
+    last_seen = models.DateTimeField(default=timezone.now)
+    receipt_id = models.CharField(max_length=64, blank=True, default="")
+
+    def __str__(self):
+        return f"Push device {self.pk} of user {self.user_id}"
+
+    @staticmethod
+    def expiry_cutoff():
+        return timezone.now() - settings.SIMPLE_JWT["REFRESH_TOKEN_LIFETIME"]
 
 
 def delete_user_account(user):

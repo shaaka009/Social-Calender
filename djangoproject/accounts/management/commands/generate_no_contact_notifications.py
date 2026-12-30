@@ -5,7 +5,7 @@ from django.core.management.base import BaseCommand
 
 from accounts.birthday_events import birthday_contacts_on
 from accounts.dates import today_for_person
-from accounts.models import Account, Connection, Notification, events_for_user
+from accounts.models import Account, Connection, Notification, PushDevice, events_for_user
 
 
 def refresh_notifications_for_user(user):
@@ -138,6 +138,8 @@ class Command(BaseCommand):
             user_created, user_removed = refresh_notifications_for_user(user)
             created += user_created
             removed += user_removed
+
+        PushDevice.objects.filter(last_seen__lt=PushDevice.expiry_cutoff()).delete()
 
         self.stdout.write(
             self.style.SUCCESS(

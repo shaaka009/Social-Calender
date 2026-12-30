@@ -1,4 +1,5 @@
 import logging
+import re
 import secrets
 import string
 
@@ -54,10 +55,10 @@ from .serializers import (
     UserProfileSerializer,
     TagSerializer,
 )
-from .models import ContactPhoto, delete_user_account, Block, blocked_person_ids, are_mutually_connected, disconnect_people, Connection, Interaction, Person, Account, Event, EventInvite, events_for_user, Tag, Notification, recompute_last_contact_date
+from .models import PushDevice, ContactPhoto, delete_user_account, Block, blocked_person_ids, are_mutually_connected, disconnect_people, Connection, Interaction, Person, Account, Event, EventInvite, events_for_user, Tag, Notification, recompute_last_contact_date
 from .content_filter import BLOCKED_MESSAGE, has_blocked_terms
 from .birthday_events import build_virtual_birthday_events
-from .dates import today_for_person, today_for_request
+from .dates import remember_client_timezone, today_for_person, today_for_request
 
 from .forms import UserRegistrationForm
 
@@ -89,6 +90,7 @@ def _revoke_all_refresh_tokens(user):
         [BlacklistedToken(token=token) for token in pending],
         ignore_conflicts=True,
     )
+    PushDevice.objects.filter(user=user).delete()
 
 
 def _request_data(request):
@@ -636,13 +638,36 @@ def signout(request):
     Always 200: the client discards its tokens either way, and an expired or
     unknown token is already unusable.
     """
-    refresh = _str_field(_request_data(request), "refresh")
+    data = _request_data(request)
+    refresh = _str_field(data, "refresh")
     if refresh:
         try:
-            RefreshToken(refresh).blacklist()
+            token = RefreshToken(refresh)
+            token.blacklist()
         except TokenError:
             pass
+        else:
+            push_token = _str_field(data, "push_token")
+            if PUSH_TOKEN_FORMAT.fullmatch(push_token):
+                PushDevice.objects.filter(token=push_token, user_id=token["user_id"]).delete()
     return Response({"message": "Logged out successfully!"})
+
+
+PUSH_TOKEN_FORMAT = re.compile(r"Expo(nent)?PushToken\[[\w-]{1,200}\]", re.ASCII)
+
+
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+def register_push_device(request):
+    """Save this phone's Expo push token for the caller, taking it over from any earlier account."""
+    token = _str_field(_request_data(request), "token")
+    if not PUSH_TOKEN_FORMAT.fullmatch(token):
+        return Response({"message": "Invalid push token."}, status=400)
+    remember_client_timezone(request.user, request)
+    PushDevice.objects.update_or_create(token=token, defaults={"user": request.user, "last_seen": timezone.now()})
+    newest_first = request.user.push_devices.order_by("-last_seen", "-id").values_list("id", flat=True)
+    PushDevice.objects.filter(id__in=list(newest_first[PushDevice.MAX_PER_USER:])).delete()
+    return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 @api_view(["GET"])

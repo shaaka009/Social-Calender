@@ -22,6 +22,7 @@ urlpatterns = [
     path("login-email/change/verify/", views.verify_login_email_change, name="verify_login_email_change"),
     path("signin/", views.signin, name="signin"),
     path("signout/", views.signout, name="signout"),
+    path("push-devices/", views.register_push_device, name="push_devices"),
     path("user/", views.get_user, name="get_user"),
     path("token/refresh/", TokenRefreshView.as_view(), name="token_refresh"),
     path("password-reset/", views.password_reset, name="password_reset"),
