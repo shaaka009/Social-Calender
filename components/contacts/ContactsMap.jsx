@@ -14,8 +14,8 @@ const contactName = ({ nickname, target }) => (
   nickname || `${target.first_name || ''} ${target.last_name || ''}`.trim()
 );
 
-/** The view and empty state follow `contacts`; `filteredContacts` only decides which pins show. */
-const ContactsMap = ({ contacts, filteredContacts, onContactPress }) => {
+/** The view and empty state follow `contacts`. `filteredContacts` decides which pins show, and `filtered` lists them below the map. */
+const ContactsMap = ({ contacts, filteredContacts, filtered, onContactPress }) => {
   const theme = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
   const { MapView, Marker } = getMapComponents();
@@ -47,6 +47,11 @@ const ContactsMap = ({ contacts, filteredContacts, onContactPress }) => {
   }
 
   const selected = pins.find((pin) => pin.city === selectedCity && pin.contacts.length > 1);
+  // Forget a city the filters emptied, so its list doesn't reopen later.
+  if (selectedCity && !selected) setSelectedCity(null);
+  const listed = selected ? selected.contacts : filtered ? pins.flatMap((pin) => pin.contacts) : null;
+  const listTitle = selected?.city
+    || (listed?.length ? `${listed.length} ${listed.length === 1 ? 'contact' : 'contacts'} on the map` : 'No matches on the map');
 
   const handlePinPress = (pin) => {
     if (pin.contacts.length === 1) {
@@ -94,21 +99,23 @@ const ContactsMap = ({ contacts, filteredContacts, onContactPress }) => {
         })}
       </MapView>
 
-      {selected ? (
+      {listed ? (
         <View style={styles.panel}>
           <View style={styles.panelHeader}>
             <Text style={styles.panelTitle} numberOfLines={1} accessibilityRole="header">
-              {selected.city}
+              {listTitle}
             </Text>
-            <IconButton
-              name="close"
-              onPress={() => setSelectedCity(null)}
-              accessibilityLabel="Close list"
-              color={theme.colors.textLight}
-            />
+            {selected && (
+              <IconButton
+                name="close"
+                onPress={() => setSelectedCity(null)}
+                accessibilityLabel="Close list"
+                color={theme.colors.textLight}
+              />
+            )}
           </View>
           <FlatList
-            data={selected.contacts}
+            data={listed}
             keyExtractor={(item) => item.id.toString()}
             keyboardShouldPersistTaps="handled"
             renderItem={({ item }) => <ContactCard contact={item} onPress={onContactPress} />}
@@ -162,6 +169,7 @@ const createStyles = (theme) => StyleSheet.create({
   panelHeader: {
     flexDirection: 'row',
     alignItems: 'center',
+    minHeight: theme.hitTarget,
     paddingLeft: screenPadding,
     paddingRight: spacing.sm,
   },

@@ -19,13 +19,13 @@ const MapTab = () => {
   if (error && !contacts) return <ScreenState error={error} onRetry={refetch} showBack={false} />;
 
   return (
-    // Resizing the map for the keyboard would shift its view.
-    <ScreenWrapper keyboardAvoiding={false}>
+    <ScreenWrapper>
       <ScreenHeader variant="large" title="Map" showBack={false} />
       <ContactFilters filters={filters} />
       <ContactsMap
         contacts={contacts || NO_CONTACTS}
         filteredContacts={filters.filteredContacts}
+        filtered={filters.hasFilters}
         onContactPress={openContact}
       />
     </ScreenWrapper>
