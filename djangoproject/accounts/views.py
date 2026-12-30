@@ -52,7 +52,7 @@ from .serializers import (
     UserProfileSerializer,
     TagSerializer,
 )
-from .models import delete_user_account, Block, blocked_person_ids, are_mutually_connected, disconnect_people, Connection, Interaction, Person, Account, Event, EventInvite, Tag, Notification, recompute_last_contact_date
+from .models import delete_user_account, Block, blocked_person_ids, are_mutually_connected, disconnect_people, Connection, Interaction, Person, Account, Event, EventInvite, events_for_user, Tag, Notification, recompute_last_contact_date
 from .content_filter import BLOCKED_MESSAGE, has_blocked_terms
 from .birthday_events import build_virtual_birthday_events
 from .dates import today_for_person, today_for_request
@@ -762,7 +762,7 @@ class DashboardAPIView(APIView):
         window_end = today + timedelta(days=365)
 
         # Keep a trip that started before the window if it is still going.
-        persisted_events = Event.objects.filter(user=request.user).filter(
+        persisted_events = events_for_user(request.user).prefetch_related('invites').filter(
             Q(end_date__gte=window_start, start_date__lte=window_end)
             | Q(end_date__isnull=True, start_date__gte=window_start, start_date__lte=window_end)
         ).order_by('start_date')
@@ -1109,14 +1109,13 @@ class EventViewSet(viewsets.ModelViewSet):
     throttle_scope = None
 
     def get_queryset(self):
-        user = self.request.user
-        visible = Q(user=user)
-        if self.action in ('retrieve', 'accept', 'decline'):
-            invited = EventInvite.objects.filter(
-                invitee__account__user=user, status__in=(EventInvite.PENDING, EventInvite.ACCEPTED)
-            )
-            visible |= Q(id__in=invited.values('event_id'))
-        return Event.objects.filter(visible).prefetch_related('people', 'tags', 'invites').order_by('start_date')
+        # Guests get read and leave access only; every other action is owner-only.
+        statuses = ()
+        if self.action == 'list':
+            statuses = (EventInvite.ACCEPTED,)
+        elif self.action in ('retrieve', 'accept', 'decline', 'destroy'):
+            statuses = (EventInvite.PENDING, EventInvite.ACCEPTED)
+        return events_for_user(self.request.user, statuses).prefetch_related('people', 'tags', 'invites').order_by('start_date')
 
     @action(detail=True, methods=['post'], throttle_scope="event_invite")
     def invite(self, request, pk=None):
@@ -1163,6 +1162,14 @@ class EventViewSet(viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         serializer.save(user=self.request.user)
+
+    def perform_destroy(self, instance):
+        if instance.user_id == self.request.user.id:
+            instance.delete()
+            return
+        # A guest leaves. Keeping the row as declined stops the owner from re-inviting.
+        instance.invites.filter(invitee__account__user=self.request.user).update(status=EventInvite.DECLINED)
+        instance.notifications.filter(user=self.request.user).delete()
 
     def list(self, request, *args, **kwargs):
         queryset = self.filter_queryset(self.get_queryset())

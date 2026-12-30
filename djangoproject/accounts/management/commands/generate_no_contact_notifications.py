@@ -4,7 +4,7 @@ from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand
 
 from accounts.dates import today_for_person
-from accounts.models import Account, Connection, Event, Notification
+from accounts.models import Account, Connection, Notification, events_for_user
 
 
 def refresh_notifications_for_user(user):
@@ -76,8 +76,7 @@ def refresh_notifications_for_user(user):
     ).delete()
     removed += deleted
 
-    upcoming = Event.objects.filter(
-        user=user,
+    upcoming = events_for_user(user).filter(
         start_date__gte=today,
         start_date__lte=today + timedelta(days=7),
     )

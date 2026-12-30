@@ -122,6 +122,15 @@ class EventInvite(models.Model):
         return f"{self.invitee} invited to {self.event} ({self.status})"
 
 
+def events_for_user(user, invite_statuses=(EventInvite.ACCEPTED,)):
+    """Events this user owns, plus events they were invited to."""
+    # Suspending a host hides their events from guests and keeps the rows for review.
+    invited = EventInvite.objects.filter(
+        invitee__account__user=user, status__in=invite_statuses, event__user__account__suspended=False
+    )
+    return Event.objects.filter(models.Q(user=user) | models.Q(id__in=invited.values("event_id")))
+
+
 class Notification(models.Model):
     UPCOMING_EVENT = "UPCOMING_EVENT"
     NO_CONTACT = "NO_CONTACT"

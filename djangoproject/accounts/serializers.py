@@ -738,7 +738,9 @@ class EventSerializer(serializers.ModelSerializer):
     def to_representation(self, instance):
         # Lists mix owned and invited events, so the guest shape is chosen here for every caller.
         if instance.user_id != self.context["request"].user.id:
-            return GuestEventSerializer(instance, context=self.context).data
+            if not hasattr(self, "_guest_serializer"):
+                self._guest_serializer = GuestEventSerializer(context=self.context)
+            return self._guest_serializer.to_representation(instance)
         return super().to_representation(instance)
 
     def validate_guest_note(self, value):

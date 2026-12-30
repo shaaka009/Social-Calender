@@ -6,7 +6,8 @@ from django.urls import reverse
 from django.utils import timezone
 from rest_framework.throttling import SimpleRateThrottle
 
-from .models import Connection, Event, EventInvite, Person, Tag
+from .management.commands.generate_no_contact_notifications import refresh_notifications_for_user
+from .models import Connection, Event, EventInvite, Notification, Person, Report, Tag
 from .test_safety import PairTestCase
 
 
@@ -91,3 +92,36 @@ class EventInviteTests(EventInviteTestCase):
             self.assertEqual(self.invite().status_code, 201)
             self.assertEqual(self.invite().status_code, 429)
             self.assertEqual(self.client.get(self.url).status_code, 200)
+
+
+class SharedEventTests(EventInviteTestCase):
+    def listed(self):
+        dashboard = self.client.get(reverse("dashboard")).data["events"]
+        return self.client.get(reverse("event-list")).data, dashboard
+
+    def test_accepted_events_join_lists_and_reminders_until_the_guest_leaves(self):
+        self.invite()
+        self.client.force_authenticate(self.bob_user)
+        refresh_notifications_for_user(self.bob_user)
+        self.assertEqual(self.listed(), ([], []))
+        self.assertFalse(self.bob_user.notifications.filter(type=Notification.UPCOMING_EVENT).exists())
+
+        self.act("accept")
+        refresh_notifications_for_user(self.bob_user)
+        for events in self.listed():
+            self.assertEqual([(e["id"], e["invite_status"]) for e in events], [(self.event.id, "accepted")])
+            self.assertNotIn("secret", str(events))
+        self.assertTrue(self.bob_user.notifications.filter(type=Notification.UPCOMING_EVENT).exists())
+
+        self.assertEqual(self.client.delete(self.url).status_code, 204)
+        self.assertEqual(self.listed(), ([], []))
+        self.assertFalse(self.bob_user.notifications.exists())
+        self.assertEqual(EventInvite.objects.get().status, EventInvite.DECLINED)
+        self.assertTrue(Event.objects.filter(pk=self.event.pk).exists())
+
+    def test_suspending_the_host_hides_their_events_from_guests(self):
+        self.accept()
+        self.alice_user.account.suspended = True
+        self.alice_user.account.save()
+        self.assertEqual(self.listed(), ([], []))
+        self.assertEqual(self.client.get(self.url).status_code, 404)
