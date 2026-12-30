@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Image } from "expo-image";
 import { useRouter } from "expo-router";
 import React, { useMemo } from "react";
-import { FlatList, Linking, Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, useWindowDimensions, View } from "react-native";
+import { FlatList, Linking, Modal, Pressable, RefreshControl, ScrollView, Share, StyleSheet, Text, TouchableOpacity, useWindowDimensions, View } from "react-native";
 import CustomButton from "../../components/CustomButton";
 import LocationMap from "../../components/LocationMap";
 import IconButton from "../../components/IconButton";
@@ -183,6 +183,15 @@ const ProfileScreen = () => {
 
   const mapStatusTitle = data.location ? "Map unavailable" : "No location added";
 
+  const shareProfile = () => {
+    // Name only: the contact email is usually the sign-in email and is meant for connections.
+    const name = `${data.first_name || ""} ${data.last_name || ""}`.trim();
+    const target = name.length >= 3 ? `"${name}"` : "my name";
+    Share.share({
+      message: `Join me on Social Calendar! To find me in the app, open Contacts, tap +, and search for ${target}.\nhttps://join-social.com`,
+    }).catch(() => {});
+  };
+
   const stats = [
     { key: "contacts", label: "Contacts", value: isConnectionsLoading ? "..." : connectionsCount },
     { key: "interactions", label: "Interactions", value: isInteractionsLoading ? "..." : totalInteractionsCount },
@@ -273,10 +282,10 @@ const ProfileScreen = () => {
             style={styles.actionButton}
             hitSlop={{ top: spacing.xs, bottom: spacing.xs }}
           />
-          {/* shortcut: no share action yet, wire onPress when profile sharing ships */}
           <CustomButton
             title="Share profile"
             variant="secondary"
+            onPress={shareProfile}
             style={styles.actionButton}
             hitSlop={{ top: spacing.xs, bottom: spacing.xs }}
           />
