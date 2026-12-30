@@ -213,3 +213,14 @@ class AgeCheckTests(PairTestCase):
         resp = self.client.patch(url, {"birthday": self.years_ago(17)}, format="json")
         self.assertIn("birthday", resp.data)
         self.assertEqual(self.client.patch(url, {"birthday": None}, format="json").status_code, 200)
+
+
+class TermsAcceptanceTests(APITestCase):
+    def test_signup_records_terms_version_and_time(self):
+        self.client.post(reverse("signup"), {
+            "email": "new@example.com", "first_name": "New", "last_name": "User",
+            "birth_date": "1990-01-01", "password1": "Passw0rd!", "password2": "Passw0rd!",
+        }, format="json")
+        account = Account.objects.get(user__email="new@example.com")
+        self.assertEqual(account.terms_version, settings.TERMS_VERSION)
+        self.assertIsNotNone(account.terms_accepted_at)

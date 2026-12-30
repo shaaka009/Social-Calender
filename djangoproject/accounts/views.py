@@ -261,6 +261,8 @@ def signup(request):
                 person=person,
                 verification_code=verification_code,
                 verification_code_expires_at=verification_expiry,
+                terms_version=settings.TERMS_VERSION,
+                terms_accepted_at=timezone.now(),
             )
             _send_verification_email(user, verification_code)
     except IntegrityError:

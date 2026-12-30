@@ -13,8 +13,8 @@ class AccountAdmin(admin.ModelAdmin):
     list_display = ("user", "suspended")
     list_filter = ("suspended",)
     search_fields = ("user__email", "user__first_name", "user__last_name")
-    fields = ("user", "suspended")
-    readonly_fields = ("user",)
+    fields = ("user", "suspended", "terms_version", "terms_accepted_at")
+    readonly_fields = ("user", "terms_version", "terms_accepted_at")
 
     def has_add_permission(self, request):
         return False

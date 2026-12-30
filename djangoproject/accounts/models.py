@@ -281,6 +281,8 @@ class Account(models.Model):
         default=False,
         help_text="Deactivates the user and stops email verification from reactivating them.",
     )
+    terms_version = models.CharField(max_length=20, blank=True, default="")
+    terms_accepted_at = models.DateTimeField(null=True, blank=True)
 
     def save(self, *args, **kwargs):
         fields = kwargs.get("update_fields")
