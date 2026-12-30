@@ -521,3 +521,16 @@ class PrivateNoteTests(APITestCase):
         self.shared()
         self.client.post(reverse("block-list"), {"person_id": self.bob.id}, format="json")
         self.assertEqual(self.personal_notes(), kept)
+
+    def test_kept_notes_stay_reachable_after_disconnect(self):
+        self.shared()
+        self.assertTrue(self.client.get(self.list_url).data[0]["target"]["details_visible"])
+        self.client.delete(reverse("connection-detail", args=[self.conn.id]))
+        for user, note in ((self.alice_user, "coffee\n\nalice secret"), (self.bob_user, "bob secret")):
+            self.client.force_authenticate(user)
+            [row] = self.client.get(self.list_url).data
+            self.assertEqual(row["private_note"], note)
+            # The app lists these under Settings → Past interactions.
+            self.assertFalse(row["target"]["details_visible"])
+            resp = self.client.delete(reverse("interaction-detail", args=[row["id"]]))
+            self.assertEqual(resp.status_code, status.HTTP_204_NO_CONTENT)

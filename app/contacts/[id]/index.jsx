@@ -207,7 +207,7 @@ const ContactProfileScreen = () => {
         'Delete all associated notes and reminders',
       ];
     const kept = person.is_app_user
-      ? "Each of you keeps your own interactions and private notes. Shared notes stay with whoever logged them. You'll see yours again if you reconnect.\n\n"
+      ? "Each of you keeps your own interactions and private notes. Shared notes stay with whoever logged them. Find yours in Settings → Past interactions.\n\n"
       : '';
     const confirmed = await confirmDestructive({
       title: `Delete ${displayName || 'contact'}?`,
