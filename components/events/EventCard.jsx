@@ -155,7 +155,11 @@ const EventCard = React.memo(({
     router.push(`/events/${event.id}`);
   }, [event, isSelectionDisabled, isSelectionMode, onSelectionDisabledPress, onToggleSelect]);
 
-  const a11yLabel = `${displayTitle}, ${formattedRange}${isToday ? ', today' : ''}`;
+  const hostName = event.host?.first_name || event.host?.last_name;
+  const fromHost = hostName ? ` - from ${hostName}` : '';
+  // Shorten very long titles so the host's name isn't cut off.
+  const shownTitle = fromHost && displayTitle?.length > 60 ? `${displayTitle.slice(0, 60).replace(/\s+\S*$/, '').trimEnd()}…` : displayTitle;
+  const a11yLabel = `${displayTitle}${fromHost}, ${formattedRange}${isToday ? ', today' : ''}`;
   const a11yProps = isSelectionMode
     ? {
       accessibilityRole: 'checkbox',
@@ -185,6 +189,11 @@ const EventCard = React.memo(({
                 <Text>{`${birthdayName}'s `}</Text>
                 <Text style={styles.birthdayAgeText}>{birthdayAgeLabel}</Text>
                 <Text> birthday!</Text>
+              </Text>
+            ) : fromHost ? (
+              <Text style={styles.eventTitle} numberOfLines={3}>
+                {shownTitle}
+                <Text style={styles.fromHost}>{fromHost}</Text>
               </Text>
             ) : (
               <Text style={styles.eventTitle} numberOfLines={2}>{displayTitle}</Text>
@@ -411,6 +420,10 @@ const createStyles = (theme) => StyleSheet.create({
     fontWeight: theme.fonts.semibold,
     color: theme.colors.text,
     marginBottom: spacing.xxs,
+  },
+  fromHost: {
+    fontWeight: '400',
+    color: theme.colors.textLight,
   },
   birthdayAgeText: {
     fontWeight: theme.fonts.bold,
