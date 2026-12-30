@@ -5,7 +5,6 @@ import { router } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Animated, FlatList, Modal, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import Toast from 'react-native-root-toast';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import EmptyState from '../../components/EmptyState';
 import { formatEventListDate } from '../../components/events/eventDates';
 import EventCard from '../../components/events/EventCard';
@@ -83,8 +82,6 @@ const Events = () => {
   const { isSubmitting: isBulkDeleting, run: runBulkDelete } = useSubmitGuard();
 
   const [modalVisible, setModalVisible] = useState(false);
-  const [menuVisible, setMenuVisible] = useState(false);
-  const insets = useSafeAreaInsets();
   const [isSelectionMode, setIsSelectionMode] = useState(false);
   const [selectedEventIds, setSelectedEventIds] = useState(() => new Set());
   const [bulkDeleteModalVisible, setBulkDeleteModalVisible] = useState(false);
@@ -539,10 +536,10 @@ const Events = () => {
                 )}
               </View>
               <IconButton
-                name="ellipsis-horizontal-circle-outline"
+                name="list-outline"
                 size={26}
-                onPress={() => setMenuVisible(true)}
-                accessibilityLabel="More options"
+                onPress={handleEnterSelectionMode}
+                accessibilityLabel="Select events"
               />
             </>
           )}
@@ -686,31 +683,6 @@ const Events = () => {
           </Pressable>
         </View>
       )}
-
-      <Modal visible={menuVisible} transparent animationType="fade" onRequestClose={() => setMenuVisible(false)}>
-        <View style={styles.container} accessibilityViewIsModal>
-          <Pressable
-            style={StyleSheet.absoluteFill}
-            onPress={() => setMenuVisible(false)}
-            accessibilityRole="button"
-            accessibilityLabel="Dismiss"
-          />
-          {/* Just below the header button that opens it. */}
-          <View style={[styles.menu, { top: insets.top + spacing.sm + theme.hitTarget }]}>
-            <Pressable
-              style={({ pressed }) => [styles.menuOption, pressed && styles.pressed]}
-              accessibilityRole="button"
-              onPress={() => {
-                setMenuVisible(false);
-                handleEnterSelectionMode();
-              }}
-            >
-              <Ionicons name="checkbox-outline" size={20} color={theme.colors.text} />
-              <Text style={styles.menuOptionText}>Select events</Text>
-            </Pressable>
-          </View>
-        </View>
-      </Modal>
 
       <Modal
         visible={bulkDeleteModalVisible}
@@ -898,28 +870,6 @@ const createStyles = (theme) => StyleSheet.create({
   },
 
   /* Modal */
-  menu: {
-    position: 'absolute',
-    right: spacing.md,
-    minWidth: 200,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.xs,
-    backgroundColor: theme.colors.elevated,
-    borderRadius: theme.radius.md,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    ...theme.shadows.medium,
-  },
-  menuOption: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    minHeight: theme.hitTarget,
-  },
-  menuOptionText: {
-    ...theme.typography.body,
-    color: theme.colors.text,
-  },
   modalBackdrop: {
     flex: 1,
     backgroundColor: theme.colors.overlay,
