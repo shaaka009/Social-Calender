@@ -401,7 +401,7 @@ Static marketing and compliance surface for **join-social.com**:
 
 No Expo/Django build step; deploy from the `website/` directory only.
 
-**Security headers (`_headers`):** every response gets HSTS (1 year, `includeSubDomains`), `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, a `Permissions-Policy` disabling camera/microphone/geolocation/etc., and a Content-Security-Policy that allows only same-origin scripts (no `'unsafe-inline'`), Google Fonts (`fonts.googleapis.com` / `fonts.gstatic.com`), and `connect-src` to `https://api.join-social.com`. Pages must therefore keep **no inline `<script>`, `<style>`, or `style=""`** — put code in `.js` / `.css` files. Reset routes (`/reset`, `/reset.html`, `/reset-password*`) override with `Referrer-Policy: no-referrer` and `Cache-Control: no-store` because the URL carries the reset token.
+**Security headers (`_headers`):** every response gets HSTS (1 year, `includeSubDomains`), `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, a `Permissions-Policy` disabling camera/microphone/geolocation/etc., and a Content-Security-Policy that allows only same-origin scripts (no `'unsafe-inline'`), and `connect-src` to `https://api.join-social.com`. Pages must therefore keep **no inline `<script>`, `<style>`, or `style=""`** — put code in `.js` / `.css` files. Reset routes (`/reset`, `/reset.html`, `/reset-password*`) override with `Referrer-Policy: no-referrer` and `Cache-Control: no-store` because the URL carries the reset token.
 
 ---
 

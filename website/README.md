@@ -26,7 +26,7 @@ Reset logic lives in `reset.js` (styles in `reset.css`), shared by `reset.html` 
 
 ## Security headers
 
-`_headers` sets HSTS, nosniff, `X-Frame-Options: DENY`, Referrer-Policy, Permissions-Policy, and a strict CSP on every page. The CSP has no `'unsafe-inline'`, so **do not add inline `<script>`, `<style>`, `style=""`, or `on*=""` handlers** — use `.js` / `.css` files. Allowed third parties: Google Fonts (`fonts.googleapis.com`, `fonts.gstatic.com`) and `connect-src` to `https://api.join-social.com`; update the CSP if you add others.
+`_headers` sets HSTS, nosniff, `X-Frame-Options: DENY`, Referrer-Policy, Permissions-Policy, and a strict CSP on every page. The CSP has no `'unsafe-inline'`, so **do not add inline `<script>`, `<style>`, `style=""`, or `on*=""` handlers** — use `.js` / `.css` files. Fonts are self-hosted in `fonts/`. The only allowed third party is `connect-src` to `https://api.join-social.com`; update the CSP if you add others.
 
 Rules apply in file order and matching rules combine (duplicate values are comma-joined), so per-path overrides go after `/*` and detach first with `! Header-Name`. Reset routes override to `Referrer-Policy: no-referrer` and `Cache-Control: no-store`.
 

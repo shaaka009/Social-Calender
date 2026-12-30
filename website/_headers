@@ -4,8 +4,7 @@
 # `! Header-Name` to detach the broader value first.
 #
 # CSP notes: all scripts/styles are same-origin files (no inline <script>/<style>
-# or style="" attributes). Google Fonts CSS comes from fonts.googleapis.com and
-# font files from fonts.gstatic.com. The reset page POSTs to api.join-social.com.
+# or style="" attributes). Fonts are self-hosted. The reset page POSTs to api.join-social.com.
 
 /*
   Strict-Transport-Security: max-age=31536000; includeSubDomains
@@ -13,7 +12,7 @@
   X-Frame-Options: DENY
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: accelerometer=(), autoplay=(), camera=(), display-capture=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), midi=(), payment=(), usb=()
-  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://api.join-social.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'; upgrade-insecure-requests
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self' https://api.join-social.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'; upgrade-insecure-requests
 
 # Serve Apple App Site Association as JSON (no file extension).
 /.well-known/apple-app-site-association
