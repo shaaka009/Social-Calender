@@ -1,6 +1,6 @@
 import logging
 
-from django.db import models
+from django.db import models, router, transaction
 from django.db.models.signals import post_delete, pre_delete
 from django.dispatch import receiver
 from django.contrib.auth import get_user_model
@@ -303,6 +303,19 @@ class Account(models.Model):
 
     def __str__(self):
         return str(self.user)
+
+
+def delete_user_account(user):
+    """Delete a user with their profile and everything attached to either."""
+    from .views import _revoke_all_refresh_tokens
+
+    with transaction.atomic(using=router.db_for_write(User, instance=user)):
+        # Cascades to manual contacts, connections, interactions, tags, and blocks.
+        Person.objects.filter(account__user=user).delete()
+        # Token rows outlive the user (user FK is SET_NULL), so revoke first.
+        _revoke_all_refresh_tokens(user)
+        # Cascades to events and notifications.
+        user.delete()
 
 
 # ---------------------------------------------------
