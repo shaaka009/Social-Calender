@@ -161,7 +161,10 @@ class ReportTests(PairTestCase):
             self.bob.profile_picture = SimpleUploadedFile("bob.png", make_png_bytes(), "image/png")
             self.bob.save()
             self.connect()
-            interaction = self.log(self.bob, self.alice, notes="rude note", shared=True)
+            interaction = self.log(
+                self.bob, self.alice, notes="rude note", shared=True,
+                actor_private_note="bob secret", target_private_note="alice secret",
+            )
 
             resp = self.report(interaction_id=interaction.id)
             self.assertEqual(resp.status_code, status.HTTP_201_CREATED, resp.data)
@@ -171,6 +174,7 @@ class ReportTests(PairTestCase):
             report = Report.objects.get()
             self.assertIsNone(report.reported)
             self.assertEqual(report.content["interaction"]["notes"], "rude note")
+            self.assertNotIn("secret", str(report.content))
             self.assertEqual(report.content["reported_email"], "bob@example.com")
             self.assertTrue(report.photo.storage.exists(report.photo.name))
 
@@ -203,10 +207,20 @@ class ContentFilterTests(PairTestCase):
         self.assertIn("notes", resp.data)
         resp = self.client.post(reverse("interaction-list"), body, format="json")
         self.assertEqual(resp.status_code, status.HTTP_201_CREATED)
-        resp = self.client.patch(
-            reverse("interaction-detail", args=[resp.data["id"]]), {"shared": True}, format="json"
-        )
+        url = reverse("interaction-detail", args=[resp.data["id"]])
+        resp = self.client.patch(url, {"shared": True, "notes": body["notes"]}, format="json")
         self.assertIn("notes", resp.data)
+        resp = self.client.patch(url, {"shared": True}, format="json")
+        self.assertEqual(resp.status_code, status.HTTP_200_OK, resp.data)
+        self.assertEqual(resp.data["notes"], "")
+
+    def test_private_note_on_shared_interaction_is_not_filtered(self):
+        self.connect()
+        resp = self.client.post(reverse("interaction-list"), {
+            "target_person_id": self.bob.id, "date": timezone.localdate().isoformat(),
+            "type": "call", "shared": True, "notes": "hi", "private_note": "kill yourself",
+        }, format="json")
+        self.assertEqual(resp.status_code, status.HTTP_201_CREATED, resp.data)
 
 
 class AgeCheckTests(PairTestCase):

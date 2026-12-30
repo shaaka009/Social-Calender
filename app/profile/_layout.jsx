@@ -39,6 +39,12 @@ const ProfileLayout = () => {
         }}
       />
       <Stack.Screen
+        name="settings/past-interactions"
+        options={{
+          title: "Past Interactions",
+        }}
+      />
+      <Stack.Screen
         name="settings/blocked"
         options={{
           title: "Blocked People",

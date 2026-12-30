@@ -567,12 +567,25 @@ class ConnectionSerializer(serializers.ModelSerializer):
 # -------------------------------------------------------------------
 # Interaction
 # -------------------------------------------------------------------
+class PrivateNoteField(serializers.CharField):
+    """Reads the caller's own private note on an interaction."""
+
+    def get_attribute(self, instance):
+        person_id = getattr(get_requester_person(self.context), "id", None)
+        if person_id == instance.actor_id:
+            return instance.actor_private_note
+        if person_id == instance.target_id:
+            return instance.target_private_note
+        return ""
+
+
 class InteractionSerializer(serializers.ModelSerializer):
     actor = PersonSerializer(read_only=True)
     target = PersonSerializer(read_only=True)
     actor_person_id = serializers.IntegerField(write_only=True, required=False, allow_null=True)
     target_person_id = serializers.IntegerField(write_only=True, required=False)
     type_display = serializers.SerializerMethodField(read_only=True)
+    private_note = PrivateNoteField(required=False, allow_blank=True)
 
     def get_type_display(self, obj):
         if hasattr(obj, 'get_type_display'):
@@ -599,6 +612,13 @@ class InteractionSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError("You can only share interactions with a connected contact.")
 
     def validate(self, attrs):
+        if "private_note" in attrs:
+            is_target = (
+                self.instance is not None
+                and get_requester_person(self.context).id != self.instance.actor_id
+            )
+            attrs["target_private_note" if is_target else "actor_private_note"] = attrs.pop("private_note")
+
         # Actor and target are fixed once an interaction exists.
         if self.instance is not None:
             attrs.pop("actor_person_id", None)
@@ -651,6 +671,7 @@ class InteractionSerializer(serializers.ModelSerializer):
             "type",
             "type_display",
             "notes",
+            "private_note",
             "shared",
             "created_at",
         )

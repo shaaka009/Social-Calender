@@ -419,6 +419,9 @@ class Interaction(models.Model):
     date = models.DateField()
     type = models.CharField(max_length=20, choices=INTERACTION_TYPE_CHOICES)
     notes = models.TextField(blank=True)
+    # `notes` is the shared note. Each private note is visible only to its author.
+    actor_private_note = models.TextField(blank=True)
+    target_private_note = models.TextField(blank=True)
     # Personal (default): only the person who logged it can see it.
     # Shared: the other person sees it and can edit or delete it.
     shared = models.BooleanField(
@@ -434,6 +437,28 @@ class Interaction(models.Model):
 
     def __str__(self):
         return f"{self.get_type_display()} {self.actor} → {self.target} on {self.date}"
+
+    def save(self, *args, **kwargs):
+        if self.shared:
+            return super().save(*args, **kwargs)
+        # Personal rows hold no shared text, so sharing later can't expose it.
+        self.actor_private_note = "\n\n".join(t for t in (self.notes, self.actor_private_note) if t)
+        self.notes = ""
+        target_note, self.target_private_note = self.target_private_note, ""
+        with transaction.atomic():
+            super().save(*args, **kwargs)
+            if target_note:
+                self.keep_private_copy(self.target_id, target_note)
+
+    def keep_private_copy(self, owner_id, note):
+        """Give one side a personal copy of this interaction holding only their note."""
+        Interaction.objects.create(
+            actor_id=owner_id,
+            target_id=self.target_id if owner_id == self.actor_id else self.actor_id,
+            date=self.date,
+            type=self.type,
+            actor_private_note=note,
+        )
 
 def _latest_visible_interaction_date(owner_id, other_id):
     """Newest interaction `owner` can see with `other`.
@@ -480,7 +505,9 @@ def disconnect_people(person_a_id, person_b_id):
     pair = models.Q(actor_id=person_a_id, target_id=person_b_id) | models.Q(
         actor_id=person_b_id, target_id=person_a_id
     )
-    Interaction.objects.filter(pair).update(shared=False)
+    for interaction in Interaction.objects.select_for_update().filter(pair, shared=True):
+        interaction.shared = False
+        interaction.save()
     Connection.objects.filter(
         models.Q(owner_id=person_a_id, target_id=person_b_id)
         | models.Q(owner_id=person_b_id, target_id=person_a_id)
