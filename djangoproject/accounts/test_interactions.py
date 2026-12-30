@@ -1,7 +1,9 @@
 """Interaction edit/delete API and last_contact_date bookkeeping."""
 
 from datetime import timedelta
+from importlib import import_module
 
+from django.apps import apps
 from django.urls import reverse
 from django.utils import timezone
 from rest_framework import status
@@ -402,3 +404,67 @@ class InteractionEditDeleteTests(APITestCase):
             format="json",
         )
         self.assertEqual(resp.status_code, status.HTTP_400_BAD_REQUEST)
+
+
+class PrivateNoteTests(APITestCase):
+    def setUp(self):
+        self.alice_user, self.alice = create_user_with_person("alice@example.com")
+        self.bob_user, self.bob = create_user_with_person("bob@example.com")
+        self.conn = Connection.objects.create(owner=self.alice, target=self.bob, status=Connection.ACCEPTED)
+        Connection.objects.create(owner=self.bob, target=self.alice, status=Connection.ACCEPTED)
+        self.list_url = reverse("interaction-list")
+        self.client.force_authenticate(self.alice_user)
+
+    def shared(self, **kwargs):
+        fields = {"notes": "coffee", "actor_private_note": "alice secret", "target_private_note": "bob secret"}
+        return Interaction.objects.create(
+            actor=self.alice, target=self.bob, date=timezone.localdate(),
+            type=Interaction.CALL, shared=True, **{**fields, **kwargs},
+        )
+
+    def url(self, interaction):
+        return reverse("interaction-detail", args=[interaction.id])
+
+    def test_each_person_sees_and_edits_only_their_own_private_note(self):
+        interaction = self.shared()
+        for user, mine, theirs in (
+            (self.alice_user, "alice secret", "bob secret"),
+            (self.bob_user, "bob secret", "alice secret"),
+        ):
+            self.client.force_authenticate(user)
+            listed = self.client.get(self.list_url).data
+            detail = self.client.get(self.url(interaction)).data
+            edited = self.client.patch(self.url(interaction), {
+                "private_note": mine, "actor_private_note": "hacked", "target_private_note": "hacked",
+            }, format="json").data
+            for data in (listed[0], detail, edited):
+                self.assertEqual(data["private_note"], mine)
+                self.assertEqual(data["notes"], "coffee")
+                self.assertNotIn(theirs, str(data))
+        interaction.refresh_from_db()
+        self.assertEqual(interaction.actor_private_note, "alice secret")
+        self.assertEqual(interaction.target_private_note, "bob secret")
+
+    def test_create_stores_private_note_for_the_logger(self):
+        resp = self.client.post(self.list_url, {
+            "target_person_id": self.bob.id, "date": timezone.localdate().isoformat(),
+            "type": "call", "shared": True, "private_note": "mine",
+        }, format="json")
+        self.assertEqual(resp.status_code, status.HTTP_201_CREATED, resp.data)
+        self.assertEqual(resp.data["private_note"], "mine")
+        self.assertEqual(Interaction.objects.get().actor_private_note, "mine")
+        self.client.force_authenticate(self.bob_user)
+        self.assertEqual(self.client.get(self.list_url).data[0]["private_note"], "")
+
+    def test_migration_moves_only_personal_notes(self):
+        migration = import_module("accounts.migrations.0033_interaction_private_notes")
+        shared = self.shared(actor_private_note="", target_private_note="")
+        personal = Interaction.objects.create(
+            actor=self.alice, target=self.bob, date=timezone.localdate(), type=Interaction.CALL,
+        )
+        Interaction.objects.filter(pk=personal.pk).update(notes="old")
+        migration.move_personal_notes(apps, None)
+        personal.refresh_from_db()
+        shared.refresh_from_db()
+        self.assertEqual((personal.notes, personal.actor_private_note), ("", "old"))
+        self.assertEqual((shared.notes, shared.actor_private_note), ("coffee", ""))

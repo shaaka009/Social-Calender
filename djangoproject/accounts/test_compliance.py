@@ -156,12 +156,16 @@ class ExportTests(MediaTestCase):
         Connection.objects.create(owner=other, target=self.person, status="accepted", notes="their label")
         manual = Person.objects.create(owner=self.person, first_name="Manual", phone="555-0100")
         Connection.objects.create(owner=self.person, target=manual, status="accepted")
-        for actor, target, notes, shared in (
-            (self.person, other, "my private note", False),
-            (other, self.person, "their private note", False),
-            (other, self.person, "shared note", True),
+        for actor, target, notes in ((self.person, other, "my private note"), (other, self.person, "their private note")):
+            Interaction.objects.create(actor=actor, target=target, date="2026-01-01", type="call", actor_private_note=notes)
+        for actor, target, actor_note, target_note in (
+            (other, self.person, "their note as actor", "my note as target"),
+            (self.person, other, "my note as actor", "their note as target"),
         ):
-            Interaction.objects.create(actor=actor, target=target, date="2026-01-01", type="call", notes=notes, shared=shared)
+            Interaction.objects.create(
+                actor=actor, target=target, date="2026-01-01", type="call", notes="shared note", shared=True,
+                actor_private_note=actor_note, target_private_note=target_note,
+            )
         Event.objects.create(user=self.user, title="Lunch", start_date="2026-01-01").people.add(other)
         Block.objects.create(blocker=third, blocked=self.person)
         Report.objects.create(reporter=self.person, reported=other, reason="spam", content={"profile": {"id": other.id}})
@@ -169,17 +173,24 @@ class ExportTests(MediaTestCase):
 
         raw, data = self.export("PICS@example.com")
         self.assertTrue(data["profile"]["profile_picture"].startswith("data:image/jpeg;base64,"))
-        self.assertEqual({row["notes"] or row.get("private_note") for row in data["interactions"]}, {"my private note", "shared note"})
+        self.assertEqual(
+            {(row["notes"], row["private_note"]) for row in data["interactions"]},
+            {("", "my private note"), ("shared note", "my note as target"), ("shared note", "my note as actor")},
+        )
         self.assertEqual(data["events"][0]["people"][0]["first_name"], "Other")
         self.assertEqual([row["reason"] for row in data["reports_made"]], ["Spam or scam"])
         self.assertEqual(data["blocked_people"], [])
         for kept in ("my label", "555-0100"):
             self.assertIn(kept, raw)
-        for hidden in ("their label", "their private note", "555-0199", "other@example.com", self.user.password):
+        for hidden in ("their label", "their private note", "their note as", "555-0199", "other@example.com", self.user.password):
             self.assertNotIn(hidden, raw)
 
-        _, theirs = self.export("other@example.com")
-        self.assertEqual({row["notes"] or row.get("private_note") for row in theirs["interactions"]}, {"their private note", "shared note"})
+        raw, theirs = self.export("other@example.com")
+        self.assertEqual(
+            {row["private_note"] for row in theirs["interactions"]},
+            {"their private note", "their note as actor", "their note as target"},
+        )
+        self.assertNotIn("my note as", raw)
 
     def test_unknown_email_is_an_error(self):
         with self.assertRaises(CommandError):

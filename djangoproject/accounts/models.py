@@ -419,6 +419,9 @@ class Interaction(models.Model):
     date = models.DateField()
     type = models.CharField(max_length=20, choices=INTERACTION_TYPE_CHOICES)
     notes = models.TextField(blank=True)
+    # `notes` is the shared note. Each private note is visible only to its author.
+    actor_private_note = models.TextField(blank=True)
+    target_private_note = models.TextField(blank=True)
     # Personal (default): only the person who logged it can see it.
     # Shared: the other person sees it and can edit or delete it.
     shared = models.BooleanField(
