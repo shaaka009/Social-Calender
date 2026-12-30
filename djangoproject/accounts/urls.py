@@ -10,6 +10,7 @@ router.register("connections", views.ConnectionViewSet, basename="connection")
 router.register("users/search", views.UserSearchViewSet, basename="user-search")
 router.register("interactions", views.InteractionViewSet, basename="interaction")
 router.register("events", views.EventViewSet, basename="event")
+router.register("blocks", views.BlockViewSet, basename="block")
 router.register("tags", views.TagViewSet, basename="tag")
 
 urlpatterns = [

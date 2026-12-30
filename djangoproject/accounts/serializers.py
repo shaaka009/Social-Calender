@@ -7,6 +7,7 @@ from django.db.models import Q
 from django.utils.datastructures import MultiValueDict
 from rest_framework import serializers
 from .models import (
+    Block,
     Person,
     Account,
     Connection,
@@ -991,3 +992,33 @@ class UserProfileSerializer(serializers.Serializer):
             person.save()
         
         return person
+
+# -------------------------------------------------------------------
+# Blocking and reporting
+# -------------------------------------------------------------------
+def _other_app_user_field():
+    return serializers.PrimaryKeyRelatedField(
+        queryset=Person.objects.filter(account__isnull=False), write_only=True
+    )
+
+
+class BlockSerializer(serializers.ModelSerializer):
+    person_id = _other_app_user_field()
+    person = serializers.SerializerMethodField()
+
+    def get_person(self, obj):
+        return {
+            "id": obj.blocked.id,
+            "first_name": obj.blocked.first_name,
+            "last_name": obj.blocked.last_name,
+        }
+
+    def validate_person_id(self, person):
+        if person == get_requester_person(self.context):
+            raise serializers.ValidationError("You cannot block yourself.")
+        return person
+
+    class Meta:
+        model = Block
+        fields = ("id", "person_id", "person", "created_at")
+        read_only_fields = ("id", "created_at")

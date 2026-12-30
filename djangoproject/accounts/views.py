@@ -42,6 +42,7 @@ from datetime import timedelta
 from rest_framework.views import APIView
 from rest_framework import viewsets, mixins
 from .serializers import (
+    BlockSerializer,
     DashboardSerializer,
     ConnectionSerializer,
     UserSearchSerializer,
@@ -50,7 +51,7 @@ from .serializers import (
     UserProfileSerializer,
     TagSerializer,
 )
-from .models import Connection, Interaction, Person, Account, Event, Tag, Notification, recompute_last_contact_date
+from .models import Block, disconnect_people, Connection, Interaction, Person, Account, Event, Tag, Notification, recompute_last_contact_date
 from .birthday_events import build_virtual_birthday_events
 from .dates import today_for_person, today_for_request
 
@@ -989,18 +990,7 @@ class ConnectionViewSet(viewsets.ModelViewSet):
         pair = (user_person.id, connection.target_id)
 
         with transaction.atomic():
-            Interaction.objects.filter(
-                actor=connection.owner, target=connection.target
-            ).update(shared=False)
-            Interaction.objects.filter(
-                actor=connection.target, target=connection.owner
-            ).update(shared=False)
-
-            Connection.objects.filter(
-                owner=connection.target, target=connection.owner
-            ).delete()
-
-            connection.delete()
+            disconnect_people(*pair)
 
             if delete_manual_person:
                 target_person.delete()
@@ -1008,6 +998,26 @@ class ConnectionViewSet(viewsets.ModelViewSet):
                 recompute_last_contact_date(pair[0], pair[1])
 
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class BlockViewSet(mixins.ListModelMixin,
+                   mixins.CreateModelMixin,
+                   mixins.DestroyModelMixin,
+                   viewsets.GenericViewSet):
+    """List, add, and remove the people the current user has blocked."""
+    serializer_class = BlockSerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        person = get_or_create_person_for_user(self.request.user)
+        return Block.objects.filter(blocker=person).select_related("blocked")
+
+    def perform_create(self, serializer):
+        blocker = get_or_create_person_for_user(self.request.user)
+        blocked = serializer.validated_data["person_id"]
+        with transaction.atomic():
+            serializer.instance, _ = Block.objects.get_or_create(blocker=blocker, blocked=blocked)
+            disconnect_people(blocker.id, blocked.id)
 
 
 class InteractionViewSet(viewsets.ModelViewSet):

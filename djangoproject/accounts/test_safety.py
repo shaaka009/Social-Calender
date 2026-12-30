@@ -8,7 +8,7 @@ from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APITestCase
 
-from .models import Account
+from .models import Account, Block, Connection, Interaction
 from .test_main import create_user_with_person
 
 
@@ -52,3 +52,49 @@ class SuspensionTests(APITestCase):
         resp = self.client.post(reverse("token_refresh"), {"refresh": refresh}, format="json")
         self.assertEqual(resp.status_code, status.HTTP_401_UNAUTHORIZED)
         self.assertEqual(self.signin().status_code, status.HTTP_200_OK)
+
+
+class PairTestCase(APITestCase):
+    def setUp(self):
+        self.alice_user, self.alice = create_user_with_person("alice@example.com")
+        self.bob_user, self.bob = create_user_with_person("bob@example.com")
+        self.client.force_authenticate(self.alice_user)
+
+    def connect(self):
+        Connection.objects.create(owner=self.alice, target=self.bob, status=Connection.ACCEPTED)
+        Connection.objects.create(owner=self.bob, target=self.alice, status=Connection.ACCEPTED)
+
+    def log(self, actor, target, **kwargs):
+        return Interaction.objects.create(
+            actor=actor, target=target, date=timezone.localdate(), type=Interaction.CALL, **kwargs
+        )
+
+    def block(self, person):
+        return self.client.post(reverse("block-list"), {"person_id": person.id}, format="json")
+
+
+class BlockTests(PairTestCase):
+    def test_block_disconnects_and_unblock_removes_it(self):
+        self.connect()
+        interaction = self.log(self.bob, self.alice, shared=True)
+        resp = self.block(self.bob)
+        self.assertEqual(resp.status_code, status.HTTP_201_CREATED, resp.data)
+        self.assertEqual(self.block(self.bob).data["id"], resp.data["id"])
+        self.assertFalse(Connection.objects.exists())
+        interaction.refresh_from_db()
+        self.assertFalse(interaction.shared)
+
+        listed = self.client.get(reverse("block-list")).data
+        self.assertEqual([row["person"]["first_name"] for row in listed], ["Bob"])
+
+        url = reverse("block-detail", args=[resp.data["id"]])
+        self.client.force_authenticate(self.bob_user)
+        self.assertEqual(self.client.get(reverse("block-list")).data, [])
+        self.assertEqual(self.client.delete(url).status_code, status.HTTP_404_NOT_FOUND)
+
+        self.client.force_authenticate(self.alice_user)
+        self.assertEqual(self.client.delete(url).status_code, status.HTTP_204_NO_CONTENT)
+        self.assertFalse(Block.objects.exists())
+
+    def test_cannot_block_self(self):
+        self.assertEqual(self.block(self.alice).status_code, status.HTTP_400_BAD_REQUEST)

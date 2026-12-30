@@ -458,3 +458,28 @@ def are_mutually_connected(person_a_id, person_b_id):
         | models.Q(owner_id=person_b_id, target_id=person_a_id),
         status=Connection.ACCEPTED,
     ).count() == 2
+
+
+def disconnect_people(person_a_id, person_b_id):
+    """Unshare the pair's interactions and remove the connection both ways."""
+    pair = models.Q(actor_id=person_a_id, target_id=person_b_id) | models.Q(
+        actor_id=person_b_id, target_id=person_a_id
+    )
+    Interaction.objects.filter(pair).update(shared=False)
+    Connection.objects.filter(
+        models.Q(owner_id=person_a_id, target_id=person_b_id)
+        | models.Q(owner_id=person_b_id, target_id=person_a_id)
+    ).delete()
+
+
+class Block(models.Model):
+    blocker = models.ForeignKey(Person, on_delete=models.CASCADE, related_name="blocks_made")
+    blocked = models.ForeignKey(Person, on_delete=models.CASCADE, related_name="blocks_received")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = ("blocker", "blocked")
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.blocker} blocked {self.blocked}"
