@@ -18,14 +18,14 @@ For every type below answer: purpose **App Functionality**, linked to the user *
 | Contact Info | Name | First and last name |
 | Contact Info | Email Address | Sign-in and contact email |
 | Contact Info | Phone Number | Optional profile phone |
-| Location | Coarse Location | City chosen on the profile |
+| Location | Coarse Location | City chosen on the profile, shown on connections' maps |
 | Contacts | Contacts | Contacts the user adds and their connections |
-| User Content | Photos or Videos | Profile and contact photos |
-| User Content | Other User Content | Notes, interactions, events, tags, social links, reports |
+| User Content | Photos or Videos | Profile and contact photos, shared photo galleries |
+| User Content | Other User Content | Private and shared notes, interactions, events, invitations, tags, social links, reports |
 | Identifiers | User ID | Account ID |
 | Other Data | Other Data Types | Birthday, organization, time zone |
 
-Leave everything else unselected. The app has no ads, analytics, crash reporting, payments, or device location.
+These answers already cover private notes, event invites, the contacts map, and shared photo galleries. Leave everything else unselected. The app has no ads, analytics, crash reporting, payments, or device location.
 
 Judgment calls:
 
@@ -43,10 +43,10 @@ Answer in App Information → Age Ratings.
 | Parental Controls | No | |
 | Age Assurance | No | A self-entered birth date isn't one of Apple's examples. |
 | Unrestricted Web Access | No | Only fixed legal pages open in the app. Other links open outside it. |
-| User-Generated Content | Yes | Profiles are searchable and users share notes. |
-| Messaging and Chat | Yes | No chat, but two people can write to each other in shared notes. |
-| Shared Location | Yes | Connections see the chosen city. Apple includes approximate location. |
-| Social Media | No | No feed, likes, or reshares. Content stays between two connected people. |
+| User-Generated Content | Yes | Profiles are searchable and users share notes and photos. |
+| Messaging and Chat | Yes | No chat, but people can write to each other in shared notes and event invitations. |
+| Shared Location | Yes | Connections see the chosen city on a map. Apple includes approximate location. |
+| Social Media | No | No feed, likes, or reshares. Content reaches only connected people. |
 | Advertising | No | |
 | Dating and Relationships | No | The app is for people the user already knows. |
 | All content questions | None | The app itself supplies no mature, medical, violent, or gambling content. |
@@ -57,4 +57,4 @@ Under Age Categories and Override, choose **Override to Higher Age Rating → 18
 
 Provide a verified demo account that already has one accepted connection and a shared interaction.
 
-> Social Calendar is a personal contacts and calendar app for adults 18+. Users can report or block another user from that person's contact page or from a received connection request, and report a shared interaction from its edit screen. Blocked people are listed in Settings → Blocked people. Names and shared notes pass through a content filter. Reports go to support@join-social.com. Delete an account in Settings → Delete Account.
+> Social Calendar is a personal contacts and calendar app for adults 18+. Users can report or block another user from that person's contact page or from a received connection request, and report shared interactions, event invitations, and photos. Blocked people are listed in Settings → Blocked people. Names and shared notes pass through a content filter. Reports go to support@join-social.com and are reviewed within 24 hours. Delete an account in Settings → Delete Account.
