@@ -11,8 +11,8 @@ from rest_framework.request import Request
 from rest_framework.test import APIRequestFactory, force_authenticate
 
 from accounts import views
-from accounts.models import Person
-from accounts.serializers import UserProfileSerializer
+from accounts.models import EventInvite, Person, events_for_user
+from accounts.serializers import EventSerializer, UserProfileSerializer
 
 
 def request_for(user):
@@ -73,9 +73,18 @@ def export_user_data(user):
     for row in interactions:
         row["actor"], row["target"] = name_only(row["actor"]), name_only(row["target"])
 
-    events = as_seen_by(views.EventViewSet, user)
-    for row in events:
-        row["people"] = [name_only(p) for p in row.get("people") or []]
+    # The API's list holds only accepted invites, so ask for every status here.
+    visible = events_for_user(user, [status for status, _ in EventInvite.STATUS_CHOICES])
+    visible = visible.prefetch_related("people", "tags", "invites")
+    events = []
+    for row in EventSerializer(visible, many=True, context=context).data:
+        row = dict(row)
+        if row.get("invite_status") == EventInvite.DECLINED:
+            # Declining ends access to the event, so the host's later edits stay out.
+            row = {key: row[key] for key in ("id", "host", "invite_status")}
+        else:
+            row["people"] = [name_only(p) for p in row.get("people") or []]
+        events.append(row)
 
     return {
         "exported_at": timezone.now(),
