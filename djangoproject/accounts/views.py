@@ -773,7 +773,12 @@ class DashboardAPIView(APIView):
         events = list(serialized_events) + birthday_events
         events.sort(key=lambda item: (item.get("start_date") or "", str(item.get("id"))))
 
-        notifications = request.user.notifications.order_by('-created_at')[:10]
+        # Invites are reachable only from here, so all of them come before the capped reminders.
+        notifications = request.user.notifications.select_related('event', 'person').order_by('-created_at')
+        notifications = [
+            *notifications.filter(type=Notification.EVENT_INVITE, event__user__account__suspended=False),
+            *notifications.exclude(type=Notification.EVENT_INVITE)[:10],
+        ]
 
         data = {
             'user': request.user,
@@ -1140,14 +1145,21 @@ class EventViewSet(viewsets.ModelViewSet):
             _, created = EventInvite.objects.get_or_create(event=event, invitee=invitee)
             if not created:
                 return Response({"message": "This person has already been invited."}, status=status.HTTP_400_BAD_REQUEST)
+            notification = Notification(
+                user_id=invitee.account.user_id, type=Notification.EVENT_INVITE, event=event, person=owner
+            )
+            notification.message = notification.invite_message()
+            notification.save()
         return Response(self.get_serializer(self.get_object()).data, status=status.HTTP_201_CREATED)
 
     def _respond(self, request, new_status):
-        updated = self.get_object().invites.filter(
+        event = self.get_object()
+        updated = event.invites.filter(
             invitee__account__user=request.user, status=EventInvite.PENDING
         ).update(status=new_status)
         if not updated:
             return Response({"message": "This invite is no longer pending."}, status=status.HTTP_400_BAD_REQUEST)
+        event.notifications.filter(user=request.user, type=Notification.EVENT_INVITE).delete()
         if new_status == EventInvite.DECLINED:
             return Response(status=status.HTTP_204_NO_CONTENT)
         return Response(self.get_serializer(self.get_object()).data)

@@ -125,3 +125,72 @@ class SharedEventTests(EventInviteTestCase):
         self.alice_user.account.save()
         self.assertEqual(self.listed(), ([], []))
         self.assertEqual(self.client.get(self.url).status_code, 404)
+
+
+class InviteLifecycleTests(EventInviteTestCase):
+    def bob_notifications(self):
+        self.client.force_authenticate(self.bob_user)
+        data = self.client.get(reverse("dashboard")).data["notifications"]
+        self.client.force_authenticate(self.alice_user)
+        return data
+
+    def assert_cleared(self):
+        self.assertFalse(EventInvite.objects.exists())
+        self.assertFalse(self.bob_user.notifications.exists())
+
+    def test_invites_come_before_the_capped_reminders_until_answered(self):
+        self.invite()
+        self.client.patch(self.url, {"title": "Brunch"}, format="json")
+        Notification.objects.bulk_create(
+            Notification(user=self.bob_user, type=Notification.NO_CONTACT, message="hi") for _ in range(11)
+        )
+        notifications = self.bob_notifications()
+        self.assertEqual(len(notifications), 11)
+        self.assertEqual(notifications[0]["event"], self.event.id)
+        self.assertEqual(notifications[0]["message"], "Alice invited you to Brunch")
+
+        self.alice_user.account.suspended = True
+        self.alice_user.account.save()
+        self.assertNotIn(Notification.EVENT_INVITE, [n["type"] for n in self.bob_notifications()])
+        self.alice_user.account.suspended = False
+        self.alice_user.account.save()
+
+        self.client.force_authenticate(self.bob_user)
+        self.act("accept")
+        self.assertFalse(self.bob_user.notifications.filter(type=Notification.EVENT_INVITE).exists())
+
+    def test_removing_disconnecting_and_blocking_drop_invites(self):
+        self.accept()
+        refresh_notifications_for_user(self.bob_user)
+        self.client.force_authenticate(self.alice_user)
+        resp = self.client.patch(self.url, {"people_ids": []}, format="json")
+        self.assertEqual(resp.data["invites"], [])
+        self.assert_cleared()
+
+        self.event.people.add(self.bob)
+        self.invite()
+        connection = Connection.objects.get(owner=self.alice)
+        self.client.delete(reverse("connection-detail", args=[connection.id]))
+        self.assert_cleared()
+
+        self.connect()
+        self.invite()
+        self.client.force_authenticate(self.bob_user)
+        self.block(self.alice)
+        self.assert_cleared()
+
+    def test_deleting_the_owners_account_removes_shared_events(self):
+        self.invite()
+        resp = self.client.delete(reverse("delete_account"), {"password": "password"}, format="json")
+        self.assertEqual(resp.status_code, 204)
+        self.assert_cleared()
+
+    def test_guest_report_copies_only_shared_fields(self):
+        body = {"person_id": self.alice.id, "event_id": self.event.id, "reason": "spam"}
+        self.client.force_authenticate(self.bob_user)
+        self.assertEqual(self.client.post(reverse("report"), body, format="json").status_code, 400)
+        EventInvite.objects.create(event=self.event, invitee=self.bob)
+        self.assertEqual(self.client.post(reverse("report"), body, format="json").status_code, 201)
+        content = Report.objects.get().content
+        self.assertEqual(content["event"]["guest_note"], "Bring dessert")
+        self.assertNotIn("secret", str(content))

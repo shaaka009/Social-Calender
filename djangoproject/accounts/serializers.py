@@ -796,6 +796,7 @@ class EventSerializer(serializers.ModelSerializer):
         instance.save()
         if people is not None:
             instance.people.set(people)
+            instance.invites.exclude(invitee__in=people).delete()
 
         if tags is not None:
             instance.tags.set(tags)
@@ -908,6 +909,9 @@ class NotificationSerializer(serializers.ModelSerializer):
     # Ensure the main message reflects current days-since value for NO_CONTACT
     def to_representation(self, instance):
         data = super().to_representation(instance)
+        if instance.type == Notification.EVENT_INVITE and instance.event and instance.person:
+            data["message"] = instance.invite_message()
+            data["date"] = instance.event.start_date and instance.event.start_date.isoformat()
         if instance.type == Notification.NO_CONTACT and instance.person:
             days = data.get("daysSince")
             if days is not None:
@@ -1130,6 +1134,7 @@ class BlockSerializer(serializers.ModelSerializer):
 class ReportSerializer(serializers.ModelSerializer):
     person_id = _other_app_user_field()
     interaction_id = serializers.IntegerField(write_only=True, required=False)
+    event_id = serializers.IntegerField(write_only=True, required=False)
 
     def validate_person_id(self, person):
         if person == get_requester_person(self.context):
@@ -1137,6 +1142,16 @@ class ReportSerializer(serializers.ModelSerializer):
         return person
 
     def validate(self, attrs):
+        event_id = attrs.get("event_id")
+        if event_id is not None:
+            attrs["event"] = Event.objects.filter(
+                pk=event_id,
+                user=attrs["person_id"].account.user_id,
+                invites__invitee=get_requester_person(self.context),
+                invites__status__in=(EventInvite.PENDING, EventInvite.ACCEPTED),
+            ).first()
+            if attrs["event"] is None:
+                raise serializers.ValidationError({"event_id": "Event not found."})
         interaction_id = attrs.get("interaction_id")
         if interaction_id is None:
             return attrs
@@ -1174,6 +1189,16 @@ class ReportSerializer(serializers.ModelSerializer):
                 "type": interaction.type,
                 "notes": interaction.notes,
             }
+        event = validated_data.get("event")
+        if event:
+            content["event"] = {
+                "id": event.id,
+                "title": event.title,
+                "type": event.type,
+                "start_date": str(event.start_date or ""),
+                "end_date": str(event.end_date or ""),
+                "guest_note": event.guest_note,
+            }
         report = Report(
             reporter=reporter,
             reported=reported,
@@ -1191,5 +1216,5 @@ class ReportSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Report
-        fields = ("id", "person_id", "interaction_id", "reason")
+        fields = ("id", "person_id", "interaction_id", "event_id", "reason")
         read_only_fields = ("id",)
