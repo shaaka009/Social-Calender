@@ -764,7 +764,7 @@ class DashboardAPIView(APIView):
         window_end = today + timedelta(days=365)
 
         # Keep a trip that started before the window if it is still going.
-        persisted_events = events_for_user(request.user).prefetch_related('invites').filter(
+        persisted_events = events_for_user(request.user).prefetch_related('invites__invitee__account').filter(
             Q(end_date__gte=window_start, start_date__lte=window_end)
             | Q(end_date__isnull=True, start_date__gte=window_start, start_date__lte=window_end)
         ).order_by('start_date')
@@ -1172,7 +1172,7 @@ class EventViewSet(viewsets.ModelViewSet):
             statuses = (EventInvite.ACCEPTED,)
         elif self.action in ('retrieve', 'accept', 'decline', 'destroy'):
             statuses = (EventInvite.PENDING, EventInvite.ACCEPTED)
-        return events_for_user(self.request.user, statuses).prefetch_related('people', 'tags', 'invites').order_by('start_date')
+        return events_for_user(self.request.user, statuses).prefetch_related('people', 'tags', 'invites__invitee__account').order_by('start_date')
 
     @action(detail=True, methods=['post'], throttle_scope="event_invite")
     def invite(self, request, pk=None):

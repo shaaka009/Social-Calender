@@ -36,7 +36,7 @@ Reporting removes the photo from the gallery for both people at once, so there's
 
 ### How to act
 
-- **Suspend:** use Suspend account on the report, or uncheck `is_active`. This signs the user out and hides their gallery photos from other people while keeping the files. Use the console or admin, since raw SQL skips suspension.
+- **Suspend:** use Suspend account on the report, or uncheck `is_active`. This signs the user out and hides their gallery photos, hosted events, and place on event guest lists from other people while keeping the data. Use the console or admin, since raw SQL skips suspension.
 - **Remove profile text:** clear the field in the ops console.
 - **Remove a profile photo:** clear it on the Person in Django admin.
 - **Remove a shared interaction note:** clear the interaction's `notes` field in Django admin or the console's Data tab. Deleting the row also erases the reporter's private note.

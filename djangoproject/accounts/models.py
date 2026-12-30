@@ -62,7 +62,8 @@ class Event(models.Model):
     type = models.CharField(max_length=32, choices=EVENT_TYPE_CHOICES, default=GENERAL)
     title = models.CharField(max_length=255)
     notes = models.TextField(blank=True)
-    # `notes`, `people`, and `tags` stay private to the owner. Guests see `guest_note`.
+    # `notes`, `people`, and `tags` stay private to the owner. Guests see `guest_note`,
+    # and guests who accepted see each other's names and photos.
     guest_note = models.TextField(blank=True)
     people = models.ManyToManyField(
         'Person',

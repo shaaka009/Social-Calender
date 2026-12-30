@@ -21,7 +21,7 @@ For every type below answer: purpose **App Functionality**, linked to the user *
 | Location | Coarse Location | City chosen on the profile, shown on connections' maps |
 | Contacts | Contacts | Contacts the user adds and their connections |
 | User Content | Photos or Videos | Profile and contact photos, private and shared photo galleries |
-| User Content | Other User Content | Private and shared notes, interactions, events, invitations, tags, social links, reports |
+| User Content | Other User Content | Private and shared notes, interactions, events, invitations and guest lists, tags, social links, reports |
 | Identifiers | User ID | Account ID |
 | Other Data | Other Data Types | Birthday, organization, time zone |
 
@@ -46,7 +46,7 @@ Answer in App Information → Age Ratings.
 | User-Generated Content | Yes | Profiles are searchable and users share notes and photos. |
 | Messaging and Chat | Yes | No chat, but people can write to each other in shared notes and event invitations. |
 | Shared Location | Yes | Connections see the chosen city on a map. Apple includes approximate location. |
-| Social Media | No | No feed, likes, or reshares. Content reaches only connected people. |
+| Social Media | No | No feed, likes, or reshares. Shared content reaches only connected people, apart from the names and photos guests see on an event they accepted. |
 | Advertising | No | |
 | Dating and Relationships | No | The app is for people the user already knows. |
 | All content questions | None | The app itself supplies no mature, medical, violent, or gambling content. |
@@ -57,4 +57,4 @@ Under Age Categories and Override, choose **Override to Higher Age Rating → 18
 
 Provide a verified demo account that already has one accepted connection, a shared interaction, and a gallery photo added by the other person, so the reviewer can see Report on a photo.
 
-> Social Calendar is a personal contacts and calendar app for adults 18+. Users can report or block another user from the ••• menu at the top right of that person's contact page or of a received connection request, and report shared interactions, event invitations, and photos. Each pair of connected users has a photo gallery in the Gallery tab on the contact page that only those two can see. Either person can remove any photo in it, and reporting a photo the other person added removes it immediately. Blocked people are listed in Settings → Blocked people. Names and shared notes pass through a content filter. Reports go to support@join-social.com and are reviewed within 24 hours. Delete an account in Settings → Delete Account.
+> Social Calendar is a personal contacts and calendar app for adults 18+. Users can report or block another user from the ••• menu at the top right of that person's contact page, of a received connection request, or next to another guest on an event they accepted, and report shared interactions, event invitations, and photos. Each pair of connected users has a photo gallery in the Gallery tab on the contact page that only those two can see. Either person can remove any photo in it, and reporting a photo the other person added removes it immediately. Blocked people are listed in Settings → Blocked people. Names and shared notes pass through a content filter. Reports go to support@join-social.com and are reviewed within 24 hours. Delete an account in Settings → Delete Account.

@@ -37,6 +37,7 @@ logger = logging.getLogger(__name__)
 # -------------------------------------------------------------------
 _REQUESTER_PERSON_KEY = "_requester_person"
 _MUTUAL_PERSON_IDS_KEY = "_mutual_person_ids"
+_BLOCKED_PERSON_IDS_KEY = "_blocked_person_ids"
 
 
 def get_requester_person(context):
@@ -697,16 +698,37 @@ class GuestEventSerializer(serializers.ModelSerializer):
 
     display_title = serializers.CharField(source="title", read_only=True)
     host = serializers.SerializerMethodField()
+    guests = serializers.SerializerMethodField()
     invite_status = serializers.SerializerMethodField()
 
-    def get_host(self, obj):
-        host = obj.user.account.person
+    def _display_person(self, person):
+        # Other guests may be strangers, so only the name and photo go out.
         return {
-            "id": host.id,
-            "first_name": host.first_name,
-            "last_name": host.last_name,
-            "profile_picture_url": _profile_picture_url(self.context, host),
+            "id": person.id,
+            "first_name": person.first_name,
+            "last_name": person.last_name,
+            "profile_picture_url": _profile_picture_url(self.context, person),
         }
+
+    def get_host(self, obj):
+        return self._display_person(obj.user.account.person)
+
+    def get_guests(self, obj):
+        """Other guests who accepted, shown only to a guest who accepted too."""
+        if self.get_invite_status(obj) != EventInvite.ACCEPTED:
+            return []
+        viewer = get_requester_person(self.context)
+        if _BLOCKED_PERSON_IDS_KEY not in self.context:
+            self.context[_BLOCKED_PERSON_IDS_KEY] = blocked_person_ids(viewer.id)
+        hidden = self.context[_BLOCKED_PERSON_IDS_KEY] | {viewer.id}
+        return [
+            self._display_person(invite.invitee)
+            for invite in sorted(obj.invites.all(), key=lambda invite: invite.id)
+            if invite.status == EventInvite.ACCEPTED
+            and invite.invitee_id not in hidden
+            and hasattr(invite.invitee, "account")
+            and not invite.invitee.account.suspended
+        ]
 
     def get_invite_status(self, obj):
         guest = get_requester_person(self.context)
@@ -718,7 +740,7 @@ class GuestEventSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Event
-        fields = ("id", "start_date", "end_date", "type", "title", "display_title", "guest_note", "host", "invite_status")
+        fields = ("id", "start_date", "end_date", "type", "title", "display_title", "guest_note", "host", "guests", "invite_status")
 
 
 class EventSerializer(serializers.ModelSerializer):

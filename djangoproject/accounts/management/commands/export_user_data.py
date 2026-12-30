@@ -81,6 +81,7 @@ def export_user_data(user):
         row = dict(row)
         if "host" in row:
             row["host"] = name_only(row["host"])
+            row["guests"] = [name_only(g) for g in row["guests"]]
         if row.get("invite_status") == EventInvite.DECLINED:
             # Declining ends access to the event, so the host's later edits stay out.
             row = {key: row[key] for key in ("id", "host", "invite_status")}

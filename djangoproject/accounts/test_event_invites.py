@@ -7,7 +7,8 @@ from django.utils import timezone
 from rest_framework.throttling import SimpleRateThrottle
 
 from .management.commands.generate_no_contact_notifications import refresh_notifications_for_user
-from .models import Connection, Event, EventInvite, Notification, Person, Report, Tag
+from .models import Account, Block, Connection, Event, EventInvite, Notification, Person, Report, Tag
+from .test_main import create_user_with_person
 from .test_safety import PairTestCase
 
 
@@ -49,7 +50,7 @@ class EventInviteTests(EventInviteTestCase):
         self.assertEqual(data["host"]["id"], self.alice.id)
         self.assertEqual(set(data["host"]), {"id", "first_name", "last_name", "profile_picture_url"})
         self.assertIn("host", data["host"]["profile_picture_url"])
-        self.assertEqual((data["notes"], data["people"], data["tags"]), ("", [], []))
+        self.assertEqual((data["notes"], data["people"], data["tags"], data["guests"]), ("", [], [], []))
         self.assertNotIn("secret", str(data))
         self.assertEqual(self.client.patch(self.url, {"title": "Mine"}, format="json").status_code, 404)
         self.assertEqual(self.invite().status_code, 404)
@@ -121,6 +122,36 @@ class SharedEventTests(EventInviteTestCase):
         self.assertFalse(self.bob_user.notifications.exists())
         self.assertEqual(EventInvite.objects.get().status, EventInvite.DECLINED)
         self.assertTrue(Event.objects.filter(pk=self.event.pk).exists())
+
+    def test_accepted_guests_see_only_each_others_names_and_photos(self):
+        def add(name, status=None):
+            _, person = create_user_with_person(f"{name}@example.com", phone="555-0100")
+            self.event.people.add(person)
+            if status:
+                EventInvite.objects.create(event=self.event, invitee=person, status=status)
+            return person
+
+        carol = add("carol", EventInvite.ACCEPTED)
+        add("pending", EventInvite.PENDING)
+        add("declined", EventInvite.DECLINED)
+        add("uninvited")
+        self.event.people.add(Person.objects.create(owner=self.alice, first_name="Manual"))
+
+        self.invite()
+        self.client.force_authenticate(self.bob_user)
+        self.assertEqual(self.client.get(self.url).data["guests"], [])
+
+        expected = [{"id": carol.id, "first_name": "Carol", "last_name": "Test", "profile_picture_url": None}]
+        self.assertEqual(self.act("accept").data["guests"], expected)
+        for events in self.listed():
+            self.assertEqual((events[0]["guests"], events[0]["people"]), (expected, []))
+
+        for blocker, blocked in ((self.bob, carol), (carol, self.bob)):
+            block = Block.objects.create(blocker=blocker, blocked=blocked)
+            self.assertEqual(self.client.get(self.url).data["guests"], [])
+            block.delete()
+        Account.objects.filter(person=carol).update(suspended=True)
+        self.assertEqual(self.client.get(self.url).data["guests"], [])
 
     def test_suspending_the_host_hides_their_events_from_guests(self):
         self.accept()

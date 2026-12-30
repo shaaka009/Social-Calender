@@ -369,6 +369,7 @@ CORS must allow the website origin so `reset.html` can POST to the API (the site
 - Creating a connection typically starts **pending**; acceptance establishes the reverse edge as needed by view logic.
 - **Manual contacts** are `Person` rows owned by the user (`owner` set)—they are not shared accounts.
 - An app user's **profile details** (email, phone, birthday, location, extra contacts) are visible only to **mutually accepted** connections. The email shown is the user's chosen contact email, never their login email.
+- **Event invitations:** guests see the title, type, dates, `guest_note`, and the host. Guests who accepted also get `guests`, the other accepted guests (id, name, photo), minus blocked and suspended accounts. The owner's notes, tags, and `people` stay private.
 - Connection-scoped fields (nickname, org label, notes, tags, thresholds) are **private to the owner**, even when the target is an app user.
 - **Interactions** are visible only to the person who logged them.
 

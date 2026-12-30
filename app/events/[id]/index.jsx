@@ -5,11 +5,13 @@ import { router, useLocalSearchParams } from 'expo-router';
 import React, { useMemo } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Toast from 'react-native-root-toast';
+import ContactAvatar from '../../../components/contacts/ContactAvatar';
 import ReportModal from '../../../components/contacts/ReportModal';
 import CustomButton from '../../../components/CustomButton';
 import { formatDateRange } from '../../../components/events/eventDates';
 import useEventDetail, { eventDetailKey, isVirtualEventId } from '../../../components/events/useEventDetail';
 import HeaderTextButton from '../../../components/HeaderTextButton';
+import MoreMenu from '../../../components/MoreMenu';
 import ScreenHeader from '../../../components/ScreenHeader';
 import ScreenState from '../../../components/ScreenState';
 import ScreenWrapper from '../../../components/ScreenWrapper';
@@ -19,6 +21,7 @@ import { ENDPOINTS, apiFetch } from '../../../helpers/api';
 import { getPersonAvatarColors, getPersonInitials } from '../../../helpers/avatar';
 import { readableTextOn } from '../../../helpers/color';
 import { confirmDestructive } from '../../../helpers/confirm';
+import { useBlockPerson } from '../../../helpers/useBlocks';
 import useContacts from '../../../helpers/useContacts';
 import { useOneShot, useSubmitGuard } from '../../../helpers/useSubmitGuard';
 
@@ -43,6 +46,8 @@ const EventDetailsScreen = () => {
   // Snapshot kept after deletion so the screen doesn't refetch/flip to "not found" while popping.
   const [deletedEvent, setDeletedEvent] = React.useState(null);
   const [reporting, setReporting] = React.useState(false);
+  const [reportedGuest, setReportedGuest] = React.useState(null);
+  const { blockPerson, isBlocking } = useBlockPerson();
   const query = useEventDetail(deletedEvent ? null : eventId);
   const event = deletedEvent || query.data;
   const { isLoading, error, refetch } = query;
@@ -247,6 +252,38 @@ const EventDetailsScreen = () => {
           </View>
         ) : null}
 
+        {event.guests?.length ? (
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle} accessibilityRole="header">Other guests</Text>
+            {event.guests.map((guest) => {
+              const connId = connectionByPersonId[guest.id]?.id;
+              const name = displayNameFor(guest);
+              return (
+                <View key={guest.id} style={[styles.infoRow, styles.inviteRow]}>
+                  <Pressable
+                    style={({ pressed }) => [styles.guest, pressed && styles.pressed]}
+                    onPress={() => router.push(`/contacts/${connId}`)}
+                    disabled={!connId}
+                    accessibilityRole={connId ? 'button' : 'text'}
+                    accessibilityLabel={connId ? `View ${name}` : name}
+                  >
+                    <ContactAvatar person={guest} />
+                    <Text style={[styles.inviteName, connId && styles.valueLink]}>{name}</Text>
+                  </Pressable>
+                  <MoreMenu
+                    disabled={isBlocking}
+                    accessibilityLabel={`More options for ${name}`}
+                    actions={[
+                      { label: 'Report', icon: 'flag-outline', onPress: () => setReportedGuest(guest) },
+                      { label: 'Block', icon: 'ban-outline', onPress: () => blockPerson(guest) },
+                    ]}
+                  />
+                </View>
+              );
+            })}
+          </View>
+        ) : null}
+
         {people.length ? (
           <View style={styles.section}>
             <Text style={styles.sectionTitle} accessibilityRole="header">People</Text>
@@ -314,7 +351,7 @@ const EventDetailsScreen = () => {
               ) : null}
             </View>
             <Text style={styles.hint}>
-              Guests see the title, type, dates, and note for guests. Your notes, tags, and people stay private. To remove a guest, take them off the event.
+              Guests see the title, type, dates, and note for guests. Guests who accept can see each other&apos;s names and photos. Your notes, tags, and anyone who hasn&apos;t accepted stay private. To remove a guest, take them off the event.
             </Text>
             {guests.map((p) => {
               const name = displayNameFor(p);
@@ -355,6 +392,7 @@ const EventDetailsScreen = () => {
 
         {isPending ? (
           <View style={styles.section}>
+            <Text style={styles.hint}>If you accept, other guests who accepted will see your name and photo.</Text>
             <CustomButton
               title="Accept"
               onPress={() => sendInviteAction('accept', {}, 'Added to your calendar')}
@@ -393,6 +431,7 @@ const EventDetailsScreen = () => {
           />
         ) : null}
       </ScrollView>
+      {reportedGuest ? <ReportModal person={reportedGuest} onClose={() => setReportedGuest(null)} /> : null}
       {reporting ? <ReportModal person={event.host} eventId={event.id} onClose={() => setReporting(false)} /> : null}
     </ScreenWrapper>
   );
@@ -500,6 +539,12 @@ const createStyles = (theme) => StyleSheet.create({
   },
   inviteRow: {
     alignItems: 'center',
+  },
+  guest: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
   },
   inviteName: {
     ...theme.typography.body,

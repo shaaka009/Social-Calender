@@ -113,6 +113,9 @@ const EventInvitesScreen = () => {
         keyExtractor={(item) => String(item.id)}
         contentContainerStyle={styles.container}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+        ListHeaderComponent={invites?.length ? (
+          <Text style={styles.subtitle}>If you accept, other guests who accepted will see your name and photo.</Text>
+        ) : null}
         ListEmptyComponent={
           <EmptyState
             icon="mail-open-outline"
