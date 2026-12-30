@@ -33,7 +33,8 @@ Look only at what you need. Don't browse private notes or galleries unrelated to
 - **Suspend:** use Suspend account on the report, or uncheck `is_active`. This signs the user out. Use the console or admin, since raw SQL skips suspension.
 - **Remove profile text:** clear the field in the ops console.
 - **Remove a profile photo:** clear it on the Person in Django admin.
-- **Remove an interaction, event, or gallery photo:** delete the row in Django admin or the console's Data tab.
+- **Remove a shared interaction note:** clear the interaction's `notes` field in Django admin or the console's Data tab. Deleting the row also erases the reporter's private note.
+- **Remove an event or gallery photo:** delete the row in Django admin or the console's Data tab.
 - **Under 18:** delete the account, unless it's needed as evidence.
 - **Appeals:** reread the report and reply. Lift the suspension if it was a mistake.
 
