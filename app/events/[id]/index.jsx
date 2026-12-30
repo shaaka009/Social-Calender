@@ -80,6 +80,7 @@ const EventDetailsScreen = () => {
   const guests = isImmutable ? [] : people.filter((p) => (
     inviteStatus[p.id] || (p.is_app_user && connectionByPersonId[p.id]?.is_mutual)
   ));
+  const uninvited = guests.filter((p) => !inviteStatus[p.id]);
   const eventType = EVENT_TYPES.find((t) => t.value === event.type);
   const dateText = event.start_date ? formatDateRange(event.start_date, event.end_date, 'long') : '—';
 
@@ -141,6 +142,36 @@ const EventDetailsScreen = () => {
         backgroundColor: theme.colors.error,
       });
     }
+  });
+
+  // One request per person, so each invite counts against the server's rate limit.
+  const inviteAll = () => runInvite(async () => {
+    let sent = 0;
+    let failure = null;
+    try {
+      for (const person of uninvited) {
+        const updated = await apiFetch(`${ENDPOINTS.EVENT_DETAIL(eventId)}invite/`, {
+          method: 'POST',
+          body: JSON.stringify({ person_id: person.id }),
+        });
+        queryClient.setQueryData(eventDetailKey(eventId), updated);
+        sent += 1;
+      }
+    } catch (err) {
+      failure = err.message || 'Something went wrong. Please try again.';
+      queryClient.invalidateQueries({ queryKey: eventDetailKey(eventId) });
+    }
+    if (sent) queryClient.invalidateQueries({ queryKey: ['events'] });
+    Toast.show(
+      failure
+        ? `Invited ${sent} of ${uninvited.length}. ${failure}`
+        : `Invited ${sent} ${sent === 1 ? 'person' : 'people'}`,
+      {
+        duration: Toast.durations.LONG,
+        position: Toast.positions.BOTTOM,
+        backgroundColor: failure ? theme.colors.error : theme.colors.success,
+      },
+    );
   });
 
   return (
@@ -270,7 +301,18 @@ const EventDetailsScreen = () => {
 
         {guests.length ? (
           <View style={styles.section}>
-            <Text style={styles.sectionTitle} accessibilityRole="header">Invitations</Text>
+            <View style={styles.sectionHeader}>
+              <Text style={styles.sectionTitle} accessibilityRole="header">Invitations</Text>
+              {uninvited.length ? (
+                <CustomButton
+                  title="Invite all"
+                  variant="outline"
+                  size="sm"
+                  disabled={isResponding}
+                  onPress={inviteAll}
+                />
+              ) : null}
+            </View>
             <Text style={styles.hint}>
               Guests see the title, type, dates, and note for guests. Your notes, tags, and people stay private. To remove a guest, take them off the event.
             </Text>
@@ -411,6 +453,12 @@ const createStyles = (theme) => StyleSheet.create({
     color: theme.colors.textDark,
   },
   section: {
+    gap: spacing.md,
+  },
+  sectionHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
     gap: spacing.md,
   },
   sectionTitle: {
