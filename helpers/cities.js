@@ -1,7 +1,10 @@
 import cities from "../constants/cities.json";
+import coordinates from "../constants/cityCoordinates.json";
 
 // Every city of 50,000 or more, plus every US place of 5,000 or more.
 // Source: GeoNames (CC-BY 4.0), https://www.geonames.org/
+// cityCoordinates.json holds [latitude, longitude] in the same order as cities.json.
+// It is separate because djangoproject/accounts/cities.py expects three values per row.
 
 const fold = (value) =>
   (value || "")
@@ -12,15 +15,22 @@ const fold = (value) =>
     .replace(/\s+/g, " ")
     .trim();
 
-const INDEX = cities.map(([name, region, country]) => {
+const INDEX = cities.map(([name, region, country], i) => {
   const label = [name, region, country].filter(Boolean).join(", ");
-  return { label, city: fold(name), blob: fold(label) };
+  const [latitude, longitude] = coordinates[i];
+  return { label, city: fold(name), blob: fold(label), coordinate: { latitude, longitude } };
 });
 
 const BY_LABEL = new Map(INDEX.map((row) => [row.blob, row.label]));
+const COORDINATES = new Map(INDEX.map((row) => [row.blob, row.coordinate]));
 
 export function canonicalCity(value) {
   return BY_LABEL.get(fold(value)) || "";
+}
+
+// Null for older free-text locations that are not in the list.
+export function cityCoordinate(value) {
+  return COORDINATES.get(fold(value)) || null;
 }
 
 export function searchCities(query, limit = 8) {
