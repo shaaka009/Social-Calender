@@ -103,7 +103,9 @@
           <ul>
             <li>Render — API hosting and database</li>
             <li>Cloudflare — website, DNS, and private media storage</li>
-            <li>Resend — account emails</li>
+            <li>Resend — account emails and other email we send</li>
+            <li>Porkbun — forwards email you send to our support address</li>
+            <li>Google (Gmail) — our support mailbox</li>
             <li>Apple Maps, and Google Maps on Android — map display of a city you entered</li>
           </ul>
 
@@ -128,11 +130,36 @@
           <h2>Retention &amp; deletion</h2>
           <p>
             We keep your data while your account is active. You can delete your
-            account in the app (Settings → Delete Account). Deletion removes your
-            account and associated data from our primary systems. If a hosting
-            provider keeps backups, those copies expire on that provider’s
-            schedule.
+            account in the app (Settings → Delete Account). Deletion immediately
+            removes your account and associated data from our live database and
+            media storage. Some records follow their own schedule:
           </p>
+          <ul>
+            <li>
+              <strong>Unverified signups</strong> — deleted about 7 days after
+              the last verification code was sent.
+            </li>
+            <li>
+              <strong>Sign-in sessions</strong> — expire 7 days after they were
+              last renewed and are then deleted.
+            </li>
+            <li>
+              <strong>Database backups</strong> — copies of deleted data expire
+              within 7 days.
+            </li>
+            <li>
+              <strong>Server logs</strong> — kept for up to 30 days.
+            </li>
+            <li>
+              <strong>Account emails</strong> — Resend keeps the emails we send
+              and their delivery records for 30 days.
+            </li>
+            <li>
+              <strong>Abuse reports</strong> — a copy of reported content can be
+              kept after an account is deleted, for as long as we need it to
+              keep the service safe or meet legal obligations.
+            </li>
+          </ul>
 
           <h2>Security</h2>
           <p>
