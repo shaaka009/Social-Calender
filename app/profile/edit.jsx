@@ -198,6 +198,10 @@ const EditProfileScreen = () => {
           <Text style={styles.changePhotoText}>Change Photo</Text>
         </Pressable>
 
+        <Text style={styles.hint}>
+          Anyone on Social Calendar can see your name and photo in search.
+        </Text>
+
         <View style={styles.rowInputs}>
           <View style={styles.flex}>
             <CustomInput
@@ -234,10 +238,11 @@ const EditProfileScreen = () => {
               <Text style={styles.addTagText}>Add</Text>
             </Pressable>
           </View>
+          <Text style={styles.hint}>Only you can see your tags.</Text>
           {tagsLoading ? (
-            <Text style={styles.tagHint}>Loading tags…</Text>
+            <Text style={styles.hint}>Loading tags…</Text>
           ) : tags.length === 0 ? (
-            <Text style={styles.tagHint}>No tags yet.</Text>
+            <Text style={styles.hint}>No tags yet.</Text>
           ) : (
             <View style={styles.tagWrap}>
               {tags.map((tag) => (
@@ -257,6 +262,9 @@ const EditProfileScreen = () => {
 
         <View style={styles.section}>
           <Text style={styles.sectionTitle} accessibilityRole="header">Contact Information</Text>
+          <Text style={styles.hint}>
+            Only people you connect with can see your contact details, full birthday, and city. People who have your email can also use it to find you.
+          </Text>
           <ContactMethodsEditor
             rows={contactRows}
             onChange={setContactRows}
@@ -308,7 +316,7 @@ const EditProfileScreen = () => {
           <View style={styles.modalCard} accessibilityRole="summary">
             <Text style={styles.modalTitle} accessibilityRole="header">Contact email</Text>
             <Text style={styles.modalBody}>
-              This is the email your contacts see, not your sign-in email. Changing it will not affect how you sign in.
+              Your connections see this email. Anyone on Social Calendar who has it can also find you through search or their phone contacts. Clear it to stop that. Changing it will not affect how you sign in.
             </Text>
             <Pressable
               style={styles.modalCloseButton}
@@ -390,7 +398,7 @@ const createStyles = (theme) => StyleSheet.create({
     fontSize: theme.fontSize.md,
     fontWeight: "600",
   },
-  tagHint: {
+  hint: {
     ...theme.typography.bodySmall,
     color: theme.colors.textLight,
   },

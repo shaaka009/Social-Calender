@@ -113,8 +113,11 @@ const OnboardingStep1 = () => {
           >
             <Text style={styles.stepText}>Step 1 of 3</Text>
             <Text style={styles.title} accessibilityRole="header">Complete Your Profile</Text>
+            <Text style={[styles.description, styles.disclosure]}>
+              Only people you connect with can see these details, including your full birthday. You can skip this and complete it later.
+            </Text>
             <Text style={styles.description}>
-              Help us personalize your experience. You can skip this and complete it later.
+              Your sign-in email is also your contact email for now. People who have it can find you, and your connections can see it. You can change or clear it in Edit Profile.
             </Text>
 
             <View style={styles.form}>
@@ -198,6 +201,9 @@ const createStyles = (theme) => StyleSheet.create({
     ...theme.typography.body,
     color: theme.colors.textLight,
     marginBottom: spacing.xxl,
+  },
+  disclosure: {
+    marginBottom: spacing.sm,
   },
   form: {
     gap: spacing.lg,
