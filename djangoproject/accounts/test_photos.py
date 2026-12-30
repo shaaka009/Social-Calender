@@ -6,10 +6,11 @@ from unittest.mock import patch
 
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import call_command
+from django.urls import reverse
 from PIL import Image
 
 from .image_utils import InvalidImageError
-from .models import ContactPhoto, Person, delete_user_account
+from .models import Account, Block, Connection, ContactPhoto, Person, delete_user_account
 from .test_compliance import MediaTestCase
 from .test_main import create_user_with_person
 
@@ -68,3 +69,91 @@ class PhotoStorageTests(PhotoTestCase):
         self.assertEqual(row["id"], mine.id)
         self.assertEqual(row["contact"], {"id": self.other.id, "first_name": "Other", "last_name": "Test"})
         self.assertTrue(row["image"].startswith("data:image/jpeg;base64,"))
+
+
+class GalleryTestCase(PhotoTestCase):
+    def connect(self):
+        Connection.objects.create(owner=self.other, target=self.person, status=Connection.ACCEPTED)
+        return Connection.objects.create(owner=self.person, target=self.other, status=Connection.ACCEPTED)
+
+    def url(self, connection, photo_id=None):
+        if photo_id:
+            return reverse("connection-remove-photo", args=[connection.id, photo_id])
+        return reverse("connection-photos", args=[connection.id])
+
+    def post(self, connection, size=(8, 8)):
+        return self.client.post(self.url(connection), {"image": image_file(size)}, format="multipart")
+
+    def listed(self, connection):
+        return [row["id"] for row in self.client.get(self.url(connection)).data]
+
+    def assert_closed(self, connection, photo):
+        self.assertEqual(self.client.get(self.url(connection)).status_code, 404)
+        self.assertEqual(self.post(connection).status_code, 404)
+        self.assertEqual(self.client.delete(self.url(connection, photo.id)).status_code, 404)
+
+
+class GalleryTests(GalleryTestCase):
+    def test_both_people_add_and_remove(self):
+        mine = self.connect()
+        theirs = Connection.objects.get(owner=self.other)
+        resp = self.post(mine)
+        self.assertEqual(resp.status_code, 201, resp.data)
+        self.assertEqual(resp.data["uploader"], self.person.id)
+        self.assertTrue(resp.data["image"].startswith("http://testserver/media/contact_photos/"))
+
+        self.client.force_authenticate(self.other_user)
+        self.assertEqual(self.listed(theirs), [resp.data["id"]])
+        self.assertEqual(self.client.delete(self.url(theirs, resp.data["id"])).status_code, 204)
+        self.assertEqual(self.stored_files(), [])
+
+    def test_manual_contact_gallery_is_owner_only(self):
+        manual = Person.objects.create(owner=self.person, first_name="Manual")
+        connection = Connection.objects.create(owner=self.person, target=manual, status=Connection.ACCEPTED)
+        self.assertEqual(self.post(connection).status_code, 201)
+        self.client.force_authenticate(self.other_user)
+        self.assert_closed(connection, ContactPhoto.objects.get())
+
+    def test_outsiders_and_one_sided_connections_get_nothing(self):
+        photo = self.add()
+        pending = Connection.objects.create(owner=self.person, target=self.other)
+        self.assert_closed(pending, photo)
+        self.client.force_authenticate(self.other_user)
+        self.assert_closed(pending, photo)  # The recipient of a pending request.
+
+        Connection.objects.filter(pk=pending.pk).update(status=Connection.ACCEPTED)
+        self.client.force_authenticate(self.user)
+        self.assert_closed(pending, photo)
+
+        Connection.objects.create(owner=self.other, target=self.person, status=Connection.ACCEPTED)
+        outsider, third = create_user_with_person("third@example.com")
+        theirs = Connection.objects.create(owner=third, target=Person.objects.create(owner=third))
+        self.client.force_authenticate(outsider)
+        self.assert_closed(pending, photo)
+        self.assertEqual(self.client.delete(self.url(theirs, photo.id)).status_code, 404)
+
+        self.client.force_authenticate(self.user)
+        Block.objects.create(blocker=self.other, blocked=self.person)
+        self.assert_closed(pending, photo)
+
+    def test_upload_limits(self):
+        connection = self.connect()
+        self.assertEqual(self.post(connection, (3000, 10)).status_code, 400)
+        self.assertEqual(self.client.post(self.url(connection), {}, format="multipart").status_code, 400)
+        self.assertEqual(self.post(connection).status_code, 201)
+        with patch.object(ContactPhoto, "MAX_PER_GALLERY", 1):
+            resp = self.post(connection)
+        self.assertEqual(resp.status_code, 400)
+        self.assertIn("gallery", resp.data["message"])
+        self.assertEqual(len(self.stored_files()), 1)
+
+        with patch("rest_framework.throttling.ScopedRateThrottle.THROTTLE_RATES", {"photo_upload": "1/hour"}):
+            self.assertEqual(self.post(connection).status_code, 429)
+            self.assertEqual(self.client.get(self.url(connection)).status_code, 200)
+
+    def test_suspended_uploaders_photos_are_hidden(self):
+        connection = self.connect()
+        mine = self.add()
+        self.add(self.other, self.person)
+        Account.objects.filter(user=self.other_user).update(suspended=True)
+        self.assertEqual(self.listed(connection), [mine.id])

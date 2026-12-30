@@ -14,6 +14,7 @@ from .models import (
     Person,
     Account,
     Connection,
+    ContactPhoto,
     Interaction,
     Report,
     Event,
@@ -1099,6 +1100,15 @@ class UserProfileSerializer(serializers.Serializer):
             person.save()
         
         return person
+
+class ContactPhotoSerializer(serializers.ModelSerializer):
+    image = serializers.ImageField(validators=[validate_image_upload])
+
+    class Meta:
+        model = ContactPhoto
+        fields = ("id", "image", "uploader", "created_at")
+        read_only_fields = ("id", "uploader", "created_at")
+
 
 # -------------------------------------------------------------------
 # Blocking and reporting
