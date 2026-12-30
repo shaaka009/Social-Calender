@@ -1,5 +1,6 @@
 """Data export, retention, image handling, and account deletion."""
 
+import json
 import tempfile
 from datetime import timedelta
 from io import BytesIO, StringIO
@@ -8,7 +9,7 @@ from pathlib import Path
 from django.contrib import admin
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.core.management import call_command
+from django.core.management import CommandError, call_command
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
@@ -17,7 +18,7 @@ from rest_framework.test import APIClient
 from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken
 from rest_framework_simplejwt.tokens import RefreshToken
 
-from .models import Account, Connection, Person
+from .models import Account, Block, Connection, Event, Interaction, Person, Report
 from .test_main import create_user_with_person
 from .test_privacy import make_png_bytes
 
@@ -139,3 +140,47 @@ class ImageHandlingTests(MediaTestCase):
         resp = self.client.delete(reverse("delete_account"), {"password": "password"}, format="json")
         self.assertEqual(resp.status_code, 204)
         self.assertEqual(self.stored_files(), [])
+
+
+class ExportTests(MediaTestCase):
+    def export(self, email="pics@example.com"):
+        out = StringIO()
+        call_command("export_user_data", email, stdout=out)
+        return out.getvalue(), json.loads(out.getvalue())
+
+    def test_export_holds_only_what_belongs_to_the_user(self):
+        self.upload()
+        _, other = create_user_with_person("other@example.com", phone="555-0199")
+        _, third = create_user_with_person("third@example.com")
+        Connection.objects.create(owner=self.person, target=other, status="accepted", notes="my label")
+        Connection.objects.create(owner=other, target=self.person, status="accepted", notes="their label")
+        manual = Person.objects.create(owner=self.person, first_name="Manual", phone="555-0100")
+        Connection.objects.create(owner=self.person, target=manual, status="accepted")
+        for actor, target, notes, shared in (
+            (self.person, other, "my private note", False),
+            (other, self.person, "their private note", False),
+            (other, self.person, "shared note", True),
+        ):
+            Interaction.objects.create(actor=actor, target=target, date="2026-01-01", type="call", notes=notes, shared=shared)
+        Event.objects.create(user=self.user, title="Lunch", start_date="2026-01-01").people.add(other)
+        Block.objects.create(blocker=third, blocked=self.person)
+        Report.objects.create(reporter=self.person, reported=other, reason="spam", content={"profile": {"id": other.id}})
+        Report.objects.create(reporter=other, reported=self.person, reason="harassment")
+
+        raw, data = self.export("PICS@example.com")
+        self.assertTrue(data["profile"]["profile_picture"].startswith("data:image/jpeg;base64,"))
+        self.assertEqual({row["notes"] for row in data["interactions"]}, {"my private note", "shared note"})
+        self.assertEqual(data["events"][0]["people"][0]["first_name"], "Other")
+        self.assertEqual([row["reason"] for row in data["reports_made"]], ["Spam or scam"])
+        self.assertEqual(data["blocked_people"], [])
+        for kept in ("my label", "555-0100"):
+            self.assertIn(kept, raw)
+        for hidden in ("their label", "their private note", "555-0199", "other@example.com", self.user.password):
+            self.assertNotIn(hidden, raw)
+
+        _, theirs = self.export("other@example.com")
+        self.assertEqual({row["notes"] for row in theirs["interactions"]}, {"their private note", "shared note"})
+
+    def test_unknown_email_is_an_error(self):
+        with self.assertRaises(CommandError):
+            self.export("nobody@example.com")
