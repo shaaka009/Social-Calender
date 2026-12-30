@@ -123,7 +123,7 @@ services:
     plan: starter
     schedule: "20 4 * * *"
     buildCommand: pip install -r requirements.txt
-    startCommand: "cd djangoproject && python manage.py flushexpiredtokens"
+    startCommand: "cd djangoproject && python manage.py flushexpiredtokens && python manage.py purge_unverified_accounts"
     envVars:
       - key: PYTHON_VERSION
         value: "3.12.4"
