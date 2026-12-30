@@ -339,6 +339,7 @@ REST_FRAMEWORK = {
         'match': '10/hour',
         'report': '10/hour',
         'event_invite': '50/hour',
+        'connection_request': '50/hour',
         'photo_upload': '60/hour',
         # Per client IP (or per user when authenticated).
         'auth_signin': '10/min',
@@ -355,7 +356,7 @@ REST_FRAMEWORK = {
 # SimpleJWT settings
 SIMPLE_JWT = {
     'ACCESS_TOKEN_LIFETIME': timedelta(minutes=30),
-    'REFRESH_TOKEN_LIFETIME': timedelta(days=7),
+    'REFRESH_TOKEN_LIFETIME': timedelta(days=90),
     'ROTATE_REFRESH_TOKENS': True,       # Issue new refresh token on each refresh
     # Requires rest_framework_simplejwt.token_blacklist. Run
     # `manage.py flushexpiredtokens` periodically to prune the tables.
@@ -442,6 +443,9 @@ else:
 
 DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "Social Calendar <hello@join-social.com>")
 SUPPORT_EMAIL = "support@join-social.com"
+
+# Expo access token for push notifications. Unset turns push off.
+EXPO_ACCESS_TOKEN = os.environ.get("EXPO_ACCESS_TOKEN", "")
 
 # "Last updated" date of website/terms/index.html. Change both together.
 TERMS_VERSION = "2026-12-30"

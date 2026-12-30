@@ -66,6 +66,9 @@ services:
       # Preferred: Resend HTTPS API (works on Render free tier; SMTP ports are blocked).
       - key: RESEND_API_KEY
         sync: false
+      # Expo access token for push notifications. Unset turns push off.
+      - key: EXPO_ACCESS_TOKEN
+        sync: false
       # Optional SMTP fallback (ignored when RESEND_API_KEY is set, or when
       # EMAIL_HOST is smtp.resend.com and EMAIL_HOST_PASSWORD holds the re_ key).
       - key: EMAIL_HOST
@@ -116,6 +119,11 @@ services:
           name: social-calendar-api
           type: web
           envVarKey: FRONTEND_BASE_URL
+      - key: EXPO_ACCESS_TOKEN
+        fromService:
+          name: social-calendar-api
+          type: web
+          envVarKey: EXPO_ACCESS_TOKEN
 
   - type: cron
     name: social-calendar-flush-tokens

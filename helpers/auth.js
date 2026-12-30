@@ -4,6 +4,7 @@ import { Platform } from 'react-native';
 
 const ACCESS_TOKEN_KEY = 'auth_access_token';
 const REFRESH_TOKEN_KEY = 'auth_refresh_token';
+const PUSH_TOKEN_KEY = 'push_token';
 
 // SecureStore works on iOS/Android. Web uses localStorage so a reload keeps the session.
 const isNative = Platform.OS === 'ios' || Platform.OS === 'android';
@@ -67,11 +68,24 @@ export async function storeTokens({ access, refresh }) {
   await _set(REFRESH_TOKEN_KEY, refresh);
 }
 
+export async function getPushToken() {
+  return _get(PUSH_TOKEN_KEY);
+}
+
+export async function storePushToken(token) {
+  await _set(PUSH_TOKEN_KEY, token);
+}
+
 export async function clearTokens() {
   await _del(ACCESS_TOKEN_KEY);
   await _del(REFRESH_TOKEN_KEY);
+  await _del(PUSH_TOKEN_KEY);
   // Every way a session ends lands here. A cache failure must not block it.
-  await Promise.allSettled([Image.clearMemoryCache(), Image.clearDiskCache()]);
+  await Promise.allSettled([
+    Image.clearMemoryCache(),
+    Image.clearDiskCache(),
+    Platform.OS === 'ios' && require('expo-notifications').dismissAllNotificationsAsync(),
+  ]);
 }
 
 /**

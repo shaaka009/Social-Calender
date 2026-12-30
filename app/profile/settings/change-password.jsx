@@ -7,6 +7,7 @@ import LoadingState from "../../../components/LoadingState";
 import ScreenWrapper from "../../../components/ScreenWrapper";
 import { screenPadding, spacing, useTheme } from "../../../constants/theme";
 import { storeTokens } from "../../../helpers/auth";
+import { registerForPush } from "../../../helpers/push";
 import useDiscardGuard from "../../../helpers/useDiscardGuard";
 import { useOneShot, useSubmitGuard } from "../../../helpers/useSubmitGuard";
 import { useChangePasswordMutation } from "../../../helpers/useProfile";
@@ -43,6 +44,7 @@ const ChangePasswordScreen = () => {
       // The server revoked every existing session; keep this device signed in.
       if (result?.tokens?.access && result?.tokens?.refresh) {
         await storeTokens(result.tokens);
+        registerForPush();
       }
       Alert.alert("Success", result?.message || "Your password has been updated.", [
         {

@@ -12,6 +12,7 @@ from django.utils.encoding import force_bytes
 from django.utils.http import urlsafe_base64_encode
 from rest_framework import status
 from rest_framework.test import APITestCase
+from rest_framework_simplejwt.tokens import RefreshToken
 
 from djangoproject.settings import normalize_admin_path
 
@@ -231,6 +232,11 @@ class TokenRevocationTests(APITestCase):
 
     def _refresh(self, refresh):
         return self.client.post(reverse("token_refresh"), {"refresh": refresh}, format="json")
+
+    def test_refresh_token_lasts_90_days_from_each_renewal(self):
+        renewed = self._refresh(self._tokens()["refresh"]).json()["refresh"]
+        token = RefreshToken(renewed)
+        self.assertEqual(token["exp"] - token["iat"], timedelta(days=90).total_seconds())
 
     def test_signout_blacklists_refresh_token(self):
         tokens = self._tokens()

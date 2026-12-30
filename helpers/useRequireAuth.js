@@ -1,6 +1,7 @@
 import { router, useSegments } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { hasLikelySession } from './api';
+import { ignorePushTaps } from './push';
 
 const PUBLIC_SEGMENTS = new Set([
   'welcome',
@@ -30,7 +31,7 @@ export default function useRequireAuth() {
 
     if (PUBLIC_SEGMENTS.has(root)) {
       setChecking(false);
-      return undefined;
+      return ignorePushTaps();
     }
 
     (async () => {

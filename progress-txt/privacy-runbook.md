@@ -38,6 +38,7 @@ The export contains what that user can see in the app:
 - Their own notes, tags, and nicknames. Private notes other people wrote about them are left out.
 - Events include the invites they sent and received. Accepted invites list the other accepted guests under `guests`. A declined invite shows only the host, because declining ends access to the event. Invites from a suspended host are left out.
 - Other app users appear by name only.
+- `push_devices` lists the push tokens registered to them, and `profile` includes their notification preferences.
 - Photos are embedded in the file. `gallery_photos` holds the gallery photos they uploaded and leaves out ones other people added. Each is about 0.4 MB, so a heavy user's export can be large.
 - Blocks and reports made by other people are left out to protect those people. Review them by hand if the requester asks for everything.
 
@@ -52,14 +53,24 @@ If a database backup is ever restored, repeat any deletions made since that back
 Write down when and how you found out. Then, as needed:
 
 - Save the Render logs before they expire (7 days on the Hobby plan).
-- Rotate exposed secrets: `DJANGO_SECRET_KEY` (signs everyone out), the database password, R2 keys, `RESEND_API_KEY`, and provider passwords.
-- Suspend or reset affected accounts in the ops console. Removing a password signs the user out.
+- Rotate exposed secrets: `DJANGO_SECRET_KEY` (signs everyone out), the database password, R2 keys, `RESEND_API_KEY`, `EXPO_ACCESS_TOKEN`, the Apple push key, and provider passwords.
+- To rotate `EXPO_ACCESS_TOKEN`, create a new token at expo.dev/settings/access-tokens, save it on both the API and the `social-calendar-reminders` cron in Render, then revoke the old one. Removing the variable stops all push notifications. Keep enhanced push security on.
+- To rotate the Apple push key, run `npx eas-cli credentials -p ios` and replace the push notifications key, then revoke the old key in the Apple Developer account. Users' push tokens keep working. Check the next cron log for `InvalidCredentials`.
+- After a forced sign-out, such as rotating `DJANGO_SECRET_KEY`, clear push devices so signed-out phones stop receiving notifications:
+
+  ```bash
+  cd djangoproject
+  python manage.py shell -c "from accounts.models import PushDevice; PushDevice.objects.all().delete()"
+  ```
+
+  Phones register again when their owners sign in.
+- Suspend or reset affected accounts in the ops console. Removing a password signs the user out and removes their push devices.
 - Ship a fix, or suspend the service in Render if data is still leaking.
 - Update the local `.env` after rotating anything.
 
 ### 2. Assess
 
-Work out what was accessed, by whom, for how long, and whose data it was. The app holds names, emails, phone numbers, birthdays, cities, photos, notes, and hashed passwords. Use profile cities and time zones to estimate which states are affected, and assume any state could be.
+Work out what was accessed, by whom, for how long, and whose data it was. The app holds names, emails, phone numbers, birthdays, cities, photos, notes, push tokens, and hashed passwords. Use profile cities and time zones to estimate which states are affected, and assume any state could be.
 
 ### 3. Decide on notice with a lawyer
 
@@ -79,7 +90,7 @@ Write down the cause and the fix, and keep the record with the decision on notic
 
 ## Preparation
 
-- Turn on two-factor authentication for Render, Cloudflare, Resend, GitHub, Apple, Porkbun, and the support mailbox.
+- Turn on two-factor authentication for Render, Cloudflare, Resend, Expo, GitHub, Apple, Porkbun, and the support mailbox.
 - Confirm the Render database is on a paid plan, since the free plan has no backups.
-- Save the data processing terms for Render, Cloudflare, and Resend.
+- Save the data processing terms for Render, Cloudflare, Resend, and Expo.
 - Keep production credentials off shared machines and delete downloaded backups.

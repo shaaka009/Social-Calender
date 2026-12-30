@@ -94,8 +94,15 @@
             </li>
             <li><strong>Support</strong> — messages you send us.</li>
             <li>
+              <strong>Push notifications</strong> — if you turn them on, a
+              push token that lets us reach your device, when the app last
+              checked in from it, and an ID used to confirm delivery. We also
+              store which kinds of notifications you choose to receive.
+            </li>
+            <li>
               <strong>Technical data</strong> — your device’s time zone, used
-              to work out what day it is for you, and sign-in session records.
+              to work out what day it is for you and to deliver reminders
+              during your daytime, and sign-in session records.
               Our hosting providers process IP addresses and request details
               to deliver and protect the service.
             </li>
@@ -106,6 +113,7 @@
             <li>
               To provide the app, including reminders, invitations, and maps
             </li>
+            <li>To send push notifications you turn on</li>
             <li>To sign you in and send account emails</li>
             <li>To answer support requests</li>
             <li>
@@ -172,6 +180,12 @@
           </ul>
 
           <p>
+            Push notifications can include a first name, such as who invited
+            someone or whose birthday it is. They never include event titles,
+            notes, nicknames, ages, or email addresses.
+          </p>
+
+          <p>
             We don’t tell someone that you blocked or reported them, though
             they may work it out.
           </p>
@@ -193,6 +207,7 @@
             <li>Render — app servers and database</li>
             <li>Cloudflare — website, DNS, and private photo storage</li>
             <li>Resend — account emails and other email we send</li>
+            <li>Expo — sends push notifications, which Apple delivers to your device</li>
             <li>Porkbun — forwards email you send to our support address</li>
             <li>Google (Gmail) — our support mailbox</li>
           </ul>
@@ -224,8 +239,10 @@
           <h2>Cookies and Do Not Track</h2>
           <p>
             join-social.com doesn’t set its own cookies and has no advertising
-            or analytics trackers. The app keeps sign-in tokens and cached
-            images on your device and clears them when you sign out.
+            or analytics trackers. The app keeps sign-in tokens, its push
+            token, and cached images on your device and clears them when you
+            sign out. It also remembers on your device that it has asked
+            about notifications, so it doesn’t ask again.
           </p>
 
           <p>
@@ -266,8 +283,15 @@
               the last verification code was sent.
             </li>
             <li>
-              <strong>Sign-in sessions</strong> — expire 7 days after they
+              <strong>Sign-in sessions</strong> — expire 90 days after they
               were last renewed and are then deleted.
+            </li>
+            <li>
+              <strong>Push tokens</strong> — deleted when you sign out, change
+              or reset your password, or delete your account, when an account
+              is suspended, when a token stops working, or 90 days after the
+              app last checked in from that device. Expo keeps the contents
+              of a notification only as long as it takes to pass it to Apple.
             </li>
             <li>
               <strong>Database backups</strong> — copies of deleted data
@@ -301,6 +325,10 @@
             <li>
               Leave an event you accepted to remove yourself from its guest
               list.
+            </li>
+            <li>
+              Turn push notifications on or off in Settings → Notifications,
+              or turn them off for the app in your device’s settings.
             </li>
             <li>
               Withdraw access to your phone’s contacts in your device’s

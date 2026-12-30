@@ -39,6 +39,12 @@ const ProfileLayout = () => {
         }}
       />
       <Stack.Screen
+        name="settings/notifications"
+        options={{
+          title: "Notifications",
+        }}
+      />
+      <Stack.Screen
         name="settings/past-interactions"
         options={{
           title: "Past Interactions",

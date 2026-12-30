@@ -1,8 +1,10 @@
 import logging
 
+from django.conf import settings
 from django.db import models, router, transaction
 from django.db.models.signals import post_delete, pre_delete
 from django.dispatch import receiver
+from django.utils import timezone
 from django.contrib.auth import get_user_model
 
 from .image_utils import resize_profile_picture
@@ -136,11 +138,13 @@ class Notification(models.Model):
     UPCOMING_EVENT = "UPCOMING_EVENT"
     NO_CONTACT = "NO_CONTACT"
     EVENT_INVITE = "EVENT_INVITE"
+    BIRTHDAY = "BIRTHDAY"
 
     NOTIFICATION_TYPE_CHOICES = [
         (UPCOMING_EVENT, "Upcoming Event"),
         (NO_CONTACT, "No Contact"),
         (EVENT_INVITE, "Event Invite"),
+        (BIRTHDAY, "Birthday"),
     ]
 
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="notifications")
@@ -155,6 +159,7 @@ class Notification(models.Model):
         related_name='notifications_related',
     )
     date = models.DateField(null=True, blank=True)
+    pushed = models.BooleanField(default=False, db_default=False, help_text="The reminder push was handled.")
 
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -327,6 +332,8 @@ class Account(models.Model):
     )
     terms_version = models.CharField(max_length=20, blank=True, default="")
     terms_accepted_at = models.DateTimeField(null=True, blank=True)
+    push_reminders = models.BooleanField(default=True, db_default=True)
+    push_invites = models.BooleanField(default=True, db_default=True)
 
     def save(self, *args, **kwargs):
         fields = kwargs.get("update_fields")
@@ -347,6 +354,24 @@ class Account(models.Model):
 
     def __str__(self):
         return str(self.user)
+
+
+class PushDevice(models.Model):
+    """A phone that receives push notifications for `user` while its session lasts."""
+
+    MAX_PER_USER = 5
+
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="push_devices")
+    token = models.CharField(max_length=255, unique=True)
+    last_seen = models.DateTimeField(default=timezone.now)
+    receipt_id = models.CharField(max_length=64, blank=True, default="")
+
+    def __str__(self):
+        return f"Push device {self.pk} of user {self.user_id}"
+
+    @staticmethod
+    def expiry_cutoff():
+        return timezone.now() - settings.SIMPLE_JWT["REFRESH_TOKEN_LIFETIME"]
 
 
 def delete_user_account(user):
@@ -418,6 +443,11 @@ class Connection(models.Model):
 
     def __str__(self):
         return f"{self.owner} ➜ {self.target} ({self.status})"
+
+    @property
+    def contact_since(self):
+        """Day the no-contact count starts: the last interaction, else when the contact was added."""
+        return self.last_contact_date or self.created_at.date()
 
     @property
     def is_mutual(self):

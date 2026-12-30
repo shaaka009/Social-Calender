@@ -18,6 +18,7 @@ Set runtime secrets and deployment-specific values via environment variables (do
 - `FRONTEND_BASE_URL` - app base URL for deep links/password reset
 - `PASSWORD_RESET_APP_SCHEME` - deep link scheme in reset emails (default `socialcalendar`)
 - `RESEND_API_KEY` - Resend HTTPS API key for transactional email (preferred; Render blocks outbound SMTP)
+- `EXPO_ACCESS_TOKEN` - Expo access token for push notifications, needed on the API and the reminders cron (push is off when unset)
 - `DEFAULT_FROM_EMAIL` - sender address (default `noreply@join-social.com`)
 - `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_USE_TLS`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD` - optional SMTP fallback (ignored when `RESEND_API_KEY` is set)
 - `AWS_STORAGE_BUCKET_NAME`, `AWS_S3_ENDPOINT_URL`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_S3_REGION_NAME` (`auto`), `AWS_QUERYSTRING_EXPIRE` (signed URL lifetime, default 6h) - Cloudflare R2 media storage; local filesystem is used when `AWS_STORAGE_BUCKET_NAME` is unset

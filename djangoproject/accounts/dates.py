@@ -15,10 +15,14 @@ def _zone(name):
         return None
 
 
-def today_for_person(person):
+def now_for_person(person):
     account = getattr(person, "account", None) if person is not None else None
     tz = _zone(getattr(account, "timezone", None)) or UTC
-    return datetime.now(tz).date()
+    return datetime.now(tz)
+
+
+def today_for_person(person):
+    return now_for_person(person).date()
 
 
 def remember_client_timezone(user, request):

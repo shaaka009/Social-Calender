@@ -117,6 +117,7 @@ def export_user_data(user):
         ],
         "tags": as_seen_by(views.TagViewSet, user),
         "notifications": list(user.notifications.values("type", "message", "date", "created_at")),
+        "push_devices": list(user.push_devices.values("token", "last_seen")),
         "blocked_people": as_seen_by(views.BlockViewSet, user),
         # Reports and blocks by other people are left out to protect them.
         "reports_made": [

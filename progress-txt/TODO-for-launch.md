@@ -97,7 +97,7 @@ Concrete env values to use:
 - [ ] **Confirm health check** — Render's health check path should be `/api/healthz/` after the Blueprint sync (Settings → Health Check Path).
 - [ ] **Schedule periodic jobs** (Render → New + → Cron Job — billed per run-minute, same repo, build command `./build.sh` or `pip install -r requirements.txt`, same env vars / `DATABASE_URL`):
   - [ ] `cd djangoproject && python manage.py flushexpiredtokens` — daily
-  - [ ] `cd djangoproject && python manage.py generate_no_contact_notifications` — daily
+  - [ ] `cd djangoproject && python manage.py generate_no_contact_notifications` — hourly (`15 * * * *`), with `EXPO_ACCESS_TOKEN` set, so reminder pushes arrive in each user's morning
 - [ ] **Deploy the website** so the new `_headers` + externalized `reset.js` / `reset.css` / `year.js` go live (`npx wrangler deploy` from `website/`, or push to `main` if Cloudflare builds are wired). Then verify: `curl -sI https://join-social.com/ | grep -i content-security` and walk a real password reset end-to-end.
 
 #### Media storage — ✅ code done (Cloudflare R2, private + signed URLs)

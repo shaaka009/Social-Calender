@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import calendar
 from datetime import date
+from types import SimpleNamespace
 from typing import Dict, Iterable, List
 
 from .dates import today_for_person
@@ -94,6 +95,19 @@ def birthday_people_for_user(user_person: Person) -> Iterable[Person]:
     for conn in accepted_connections:
         people_by_id[conn.target.id] = conn.target
     return people_by_id.values()
+
+
+def birthday_contacts_on(user, today: date) -> List[Person]:
+    """Contacts whose birthday falls on `today`, under the same visibility rule as the calendar."""
+    context = {"request": SimpleNamespace(user=user)}
+    user_person = user.account.person
+    return [
+        person for person in birthday_people_for_user(user_person)
+        if person.id != user_person.id
+        and person.birthday
+        and _safe_date(today.year, person.birthday.month, person.birthday.day) == today
+        and can_view_person_details(context, person)
+    ]
 
 
 def build_virtual_birthday_events(user_person: Person, today: date | None = None, request=None) -> List[Dict]:

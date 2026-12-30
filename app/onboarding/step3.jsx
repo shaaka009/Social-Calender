@@ -76,7 +76,7 @@ const OnboardingStep3 = () => {
               <View style={styles.featureContent}>
                 <Text style={styles.featureTitle}>Stay in Touch</Text>
                 <Text style={styles.featureDescription}>
-                  See reminders on your Home screen when it&apos;s been a while since you connected with someone
+                  Get reminders when it&apos;s been a while since you connected with someone
                 </Text>
               </View>
             </View>

@@ -1,12 +1,13 @@
-import { router } from "expo-router";
-import React, { useCallback } from "react";
+import React from "react";
 import { RefreshControl, ScrollView, StyleSheet } from "react-native";
 import CalendarPreview from "../../components/home/CalendarPreview";
 import HeaderGreeting from "../../components/home/HeaderGreeting";
 import NotificationList from "../../components/home/NotificationList";
+import PushPrompt from "../../components/home/PushPrompt";
 import ScreenState from "../../components/ScreenState";
 import ScreenWrapper from "../../components/ScreenWrapper";
 import { screenPadding, useTheme } from "../../constants/theme";
+import { handleNotificationPress } from "../../helpers/notifications";
 import useDashboard from "../../helpers/useDashboard";
 import useRefresh from "../../helpers/useRefresh";
 
@@ -14,27 +15,6 @@ const Home = () => {
   const theme = useTheme();
   const { data: dashboard, isLoading, error, refetch } = useDashboard();
   const { refreshing, onRefresh } = useRefresh(refetch);
-
-  const handleNotificationPress = useCallback((notification) => {
-    if (notification.type === 'UPCOMING_EVENT' || notification.type === 'EVENT_INVITE') {
-      // `notification.event` can be the event ID (number) or an object
-      let eventId = null;
-      if (notification.event && typeof notification.event === 'object') {
-        eventId = notification.event.id;
-      } else if (notification.event) {
-        eventId = notification.event;
-      }
-
-      if (eventId) {
-        router.push(`/events/${eventId}`);
-      }
-    } else if (notification.type === 'NO_CONTACT') {
-      const connId = notification.connection_id;
-      if (connId) {
-        router.push(`/contacts/${connId}`);
-      }
-    }
-  }, []);
 
   if (isLoading) {
     return <ScreenState loading showBack={false} />;
@@ -55,6 +35,7 @@ const Home = () => {
         }
       >
         <HeaderGreeting user={dashboard?.user} />
+        <PushPrompt />
 
         <CalendarPreview events={dashboard?.events || []} />
         <NotificationList

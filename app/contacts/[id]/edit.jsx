@@ -233,7 +233,7 @@ const EditContactScreen = () => {
   const thresholdDays = parseInt(formData.no_contact_threshold, 10);
   const thresholdHelper = !thresholdEnabled || !formData.no_contact_threshold
     ? 'No reminders for this contact.'
-    : `You'll see a reminder on your Home screen after ${thresholdDays} ${thresholdDays === 1 ? 'day' : 'days'} without contact with ${person.first_name}.`;
+    : `You'll get a reminder after ${thresholdDays} ${thresholdDays === 1 ? 'day' : 'days'} without contact with ${person.first_name}.`;
 
   return (
     <ScreenWrapper keyboardAvoiding={false}>

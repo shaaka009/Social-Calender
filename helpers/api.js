@@ -1,5 +1,5 @@
 import Constants from 'expo-constants';
-import { clearTokens, getAccessToken, getRefreshToken, isTokenExpired, storeTokens } from './auth';
+import { clearTokens, getAccessToken, getPushToken, getRefreshToken, isTokenExpired, storeTokens } from './auth';
 
 // Callback invoked when a session definitively expires (refresh token rejected).
 // Registered by the root layout to redirect to /welcome and clear cached data.
@@ -94,6 +94,7 @@ export const ENDPOINTS = {
     return `${API_BASE_URL}/api/password-reset/${u}/${t}/`;
   },
   USER: `${API_BASE_URL}/api/user/`,
+  PUSH_DEVICES: `${API_BASE_URL}/api/push-devices/`,
   DASHBOARD: `${API_BASE_URL}/api/dashboard/`,
   CONNECTIONS: `${API_BASE_URL}/api/connections/`,
   USER_SEARCH: `${API_BASE_URL}/api/users/search/`,
@@ -168,10 +169,11 @@ export async function signOut() {
   const timer = setTimeout(() => controller.abort(), SIGN_OUT_TIMEOUT_MS);
   try {
     if (refresh) {
+      const pushToken = await getPushToken();
       await fetch(ENDPOINTS.SIGN_OUT, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ refresh }),
+        body: JSON.stringify({ refresh, ...(pushToken && { push_token: pushToken }) }),
         signal: controller.signal,
       });
     }

@@ -146,10 +146,10 @@ const ContactProfileScreen = () => {
   if (isLoading) {
     return <ScreenState loading />;
   }
-  if (isError && !contact) {
+  if (isError && !contact && error?.status !== 404) {
     return <ScreenState error={error} onRetry={refetch} />;
   }
-  if (!contact) {
+  if (!contact || error?.status === 404) {
     return <ScreenState message="This contact no longer exists." />;
   }
 
