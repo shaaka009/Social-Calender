@@ -186,15 +186,19 @@ const ContactProfileScreen = () => {
       ? [
         `Remove ${person.first_name || 'them'} from your contacts`,
         'Remove you from their contacts',
-        'Delete all associated notes and reminders',
+        'Delete the notes, nickname, tags, and reminders set on this contact',
+        'Stop sharing interactions',
       ]
       : [
         'Remove this contact from your list',
         'Delete all associated notes and reminders',
       ];
+    const kept = person.is_app_user
+      ? "Each of you keeps your own interactions and private notes. Shared notes stay with whoever logged them. You'll see yours again if you reconnect.\n\n"
+      : '';
     const confirmed = await confirmDestructive({
       title: `Delete ${displayName || 'contact'}?`,
-      message: `This will:\n${consequences.map((line) => `\u2022 ${line}`).join('\n')}\n\nThis cannot be undone.`,
+      message: `This will:\n${consequences.map((line) => `\u2022 ${line}`).join('\n')}\n\n${kept}This cannot be undone.`,
       confirmLabel: 'Delete',
     });
     if (confirmed) await deleteContact();

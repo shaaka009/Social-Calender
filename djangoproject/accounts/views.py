@@ -1060,6 +1060,9 @@ class InteractionViewSet(viewsets.ModelViewSet):
         queryset = Interaction.objects.filter(
             Q(actor=user_person) | Q(target=user_person, shared=True)
         ).select_related('actor', 'target').order_by('-date', '-created_at')
+        if self.action in ('update', 'partial_update', 'destroy'):
+            # Both people write to one row; a stale copy could drop the other's note.
+            queryset = queryset.select_for_update(of=('self',))
 
         target_person_id = self.request.query_params.get('target')
         if target_person_id:
@@ -1077,6 +1080,25 @@ class InteractionViewSet(viewsets.ModelViewSet):
         user_person = get_or_create_person_for_user(self.request.user)
         # The serializer handles actor assignment from request data
         serializer.save()
+
+    def update(self, request, *args, **kwargs):
+        with transaction.atomic():
+            return super().update(request, *args, **kwargs)
+
+    def destroy(self, request, *args, **kwargs):
+        with transaction.atomic():
+            return super().destroy(request, *args, **kwargs)
+
+    def perform_destroy(self, instance):
+        if instance.shared:
+            caller_id = self.request.user.account.person_id
+            if caller_id == instance.actor_id:
+                owner_id, note = instance.target_id, instance.target_private_note
+            else:
+                owner_id, note = instance.actor_id, instance.actor_private_note
+            if note:
+                instance.keep_private_copy(owner_id, note)
+        instance.delete()
 
 
 class EventViewSet(viewsets.ModelViewSet):

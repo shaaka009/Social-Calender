@@ -387,7 +387,7 @@ class InteractionPrivacyTests(PrivacyTestBase):
         )
         self.assertEqual(self.client.delete(url).status_code, status.HTTP_404_NOT_FOUND)
         self.alice_log.refresh_from_db()
-        self.assertEqual(self.alice_log.notes, "Alice's private note about Bob")
+        self.assertEqual(self.alice_log.actor_private_note, "Alice's private note about Bob")
 
     def test_invalid_target_param_returns_empty(self):
         self.auth(self.alice_user)

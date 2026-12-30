@@ -207,10 +207,12 @@ class ContentFilterTests(PairTestCase):
         self.assertIn("notes", resp.data)
         resp = self.client.post(reverse("interaction-list"), body, format="json")
         self.assertEqual(resp.status_code, status.HTTP_201_CREATED)
-        resp = self.client.patch(
-            reverse("interaction-detail", args=[resp.data["id"]]), {"shared": True}, format="json"
-        )
+        url = reverse("interaction-detail", args=[resp.data["id"]])
+        resp = self.client.patch(url, {"shared": True, "notes": body["notes"]}, format="json")
         self.assertIn("notes", resp.data)
+        resp = self.client.patch(url, {"shared": True}, format="json")
+        self.assertEqual(resp.status_code, status.HTTP_200_OK, resp.data)
+        self.assertEqual(resp.data["notes"], "")
 
     def test_private_note_on_shared_interaction_is_not_filtered(self):
         self.connect()
