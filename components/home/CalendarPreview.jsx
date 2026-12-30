@@ -1,4 +1,4 @@
-import { Ionicons } from '@expo/vector-icons';
+import { FontAwesome, Ionicons } from '@expo/vector-icons';
 import { Calendar } from '@super-calendar/native';
 import { router } from 'expo-router';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -76,6 +76,7 @@ const toCalendarEvent = (event, theme) => {
   if (!start || !endDay) return null;
   // super-calendar treats `end` as exclusive, so the last included day is the day after.
   const end = new Date(endDay.getFullYear(), endDay.getMonth(), endDay.getDate() + 1);
+  const isBirthday = event.type === 'birthday';
   return {
     calendarId: `${event.id ?? event.title}-${range.startDate}`,
     id: event.id,
@@ -84,6 +85,12 @@ const toCalendarEvent = (event, theme) => {
     end,
     allDay: true,
     color: getEventColor(event, theme),
+    // Background events take no bar lane but keep the grid drawn when every event
+    // is a birthday. The patched calendar draws `marker` left of the date.
+    ...(isBirthday && {
+      display: 'background',
+      marker: <FontAwesome name="birthday-cake" size={13} color={theme.colors.primaryDark} allowFontScaling={false} />,
+    }),
   };
 };
 
@@ -114,6 +121,7 @@ const calendarThemeFor = (theme) => ({
 const EventPreview = ({ event, onPress }) => {
   const theme = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
+  const title = event.display_title || event.title;
   const personName = event.person
     ? `${event.person.first_name || ''} ${event.person.last_name || ''}`.trim()
     : '';
@@ -122,7 +130,7 @@ const EventPreview = ({ event, onPress }) => {
       style={({ pressed }) => [styles.eventPreview, pressed && styles.pressed]}
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={[event.title, personName].filter(Boolean).join(', ')}
+      accessibilityLabel={[title, personName].filter(Boolean).join(', ')}
     >
       <View style={styles.eventIcon}>
         <Ionicons
@@ -140,7 +148,7 @@ const EventPreview = ({ event, onPress }) => {
         )}
       </View>
       <View style={styles.eventInfo}>
-        <Text style={styles.eventTitle} numberOfLines={2}>{event.title}</Text>
+        <Text style={styles.eventTitle} numberOfLines={2}>{title}</Text>
         <View style={styles.eventDetails}>
           {personName ? (
             <Text style={styles.eventPerson} numberOfLines={1}>{personName}</Text>
@@ -238,7 +246,7 @@ const CalendarPreview = ({ events = [] }) => {
   );
 
   // Expand virtual birthdays around the currently viewed year so the home calendar
-  // shows birthday dots across years without changing events-tab behavior.
+  // shows birthdays across years without changing events-tab behavior.
   const recurringBirthdayEvents = React.useMemo(() => {
     const expandedEvents = [];
     const seenRecurringKeys = new Set();
