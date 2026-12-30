@@ -45,9 +45,12 @@ const showToast = (message, backgroundColor) => {
   });
 };
 
-const sameForm = (a, b) => (
-  a.date === b.date && a.type === b.type && a.notes === b.notes && a.shared === b.shared
+const changedFields = (form, initial) => Object.fromEntries(
+  Object.entries(form).filter(([key, value]) => value !== initial[key])
 );
+
+// Matches how the server folds a shared note into the logger's private note.
+const foldNotes = (...parts) => parts.filter(Boolean).join('\n\n');
 
 const LogInteractionScreen = () => {
   const theme = useTheme();
@@ -85,6 +88,7 @@ const LogInteractionScreen = () => {
     date: todayLocalISO(),
     type: 'call',
     notes: '',
+    private_note: '',
     shared: false,
   }));
   // Snapshot the form is compared against for the discard prompt.
@@ -100,13 +104,15 @@ const LogInteractionScreen = () => {
       date: interaction.date || todayLocalISO(),
       type: interaction.type || 'call',
       notes: interaction.notes || '',
+      private_note: interaction.private_note || '',
       shared: Boolean(interaction.shared),
     };
     setInitialForm(initial);
     setFormData(initial);
   }, [interaction]);
 
-  const isDirty = initialized && !sameForm(formData, initialForm);
+  const changes = initialized ? changedFields(formData, initialForm) : {};
+  const isDirty = Object.keys(changes).length > 0;
   const { allowLeave } = useDiscardGuard(isDirty && !isSubmitting);
 
   const leave = () => {
@@ -117,22 +123,14 @@ const LogInteractionScreen = () => {
   const handleSave = () => run(async () => {
     try {
       if (isEdit) {
-        await updateInteraction.mutateAsync({
-          id: interactionId,
-          date: formData.date,
-          type: formData.type,
-          notes: formData.notes,
-          shared: formData.shared,
-        });
+        // Only what changed, so a stale form can't overwrite the other person's edit.
+        await updateInteraction.mutateAsync({ id: interactionId, ...changes });
         showToast('Interaction updated', theme.colors.success);
       } else {
         await createInteraction.mutateAsync({
           actor_person_id: contact.owner.id,
           target_person_id: person.id,
-          date: formData.date,
-          type: formData.type,
-          notes: formData.notes,
-          shared: formData.shared,
+          ...formData,
         });
         showToast('Interaction logged', theme.colors.success);
       }
@@ -155,12 +153,14 @@ const LogInteractionScreen = () => {
     }
   });
 
+  const otherName = person.first_name || 'them';
+
   const handleDelete = async () => {
     if (isSubmitting) return;
     const confirmed = await confirmDestructive({
       title: 'Delete interaction?',
       message: interaction?.shared
-        ? 'This shared interaction will be removed for both of you. This cannot be undone.'
+        ? `This removes the shared interaction and your private note. ${person.first_name || 'The other person'} keeps any private note they added. This cannot be undone.`
         : 'This interaction will be permanently removed. This cannot be undone.',
       confirmLabel: 'Delete',
     });
@@ -188,6 +188,15 @@ const LogInteractionScreen = () => {
 
   const fullName = `${person.first_name || ''} ${person.last_name || ''}`.trim();
   const isDeleting = deleteInteraction.isPending;
+  const mine = !isEdit || interaction?.actor?.id === contact.owner?.id;
+  const unsharing = initialForm.shared && !formData.shared;
+  const foldsShared = mine && !formData.shared;
+  let shareHint = 'They can see and edit the interaction and its shared note.';
+  if (unsharing) {
+    shareHint = mine
+      ? 'The shared note moves into your private note.'
+      : `${person.first_name || 'The other person'} keeps the interaction and its shared note. You keep only your private note.`;
+  }
 
   return (
     <ScreenWrapper keyboardAvoiding={false}>
@@ -235,25 +244,13 @@ const LogInteractionScreen = () => {
           </View>
         </View>
 
-        <CustomInput
-          label="Notes"
-          value={formData.notes}
-          onChangeText={(text) => setFormData(prev => ({ ...prev, notes: text }))}
-          placeholder="Add notes about this interaction"
-          autoCapitalize="sentences"
-          multiline
-          style={styles.notesInput}
-        />
-
         {person.is_app_user || formData.shared ? (
           <View style={styles.shareRow}>
             <View style={styles.shareCopy}>
               <Text style={styles.label}>
-                {`Share with ${person.first_name || 'them'}`}
+                {`Share with ${otherName}`}
               </Text>
-              <Text style={styles.shareHint}>
-                They can see and edit it. Off, only the person who logged it keeps it.
-              </Text>
+              <Text style={styles.shareHint}>{shareHint}</Text>
             </View>
             <Switch
               value={formData.shared}
@@ -261,10 +258,38 @@ const LogInteractionScreen = () => {
               trackColor={{ false: theme.colors.border, true: theme.colors.primary }}
               thumbColor={theme.colors.background}
               ios_backgroundColor={theme.colors.border}
-              accessibilityLabel={`Share with ${person.first_name || 'them'}`}
+              accessibilityLabel={`Share with ${otherName}`}
             />
           </View>
         ) : null}
+
+        {formData.shared ? (
+          <CustomInput
+            label="Shared note"
+            value={formData.notes}
+            onChangeText={(text) => setFormData(prev => ({ ...prev, notes: text }))}
+            placeholder={`Add a note for you and ${otherName}`}
+            helper={`You and ${person.first_name || 'your contact'} can both see and edit this.`}
+            autoCapitalize="sentences"
+            multiline
+            style={styles.notesInput}
+          />
+        ) : null}
+
+        <CustomInput
+          label="Private note"
+          value={foldsShared ? foldNotes(formData.notes, formData.private_note) : formData.private_note}
+          onChangeText={(text) => setFormData(prev => ({
+            ...prev,
+            private_note: text,
+            ...(foldsShared ? { notes: '' } : {}),
+          }))}
+          placeholder="Add notes about this interaction"
+          helper="Only you can see this."
+          autoCapitalize="sentences"
+          multiline
+          style={styles.notesInput}
+        />
 
         <View style={styles.actions}>
           <CustomButton

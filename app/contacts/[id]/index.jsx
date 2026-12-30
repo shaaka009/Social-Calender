@@ -33,6 +33,18 @@ import { useTags } from '../../../helpers/useTags';
 const AVATAR_SIZE = 104;
 const TAB_COUNT = 2;
 
+const interactionNotes = (interaction) => {
+  if (!interaction.shared) {
+    return interaction.private_note ? [{ label: '', text: interaction.private_note }] : [];
+  }
+  return [
+    { label: 'Shared: ', text: interaction.notes },
+    { label: 'Private: ', text: interaction.private_note },
+  ].filter((note) => note.text);
+};
+
+const notesSummary = (notes) => notes.map((note) => `, ${note.label}${note.text}`).join('');
+
 const openLink = (url) => {
   Linking.openURL(url).catch(() => {});
 };
@@ -137,6 +149,7 @@ const ContactProfileScreen = () => {
   const showMap = canShowMap && Boolean(region);
 
   const lastInteraction = interactions[0] || null;
+  const lastNotes = lastInteraction ? interactionNotes(lastInteraction) : [];
 
   const openInteractions = () => {
     snapToIndex(1);
@@ -408,7 +421,7 @@ const ContactProfileScreen = () => {
                 accessibilityRole="button"
                 accessibilityLabel={
                   lastInteraction
-                    ? `Last interaction, ${lastInteraction.type_display || 'Interaction'}${lastInteraction.notes ? `, ${lastInteraction.notes}` : ''}`
+                    ? `Last interaction, ${lastInteraction.type_display || 'Interaction'}${notesSummary(lastNotes)}`
                     : 'Last interaction, none logged'
                 }
                 accessibilityHint="Opens the interactions tab"
@@ -429,11 +442,12 @@ const ContactProfileScreen = () => {
                       <Text style={styles.lastContactValue}>
                         {lastInteraction.type_display || 'Interaction'}
                       </Text>
-                      {lastInteraction.notes ? (
-                        <Text style={styles.lastContactNotes} numberOfLines={3}>
-                          {lastInteraction.notes}
+                      {lastNotes.map((note) => (
+                        <Text key={note.label} style={styles.lastContactNotes} numberOfLines={3}>
+                          {note.label ? <Text style={styles.noteLabel}>{note.label}</Text> : null}
+                          {note.text}
                         </Text>
-                      ) : null}
+                      ))}
                       <Text style={styles.lastContactDate}>
                         {formatDate(lastInteraction.date, 'medium')}
                       </Text>
@@ -525,13 +539,14 @@ const ContactProfileScreen = () => {
                 const visibility = interaction.shared
                   ? (mine ? 'Shared' : `Shared by ${person.first_name || 'them'}`)
                   : 'Personal';
+                const notes = interactionNotes(interaction);
                 return (
                   <Pressable
                     key={interaction.id}
                     style={({ pressed }) => [styles.interactionCard, pressed && styles.pressed]}
                     onPress={() => handleEditInteraction(interaction.id)}
                     accessibilityRole="button"
-                    accessibilityLabel={`${interaction.type_display || 'Interaction'}, ${visibility}, ${dateLabel}`}
+                    accessibilityLabel={`${interaction.type_display || 'Interaction'}, ${visibility}, ${dateLabel}${notesSummary(notes)}`}
                     accessibilityHint="Edit or delete this interaction"
                   >
                     <View style={styles.interactionHeader}>
@@ -542,9 +557,12 @@ const ContactProfileScreen = () => {
                       <Text style={styles.interactionDate}>{dateLabel}</Text>
                       <Ionicons name="chevron-forward" size={16} color={theme.colors.textLight} />
                     </View>
-                    {interaction.notes ? (
-                      <Text style={styles.interactionNotes}>{interaction.notes}</Text>
-                    ) : null}
+                    {notes.map((note) => (
+                      <Text key={note.label} style={styles.interactionNotes}>
+                        {note.label ? <Text style={styles.noteLabel}>{note.label}</Text> : null}
+                        {note.text}
+                      </Text>
+                    ))}
                   </Pressable>
                 );
               })
@@ -848,6 +866,10 @@ const createStyles = (theme) => StyleSheet.create({
   interactionNotes: {
     ...theme.typography.bodySmall,
     color: theme.colors.text,
+  },
+  noteLabel: {
+    fontWeight: '600',
+    color: theme.colors.textSecondary,
   },
   interactionMeta: {
     ...theme.typography.footnote,
