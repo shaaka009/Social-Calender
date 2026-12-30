@@ -22,6 +22,7 @@ import useContacts from '../../../helpers/useContacts';
 import { useOneShot, useSubmitGuard } from '../../../helpers/useSubmitGuard';
 
 const PERSON_AVATAR = 64;
+const INVITE_LABELS = { pending: 'Invited', accepted: 'Accepted', declined: 'Declined' };
 
 const personName = (person) => (
   `${person?.first_name || ''} ${person?.last_name || ''}`.trim() || person?.email || 'Unknown'
@@ -35,6 +36,7 @@ const EventDetailsScreen = () => {
 
   const queryClient = useQueryClient();
   const { isSubmitting: isDeleting, run } = useSubmitGuard();
+  const { isSubmitting: isResponding, run: runInvite } = useSubmitGuard();
   const goOnce = useOneShot();
 
   // Snapshot kept after deletion so the screen doesn't refetch/flip to "not found" while popping.
@@ -70,6 +72,10 @@ const EventDetailsScreen = () => {
   const people = Array.isArray(event.people) ? event.people.filter((p) => p?.id != null) : [];
   const showPersonRow = Boolean(event.person) && !people.some((p) => p.id === event.person.id);
   const displayNameFor = (person) => connectionByPersonId[person.id]?.nickname || personName(person);
+  const inviteStatus = Object.fromEntries((event.invites || []).map((i) => [i.person_id, i.status]));
+  const guests = isImmutable ? [] : people.filter((p) => (
+    inviteStatus[p.id] || (p.is_app_user && connectionByPersonId[p.id]?.is_mutual)
+  ));
   const eventType = EVENT_TYPES.find((t) => t.value === event.type);
   const dateText = event.start_date ? formatDateRange(event.start_date, event.end_date, 'long') : '—';
 
@@ -77,7 +83,9 @@ const EventDetailsScreen = () => {
     if (isImmutable || isDeleting) return;
     const confirmed = await confirmDestructive({
       title: `Delete ${event.title || 'this event'}?`,
-      message: "This can't be undone.",
+      message: event.invites?.length
+        ? "This removes it for your guests too and can't be undone."
+        : "This can't be undone.",
       confirmLabel: 'Delete',
     });
     if (!confirmed) return;
@@ -103,6 +111,29 @@ const EventDetailsScreen = () => {
       }
     });
   };
+
+  const sendInviteAction = (action, body, success) => runInvite(async () => {
+    try {
+      const updated = await apiFetch(`${ENDPOINTS.EVENT_DETAIL(eventId)}${action}/`, {
+        method: 'POST',
+        body: JSON.stringify(body),
+      });
+      queryClient.setQueryData(eventDetailKey(eventId), updated);
+      queryClient.invalidateQueries({ queryKey: ['events'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+      Toast.show(success, {
+        duration: Toast.durations.LONG,
+        position: Toast.positions.BOTTOM,
+        backgroundColor: theme.colors.success,
+      });
+    } catch (err) {
+      Toast.show(err.message || 'Something went wrong. Please try again.', {
+        duration: Toast.durations.LONG,
+        position: Toast.positions.BOTTOM,
+        backgroundColor: theme.colors.error,
+      });
+    }
+  });
 
   return (
     <ScreenWrapper>
@@ -145,6 +176,13 @@ const EventDetailsScreen = () => {
           <View style={styles.section}>
             <Text style={styles.sectionTitle} accessibilityRole="header">Notes</Text>
             <Text style={styles.notes}>{event.notes}</Text>
+          </View>
+        ) : null}
+
+        {event.guest_note ? (
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle} accessibilityRole="header">Note for guests</Text>
+            <Text style={styles.notes}>{event.guest_note}</Text>
           </View>
         ) : null}
 
@@ -205,6 +243,33 @@ const EventDetailsScreen = () => {
                 );
               })}
             </View>
+          </View>
+        ) : null}
+
+        {guests.length ? (
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle} accessibilityRole="header">Invitations</Text>
+            <Text style={styles.hint}>
+              Guests see the title, type, dates, and note for guests. Your notes, tags, and people stay private. To remove a guest, take them off the event.
+            </Text>
+            {guests.map((p) => {
+              const name = displayNameFor(p);
+              const status = inviteStatus[p.id];
+              if (status) return <InfoRow key={p.id} label={name} value={INVITE_LABELS[status]} />;
+              return (
+                <View key={p.id} style={[styles.infoRow, styles.inviteRow]}>
+                  <Text style={styles.inviteName}>{name}</Text>
+                  <CustomButton
+                    title="Invite"
+                    variant="outline"
+                    size="sm"
+                    disabled={isResponding}
+                    accessibilityLabel={`Invite ${name}`}
+                    onPress={() => sendInviteAction('invite', { person_id: p.id }, `Invited ${name}`)}
+                  />
+                </View>
+              );
+            })}
           </View>
         ) : null}
 
@@ -327,6 +392,18 @@ const createStyles = (theme) => StyleSheet.create({
   },
   notes: {
     ...theme.typography.body,
+    color: theme.colors.text,
+  },
+  hint: {
+    ...theme.typography.bodySmall,
+    color: theme.colors.textLight,
+  },
+  inviteRow: {
+    alignItems: 'center',
+  },
+  inviteName: {
+    ...theme.typography.body,
+    flex: 1,
     color: theme.colors.text,
   },
   pressed: {

@@ -30,6 +30,7 @@ const EditEventScreen = () => {
     people_ids: [],
     tag_ids: [],
     notes: '',
+    guest_note: '',
   });
   const [initialSnapshot, setInitialSnapshot] = useState(null);
 
@@ -48,6 +49,7 @@ const EditEventScreen = () => {
       people_ids: (event.people || []).map((p) => p?.id).filter((pid) => pid != null),
       tag_ids: (event.tags || []).map((t) => t?.id).filter((tid) => tid != null),
       notes: event.notes || '',
+      guest_note: event.guest_note || '',
     };
     setFormData(initial);
     setInitialSnapshot(eventFormSnapshot(initial));
@@ -81,6 +83,7 @@ const EditEventScreen = () => {
         end_date: formData.end_date ? format(formData.end_date) : null,
         type: formData.type,
         notes: formData.notes.trim(),
+        guest_note: formData.guest_note.trim(),
         people_ids: formData.people_ids,
         tag_ids: formData.tag_ids,
       };
