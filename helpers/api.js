@@ -105,6 +105,7 @@ export const ENDPOINTS = {
   CHANGE_PASSWORD: `${API_BASE_URL}/api/account/change-password/`,
   DELETE_ACCOUNT: `${API_BASE_URL}/api/account/delete/`,
   BLOCKS: `${API_BASE_URL}/api/blocks/`,
+  REPORTS: `${API_BASE_URL}/api/reports/`,
   TAGS: `${API_BASE_URL}/api/tags/`,
   TAG_DETAIL: (id) => `${API_BASE_URL}/api/tags/${id}/`,
 };

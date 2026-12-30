@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import React, { useCallback, useMemo, useState } from 'react';
 import { Alert, FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import ReportModal from '../../components/contacts/ReportModal';
 import CustomButton from '../../components/CustomButton';
 import EmptyState from '../../components/EmptyState';
 import ScreenHeader from '../../components/ScreenHeader';
@@ -48,6 +49,7 @@ const ContactRequestsScreen = () => {
   const { isSubmitting, run } = useSubmitGuard();
   const { blockPerson, isBlocking } = useBlockPerson();
   const [activeTab, setActiveTab] = useState('received');
+  const [reportedPerson, setReportedPerson] = useState(null);
 
   const {
     data: currentUser,
@@ -159,6 +161,16 @@ const ContactRequestsScreen = () => {
       </View>
       <View style={styles.actionButtons}>
         <CustomButton
+          title="Report"
+          variant="text"
+          size="sm"
+          onPress={() => setReportedPerson(contact.owner)}
+          style={styles.actionButton}
+          textStyle={styles.safetyText}
+          disabled={isSubmitting || isBlocking}
+          accessibilityLabel={`Report ${personName(contact.owner) || 'this person'}`}
+        />
+        <CustomButton
           title="Block"
           variant="text"
           size="sm"
@@ -259,6 +271,9 @@ const ContactRequestsScreen = () => {
         }
         ItemSeparatorComponent={Separator}
       />
+      {reportedPerson ? (
+        <ReportModal person={reportedPerson} onClose={() => setReportedPerson(null)} />
+      ) : null}
     </ScreenWrapper>
   );
 };

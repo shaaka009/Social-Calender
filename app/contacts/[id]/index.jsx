@@ -6,6 +6,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Animated, Linking, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Toast from 'react-native-root-toast';
+import ReportModal from '../../../components/contacts/ReportModal';
 import CustomButton from '../../../components/CustomButton';
 import LocationMap from '../../../components/LocationMap';
 import EmptyState from '../../../components/EmptyState';
@@ -62,6 +63,7 @@ const ContactProfileScreen = () => {
   const queryClient = useQueryClient();
   const { isSubmitting: isDeleting, run } = useSubmitGuard();
   const { blockPerson, isBlocking } = useBlockPerson();
+  const [reporting, setReporting] = useState(false);
   const goOnce = useOneShot();
 
   const canSwipe = useRef(true);
@@ -239,15 +241,25 @@ const ContactProfileScreen = () => {
   const contactActions = (
     <View style={styles.contactActions}>
       {person.is_app_user ? (
-        <CustomButton
-          title="Block"
-          variant="text"
-          icon="ban-outline"
-          onPress={handleBlock}
-          loading={isBlocking}
-          disabled={isDeleting}
-          textStyle={styles.deleteText}
-        />
+        <>
+          <CustomButton
+            title="Report"
+            variant="text"
+            icon="flag-outline"
+            onPress={() => setReporting(true)}
+            disabled={isDeleting || isBlocking}
+            textStyle={styles.deleteText}
+          />
+          <CustomButton
+            title="Block"
+            variant="text"
+            icon="ban-outline"
+            onPress={handleBlock}
+            loading={isBlocking}
+            disabled={isDeleting}
+            textStyle={styles.deleteText}
+          />
+        </>
       ) : null}
       <CustomButton
         title="Delete Contact"
@@ -583,6 +595,7 @@ const ContactProfileScreen = () => {
           </View>
         </View>
       </View>
+      {reporting ? <ReportModal person={person} onClose={() => setReporting(false)} /> : null}
     </ScreenWrapper>
   );
 };
