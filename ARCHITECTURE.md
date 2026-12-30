@@ -235,7 +235,8 @@ auth.User ──1:1── Account ──1:1── Person (app user)
 | **ContactPhoto** | Photo in the gallery between an uploader and a contact, read in both directions. 20 per gallery, 500 per uploader. Deleted on disconnect or block. |
 | **Event** | User-owned calendar item with start/end dates, type enum, notes, M2M people & tags. Disconnecting or blocking removes each person from the other's events. |
 | **Tag** | Owner-scoped name + hex color; attachable to connections and events. |
-| **Notification** | `UPCOMING_EVENT` or `NO_CONTACT`, optionally linked to event/person. |
+| **Notification** | `UPCOMING_EVENT`, `NO_CONTACT`, `EVENT_INVITE`, or `BIRTHDAY`, optionally linked to event/person. `pushed` marks handled reminder pushes. |
+| **PushDevice** | Expo push token for one phone, removed when the session ends. |
 
 **Virtual birthdays:** `birthday_events.py` synthesizes birthday “events” for the dashboard from connected people with birthdays—they are not always persisted `Event` rows.
 
@@ -429,7 +430,7 @@ Virtualenv path: **`backendVenv/`** at repo root (gitignored).
 
 ### 8.2 Environment variables (summary)
 
-**Backend:** `DJANGO_SECRET_KEY`, `DJANGO_DEBUG`, `DJANGO_ALLOWED_HOSTS`, `DJANGO_ADMIN_PATH`, `DATABASE_URL`, `CORS_ALLOWED_ORIGINS`, `CSRF_TRUSTED_ORIGINS`, `FRONTEND_BASE_URL`, `PASSWORD_RESET_APP_SCHEME`, `RESEND_API_KEY` (+ optional SMTP vars), R2 `AWS_*` vars, `TRUST_CF_CONNECTING_IP`, `NUM_PROXIES`.
+**Backend:** `DJANGO_SECRET_KEY`, `DJANGO_DEBUG`, `DJANGO_ALLOWED_HOSTS`, `DJANGO_ADMIN_PATH`, `DATABASE_URL`, `CORS_ALLOWED_ORIGINS`, `CSRF_TRUSTED_ORIGINS`, `FRONTEND_BASE_URL`, `PASSWORD_RESET_APP_SCHEME`, `RESEND_API_KEY` (+ optional SMTP vars), `EXPO_ACCESS_TOKEN`, R2 `AWS_*` vars, `TRUST_CF_CONNECTING_IP`, `NUM_PROXIES`.
 
 **Frontend:** `EXPO_PUBLIC_API_URL` (mandatory for release builds).
 
@@ -448,7 +449,7 @@ Do not commit `.env` files or credentials; secrets on Render are `sync: false` i
 ## 9. Design constraints & intentional boundaries
 
 - **Single Django app (`accounts`)** holds the entire domain—simple today; may need splitting if the API grows.
-- **No separate realtime layer** (no WebSockets/push notification service in-repo yet); notifications are polled via dashboard/API.
+- **No realtime layer** (no WebSockets). iOS push goes through Expo (`accounts/push.py`): invites and connection requests in a background thread, reminders from the hourly cron between 9 a.m. and 9 p.m. local time.
 - **No Google/iCal sync** in the current codebase (mentioned in early product notes only).
 - **Dashboard notification refresh** uses an **in-process** throttle dict—resets on deploy and is not shared across multiple dynos.
 - **API rate limits** use the per-process local-memory cache, so effective limits scale with the number of gunicorn workers/instances; move to a shared cache (e.g. Redis) if stricter limits are needed.
