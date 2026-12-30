@@ -1,11 +1,8 @@
-import { Image } from 'expo-image';
 import React, { useMemo } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { screenPadding, spacing, useTheme } from '../../constants/theme';
-import { getPersonAvatarColors, getPersonInitials } from '../../helpers/avatar';
 import { daysSinceLocal } from '../../helpers/common';
-
-const AVATAR_SIZE = 40;
+import ContactAvatar from './ContactAvatar';
 
 const statusIcon = (days, theme) => {
   // Shapes are plain Views so we don't pull MaterialCommunityIcons (extra font download).
@@ -19,8 +16,6 @@ const ContactCard = ({ contact, onPress }) => {
   const styles = useMemo(() => createStyles(theme), [theme]);
   const person = contact.target || {};
   const daysSinceContact = daysSinceLocal(contact.last_contact_date);
-  const avatarColors = getPersonAvatarColors(person);
-  const initials = getPersonInitials(person);
   const name = contact.nickname || `${person.first_name || ''} ${person.last_name || ''}`.trim();
   const organization = contact.effective_organization || person.organization;
   const status = daysSinceContact !== null ? statusIcon(daysSinceContact, theme) : null;
@@ -36,19 +31,7 @@ const ContactCard = ({ contact, onPress }) => {
       onPress={() => onPress(contact)}
       accessibilityRole="button"
     >
-      <View style={[styles.avatar, !person.profile_picture_url && { backgroundColor: avatarColors.bg }]}>
-        {person.profile_picture_url ? (
-          <Image
-            source={{ uri: person.profile_picture_url }}
-            style={styles.avatarImage}
-            contentFit="cover"
-          />
-        ) : (
-          <Text style={[styles.avatarText, { color: avatarColors.fg }]} maxFontSizeMultiplier={1.3}>
-            {initials}
-          </Text>
-        )}
-      </View>
+      <ContactAvatar person={person} />
 
       <View style={styles.details}>
         <View style={styles.nameOrg}>
@@ -89,22 +72,6 @@ const createStyles = (theme) => StyleSheet.create({
     backgroundColor: theme.colors.backgroundSecondary,
     borderBottomWidth: 1,
     borderBottomColor: theme.colors.border,
-  },
-  avatar: {
-    width: AVATAR_SIZE,
-    height: AVATAR_SIZE,
-    borderRadius: AVATAR_SIZE / 2,
-    alignItems: 'center',
-    justifyContent: 'center',
-    overflow: 'hidden',
-  },
-  avatarText: {
-    fontSize: theme.fontSize.md,
-    fontWeight: '600',
-  },
-  avatarImage: {
-    width: '100%',
-    height: '100%',
   },
   details: {
     flex: 1,
