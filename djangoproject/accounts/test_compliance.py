@@ -208,6 +208,7 @@ class ExportTests(MediaTestCase):
         self.assertEqual((pending["title"], pending["invite_status"]), ("pending party", "pending"))
         self.assertEqual((accepted["title"], accepted["invite_status"]), ("accepted party", "accepted"))
         self.assertEqual((declined["host"]["id"], declined["invite_status"]), (host.id, "declined"))
+        self.assertNotIn("profile_picture_url", accepted["host"])
         for hidden in ("host secret", "declined party"):
             self.assertNotIn(hidden, raw)
 

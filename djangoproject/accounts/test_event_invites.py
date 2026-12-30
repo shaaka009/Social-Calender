@@ -37,6 +37,7 @@ class EventInviteTestCase(PairTestCase):
 
 class EventInviteTests(EventInviteTestCase):
     def test_guest_sees_only_shared_fields_and_cannot_edit(self):
+        Person.objects.filter(pk=self.alice.pk).update(profile_picture="host.jpg")
         resp = self.invite()
         self.assertEqual(resp.status_code, 201, resp.data)
         self.assertEqual(resp.data["invites"], [{"person_id": self.bob.id, "status": "pending"}])
@@ -46,6 +47,8 @@ class EventInviteTests(EventInviteTestCase):
         data = self.client.get(self.url).data
         self.assertEqual((data["title"], data["guest_note"], data["invite_status"]), ("Dinner", "Bring dessert", "pending"))
         self.assertEqual(data["host"]["id"], self.alice.id)
+        self.assertEqual(set(data["host"]), {"id", "first_name", "last_name", "profile_picture_url"})
+        self.assertIn("host", data["host"]["profile_picture_url"])
         self.assertEqual((data["notes"], data["people"], data["tags"]), ("", [], []))
         self.assertNotIn("secret", str(data))
         self.assertEqual(self.client.patch(self.url, {"title": "Mine"}, format="json").status_code, 404)

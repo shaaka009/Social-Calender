@@ -701,7 +701,12 @@ class GuestEventSerializer(serializers.ModelSerializer):
 
     def get_host(self, obj):
         host = obj.user.account.person
-        return {"id": host.id, "first_name": host.first_name, "last_name": host.last_name}
+        return {
+            "id": host.id,
+            "first_name": host.first_name,
+            "last_name": host.last_name,
+            "profile_picture_url": _profile_picture_url(self.context, host),
+        }
 
     def get_invite_status(self, obj):
         guest = get_requester_person(self.context)

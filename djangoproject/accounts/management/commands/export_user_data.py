@@ -79,6 +79,8 @@ def export_user_data(user):
     events = []
     for row in EventSerializer(visible, many=True, context=context).data:
         row = dict(row)
+        if "host" in row:
+            row["host"] = name_only(row["host"])
         if row.get("invite_status") == EventInvite.DECLINED:
             # Declining ends access to the event, so the host's later edits stay out.
             row = {key: row[key] for key in ("id", "host", "invite_status")}

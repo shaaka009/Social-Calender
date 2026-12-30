@@ -115,6 +115,8 @@ const EventCard = React.memo(({
       });
     } else if (event.person?.id) {
       people.push(event.person);
+    } else if (event.host?.id) {
+      people.push(event.host);
     }
 
     const primaryPerson = getPrimaryPerson(event);
