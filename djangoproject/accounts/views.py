@@ -52,7 +52,7 @@ from .serializers import (
     UserProfileSerializer,
     TagSerializer,
 )
-from .models import Block, blocked_person_ids, disconnect_people, Connection, Interaction, Person, Account, Event, Tag, Notification, recompute_last_contact_date
+from .models import delete_user_account, Block, blocked_person_ids, disconnect_people, Connection, Interaction, Person, Account, Event, Tag, Notification, recompute_last_contact_date
 from .birthday_events import build_virtual_birthday_events
 from .dates import today_for_person, today_for_request
 
@@ -1252,32 +1252,6 @@ class DeleteAccountAPIView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        with transaction.atomic():
-            # Get the user's Person record if it exists
-            try:
-                person = user.account.person
-
-                # Delete manual contacts owned by this person
-                Person.objects.filter(owner=person).delete()
-
-                # Delete connections (both directions)
-                Connection.objects.filter(Q(owner=person) | Q(target=person)).delete()
-
-                # Delete interactions involving this person
-                Interaction.objects.filter(Q(actor=person) | Q(target=person)).delete()
-
-                # Delete the Person (cascades to Account, Tags, Notifications, etc.)
-                person.delete()
-            except (Account.DoesNotExist, AttributeError):
-                pass
-
-            # Delete events owned by this user
-            Event.objects.filter(user=user).delete()
-
-            # Token rows outlive the user (user FK is SET_NULL), so revoke first.
-            _revoke_all_refresh_tokens(user)
-
-            # Delete the auth User itself (cascades remaining FKs)
-            user.delete()
+        delete_user_account(user)
 
         return Response({"message": "Account deleted successfully."}, status=status.HTTP_204_NO_CONTENT)

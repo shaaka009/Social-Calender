@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import React, { useMemo } from 'react';
-import { FlatList, Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image } from 'expo-image';
+import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { spacing, useTheme } from '../../constants/theme';
 import { getPersonAvatarColors, getPersonInitials } from '../../helpers/avatar';
 import { formatDate } from '../../helpers/common';

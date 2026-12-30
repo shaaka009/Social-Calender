@@ -1,15 +1,44 @@
 from django.contrib import admin
-from .models import Account, Report, Event, Notification, Person, Connection, Interaction
+from django.contrib.auth.admin import UserAdmin
+from .models import Account, Report, Event, Notification, Person, Connection, Interaction, User, delete_user_account
+
+
+class DeletesWholeAccount:
+    """Deleting any part of an account removes the user and their profile."""
+
+    def delete_model(self, request, obj):
+        account = Account.objects.filter(**{self.account_lookup: obj}).select_related("user").first()
+        if account:
+            delete_user_account(account.user)
+        else:
+            super().delete_model(request, obj)
+
+    def delete_queryset(self, request, queryset):
+        for obj in queryset:
+            self.delete_model(request, obj)
+
+
+class AccountUserAdmin(DeletesWholeAccount, UserAdmin):
+    account_lookup = "user"
+
+
+class PersonAdmin(DeletesWholeAccount, admin.ModelAdmin):
+    account_lookup = "person"
+
+
+admin.site.unregister(User)
+admin.site.register(User, AccountUserAdmin)
 
 admin.site.register(Event)
 admin.site.register(Notification)
-admin.site.register(Person)
+admin.site.register(Person, PersonAdmin)
 admin.site.register(Connection)
 admin.site.register(Interaction)
 
 
 @admin.register(Account)
-class AccountAdmin(admin.ModelAdmin):
+class AccountAdmin(DeletesWholeAccount, admin.ModelAdmin):
+    account_lookup = "pk"
     list_display = ("user", "suspended")
     list_filter = ("suspended",)
     search_fields = ("user__email", "user__first_name", "user__last_name")

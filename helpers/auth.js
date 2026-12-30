@@ -1,3 +1,4 @@
+import { Image } from 'expo-image';
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
 
@@ -69,6 +70,8 @@ export async function storeTokens({ access, refresh }) {
 export async function clearTokens() {
   await _del(ACCESS_TOKEN_KEY);
   await _del(REFRESH_TOKEN_KEY);
+  // Every way a session ends lands here. A cache failure must not block it.
+  await Promise.allSettled([Image.clearMemoryCache(), Image.clearDiskCache()]);
 }
 
 /**

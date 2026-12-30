@@ -127,7 +127,8 @@ const EditProfileScreen = () => {
       (form.profile_picture.startsWith("file://") ||
         form.profile_picture.startsWith("content://"));
 
-    delete payload.profile_picture;
+    // null clears the saved photo; leaving the key out keeps it.
+    if (form.profile_picture || !data?.profile_picture) delete payload.profile_picture;
 
     try {
       await updateMutation.mutateAsync(payload);
@@ -171,32 +172,48 @@ const EditProfileScreen = () => {
         keyboardDismissMode="interactive"
         automaticallyAdjustKeyboardInsets
       >
-        <Pressable
-          onPress={handleImagePick}
-          style={styles.imageContainer}
-          accessibilityRole="button"
-          accessibilityLabel="Change profile photo"
-        >
-          {form.profile_picture ? (
-            <Image
-              source={{ uri: form.profile_picture }}
-              style={styles.profileImage}
-              contentFit="cover"
-            />
-          ) : (
-            <View style={[styles.placeholderImage, { backgroundColor: avatarColors.bg }]}>
-              <Text
-                style={[styles.placeholderText, { color: avatarColors.fg }]}
-                maxFontSizeMultiplier={1.3}
-                adjustsFontSizeToFit
-                numberOfLines={1}
-              >
-                {initials}
-              </Text>
+        <View>
+          <Pressable
+            onPress={handleImagePick}
+            style={styles.imageContainer}
+            accessibilityRole="button"
+            accessibilityLabel="Change profile photo"
+          >
+            {form.profile_picture ? (
+              <Image
+                source={{ uri: form.profile_picture }}
+                style={styles.profileImage}
+                contentFit="cover"
+              />
+            ) : (
+              <View style={[styles.placeholderImage, { backgroundColor: avatarColors.bg }]}>
+                <Text
+                  style={[styles.placeholderText, { color: avatarColors.fg }]}
+                  maxFontSizeMultiplier={1.3}
+                  adjustsFontSizeToFit
+                  numberOfLines={1}
+                >
+                  {initials}
+                </Text>
             </View>
           )}
           <Text style={styles.changePhotoText}>Change Photo</Text>
         </Pressable>
+        {form.profile_picture ? (
+          <Pressable
+            onPress={() => handleChange("profile_picture", null)}
+            style={styles.removePhotoButton}
+            disabled={isSubmitting}
+            accessibilityRole="button"
+          >
+            <Text style={styles.removePhotoText}>Remove Photo</Text>
+          </Pressable>
+        ) : null}
+        </View>
+
+        <Text style={styles.hint}>
+          Anyone on Social Calendar can see your name and photo in search.
+        </Text>
 
         <View style={styles.rowInputs}>
           <View style={styles.flex}>
@@ -234,10 +251,11 @@ const EditProfileScreen = () => {
               <Text style={styles.addTagText}>Add</Text>
             </Pressable>
           </View>
+          <Text style={styles.hint}>Only you can see your tags.</Text>
           {tagsLoading ? (
-            <Text style={styles.tagHint}>Loading tags…</Text>
+            <Text style={styles.hint}>Loading tags…</Text>
           ) : tags.length === 0 ? (
-            <Text style={styles.tagHint}>No tags yet.</Text>
+            <Text style={styles.hint}>No tags yet.</Text>
           ) : (
             <View style={styles.tagWrap}>
               {tags.map((tag) => (
@@ -257,6 +275,9 @@ const EditProfileScreen = () => {
 
         <View style={styles.section}>
           <Text style={styles.sectionTitle} accessibilityRole="header">Contact Information</Text>
+          <Text style={styles.hint}>
+            Only people you connect with can see your contact details, full birthday, and city. People who have your email can also use it to find you.
+          </Text>
           <ContactMethodsEditor
             rows={contactRows}
             onChange={setContactRows}
@@ -308,7 +329,7 @@ const EditProfileScreen = () => {
           <View style={styles.modalCard} accessibilityRole="summary">
             <Text style={styles.modalTitle} accessibilityRole="header">Contact email</Text>
             <Text style={styles.modalBody}>
-              This is the email your contacts see, not your sign-in email. Changing it will not affect how you sign in.
+              Your connections see this email. Anyone on Social Calendar who has it can also find you through search or their phone contacts. Clear it to stop that. Changing it will not affect how you sign in.
             </Text>
             <Pressable
               style={styles.modalCloseButton}
@@ -372,6 +393,17 @@ const createStyles = (theme) => StyleSheet.create({
     fontSize: theme.fontSize.sm,
     fontWeight: "600",
   },
+  removePhotoButton: {
+    alignSelf: "center",
+    minHeight: theme.hitTarget,
+    justifyContent: "center",
+    paddingHorizontal: spacing.sm,
+  },
+  removePhotoText: {
+    color: theme.colors.dangerText,
+    fontSize: theme.fontSize.sm,
+    fontWeight: "600",
+  },
   section: {
     gap: spacing.md,
   },
@@ -390,7 +422,7 @@ const createStyles = (theme) => StyleSheet.create({
     fontSize: theme.fontSize.md,
     fontWeight: "600",
   },
-  tagHint: {
+  hint: {
     ...theme.typography.bodySmall,
     color: theme.colors.textLight,
   },
