@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { FlatList, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Keyboard, StyleSheet, Text, View } from 'react-native';
 import { screenPadding, spacing, useTheme } from '../../constants/theme';
 import { groupContactsByCity, regionForPins } from '../../helpers/contactPins';
 import { getMapComponents } from '../../helpers/maps';
@@ -14,16 +14,18 @@ const contactName = ({ nickname, target }) => (
   nickname || `${target.first_name || ''} ${target.last_name || ''}`.trim()
 );
 
-const ContactsMap = ({ contacts, onContactPress }) => {
+/** The view and empty state follow `contacts`; `filteredContacts` only decides which pins show. */
+const ContactsMap = ({ contacts, filteredContacts, onContactPress }) => {
   const theme = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
   const { MapView, Marker } = getMapComponents();
   const mapRef = useRef(null);
   const [selectedCity, setSelectedCity] = useState(null);
 
-  const pins = useMemo(() => groupContactsByCity(contacts), [contacts]);
-  const region = useMemo(() => (pins.length ? regionForPins(pins) : null), [pins]);
-  const pinsKey = pins.map((pin) => pin.city).sort().join('|');
+  const allPins = useMemo(() => groupContactsByCity(contacts), [contacts]);
+  const pins = useMemo(() => groupContactsByCity(filteredContacts), [filteredContacts]);
+  const region = useMemo(() => (allPins.length ? regionForPins(allPins) : null), [allPins]);
+  const pinsKey = allPins.map((pin) => pin.city).sort().join('|');
   const shownKey = useRef(pinsKey);
 
   // Refit only when the set of cities changes, so a background refresh keeps the user's view.
@@ -56,7 +58,7 @@ const ContactsMap = ({ contacts, onContactPress }) => {
   };
 
   return (
-    <View style={styles.container}>
+    <View style={styles.container} onTouchStart={Keyboard.dismiss}>
       <MapView
         ref={mapRef}
         style={styles.map}
