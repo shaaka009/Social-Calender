@@ -913,6 +913,7 @@ class NotificationSerializer(serializers.ModelSerializer):
         data = super().to_representation(instance)
         if instance.type == Notification.EVENT_INVITE and instance.event and instance.person:
             data["message"] = instance.invite_message()
+            data["event_title"] = instance.event.title
             data["date"] = instance.event.start_date and instance.event.start_date.isoformat()
         if instance.type == Notification.NO_CONTACT and instance.person:
             days = data.get("daysSince")

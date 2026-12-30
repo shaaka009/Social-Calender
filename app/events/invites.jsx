@@ -8,6 +8,7 @@ import CustomButton from '../../components/CustomButton';
 import EmptyState from '../../components/EmptyState';
 import { formatListDateRange } from '../../components/events/eventDates';
 import { eventDetailKey } from '../../components/events/useEventDetail';
+import MoreMenu from '../../components/MoreMenu';
 import ScreenHeader from '../../components/ScreenHeader';
 import ScreenState from '../../components/ScreenState';
 import ScreenWrapper from '../../components/ScreenWrapper';
@@ -54,22 +55,31 @@ const EventInvitesScreen = () => {
 
   const renderInvite = ({ item: invite }) => {
     const host = invite.person || {};
+    const invitedBy = `${host.first_name || 'Someone'} invited you`;
     const date = formatListDateRange(invite.date);
     return (
       <View style={styles.card}>
-        <Pressable
-          style={({ pressed }) => [styles.row, pressed && styles.pressed]}
-          onPress={() => router.push(`/events/${invite.event}`)}
-          accessibilityRole="button"
-          accessibilityLabel={[invite.message, date].filter(Boolean).join(', ')}
-          accessibilityHint="Opens the event"
-        >
-          <ContactAvatar person={host} />
-          <View style={styles.text}>
-            <Text style={styles.title}>{invite.message}</Text>
-            {date ? <Text style={styles.subtitle}>{date}</Text> : null}
-          </View>
-        </Pressable>
+        <View style={styles.row}>
+          <Pressable
+            style={({ pressed }) => [styles.row, styles.details, pressed && styles.pressed]}
+            onPress={() => router.push(`/events/${invite.event}`)}
+            accessibilityRole="button"
+            accessibilityLabel={[invite.message, date].filter(Boolean).join(', ')}
+            accessibilityHint="Opens the event"
+          >
+            <ContactAvatar person={host} />
+            <View style={styles.text}>
+              <Text style={styles.subtitle}>{invitedBy}</Text>
+              <Text style={styles.title}>{invite.event_title}</Text>
+              {date ? <Text style={styles.subtitle}>{date}</Text> : null}
+            </View>
+          </Pressable>
+          <MoreMenu
+            disabled={isSubmitting}
+            accessibilityLabel={`More options for ${invite.event_title || 'this invite'}`}
+            actions={[{ label: 'Report', icon: 'flag-outline', onPress: () => setReported(invite) }]}
+          />
+        </View>
         <View style={styles.actions}>
           <CustomButton
             title="Accept"
@@ -89,15 +99,6 @@ const EventInvitesScreen = () => {
             accessibilityLabel={`Decline: ${invite.message}`}
           />
         </View>
-        <CustomButton
-          title="Report"
-          variant="text"
-          size="sm"
-          onPress={() => setReported(invite)}
-          textStyle={styles.safetyText}
-          disabled={isSubmitting}
-          accessibilityLabel={`Report: ${invite.message}`}
-        />
       </View>
     );
   };
@@ -144,6 +145,9 @@ const createStyles = (theme) => StyleSheet.create({
     alignItems: 'center',
     gap: spacing.md,
   },
+  details: {
+    flex: 1,
+  },
   pressed: {
     opacity: 0.6,
   },
@@ -168,9 +172,6 @@ const createStyles = (theme) => StyleSheet.create({
     flex: 1,
     minHeight: 40,
     paddingVertical: spacing.sm,
-  },
-  safetyText: {
-    color: theme.colors.dangerText,
   },
 });
 

@@ -148,6 +148,7 @@ class InviteLifecycleTests(EventInviteTestCase):
         self.assertEqual(len(notifications), 11)
         self.assertEqual(notifications[0]["event"], self.event.id)
         self.assertEqual(notifications[0]["message"], "Alice invited you to Brunch")
+        self.assertEqual(notifications[0]["event_title"], "Brunch")
 
         self.alice_user.account.suspended = True
         self.alice_user.account.save()
