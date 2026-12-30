@@ -1,4 +1,5 @@
 import { File } from 'expo-file-system';
+import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 import { Alert, Platform } from 'react-native';
 
@@ -31,4 +32,15 @@ export async function pickSquareImage() {
     Alert.alert('Error', 'Failed to pick image');
     return null;
   }
+}
+
+// Matches the size the server stores, and keeps uploads under its 2048 px limit.
+const GALLERY_MAX_SIZE = 1600;
+
+/** Shrink a picked photo and re-encode it as JPEG, which also converts HEIC. */
+export async function resizeGalleryImage(uri) {
+  const context = ImageManipulator.manipulate(uri, { maxWidth: GALLERY_MAX_SIZE, maxHeight: GALLERY_MAX_SIZE });
+  const image = await context.renderAsync();
+  const result = await image.saveAsync({ compress: 0.8, format: SaveFormat.JPEG });
+  return result.uri;
 }
