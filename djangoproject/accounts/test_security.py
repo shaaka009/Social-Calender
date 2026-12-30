@@ -115,7 +115,7 @@ class PublicEndpointRobustnessTests(APITestCase):
                 "email": "newbie@example.com",
                 "first_name": "New",
                 "last_name": "Bie",
-                "password1": "Sup3r-Secret-99",
+                "birth_date": "1990-01-01", "password1": "Sup3r-Secret-99",
                 "password2": "Sup3r-Secret-99",
             },
             format="json",

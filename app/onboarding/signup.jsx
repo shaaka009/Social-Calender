@@ -1,6 +1,6 @@
 import { router } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
-import React, { useState, useMemo } from "react";
+import React, { useEffect, useState, useMemo } from "react";
 import {
   Platform,
   ScrollView,
@@ -12,10 +12,12 @@ import {
 import CustomButton from "../../components/CustomButton";
 import CustomInput from "../../components/CustomInput";
 import LoadingState from "../../components/LoadingState";
+import MonthDayYearPicker from "../../components/MonthDayYearPicker";
 import ScreenWrapper from "../../components/ScreenWrapper";
 import { screenPadding, spacing, useTheme } from "../../constants/theme";
 import { ENDPOINTS } from "../../helpers/api";
-import { parseJsonResponse } from "../../helpers/common";
+import { isAgeBlocked, rememberAgeBlock } from "../../helpers/auth";
+import { isUnderage, parseJsonResponse } from "../../helpers/common";
 import useLoading from "../../helpers/useLoading";
 import { useOneShot } from "../../helpers/useSubmitGuard";
 
@@ -42,6 +44,27 @@ const SignUp = () => {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [error, setError] = useState("");
   const [fieldErrors, setFieldErrors] = useState({});
+  const [birthDate, setBirthDate] = useState(null);
+  // "age" asks for a birth date before any other details are collected.
+  const [step, setStep] = useState("age");
+
+  useEffect(() => {
+    isAgeBlocked().then((blocked) => blocked && setStep("blocked")).catch(() => {});
+  }, []);
+
+  const handleAgeCheck = () => {
+    if (!birthDate) {
+      setError("Please enter your date of birth");
+      return;
+    }
+    setError("");
+    if (isUnderage(birthDate)) {
+      setStep("blocked");
+      rememberAgeBlock().catch(() => {});
+      return;
+    }
+    setStep("details");
+  };
 
   const handleSignUp = () => {
     setError("");
@@ -71,6 +94,7 @@ const SignUp = () => {
             email: normalizedEmail,
             first_name: firstName.trim(),
             last_name: lastName.trim(),
+            birth_date: birthDate,
             password1: password,
             password2: confirmPassword,
           }),
@@ -106,6 +130,58 @@ const SignUp = () => {
       }
     });
   };
+
+  const signInLink = (
+    <TouchableOpacity
+      style={styles.signInRow}
+      onPress={() => router.replace("/(auth)/signin")}
+      accessibilityRole="link"
+    >
+      <Text style={styles.linkText}>
+        Already have an account? Sign In
+      </Text>
+    </TouchableOpacity>
+  );
+
+  if (step !== "details") {
+    return (
+      <ScreenWrapper keyboardAvoiding={false}>
+        <ScrollView
+          style={styles.scroll}
+          contentContainerStyle={styles.scrollContent}
+          keyboardShouldPersistTaps="handled"
+        >
+          <View style={styles.content}>
+            <Text style={styles.title} accessibilityRole="header">Create Account</Text>
+            {step === "blocked" ? (
+              <Text style={styles.description} accessibilityLiveRegion="polite">
+                Sorry, you can&apos;t create a Social Calendar account.
+              </Text>
+            ) : (
+              <>
+                <Text style={styles.description}>Enter your date of birth to get started</Text>
+                <View style={styles.form}>
+                  <MonthDayYearPicker
+                    label="Date of Birth"
+                    value={birthDate}
+                    onChange={setBirthDate}
+                    clearWhenIncomplete
+                  />
+                  {error ? (
+                    <Text style={styles.errorText} accessibilityLiveRegion="polite">
+                      {error}
+                    </Text>
+                  ) : null}
+                  <CustomButton title="Continue" onPress={handleAgeCheck} style={styles.button} />
+                </View>
+              </>
+            )}
+          </View>
+          {signInLink}
+        </ScrollView>
+      </ScreenWrapper>
+    );
+  }
 
   return (
     <LoadingState isLoading={isLoading} subtle={true}>
@@ -223,15 +299,7 @@ const SignUp = () => {
             </View>
           </View>
 
-          <TouchableOpacity
-            style={styles.signInRow}
-            onPress={() => router.replace("/(auth)/signin")}
-            accessibilityRole="link"
-          >
-            <Text style={styles.linkText}>
-              Already have an account? Sign In
-            </Text>
-          </TouchableOpacity>
+          {signInLink}
         </ScrollView>
       </ScreenWrapper>
     </LoadingState>

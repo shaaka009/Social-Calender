@@ -835,7 +835,7 @@ class SignupPasswordResetTests(APITestCase):
         self.signin_url = reverse("signin")
 
     def test_signup_creates_user_and_person(self):
-        payload = {"email": "new@example.com", "first_name": "New", "last_name": "User", "password1": "Passw0rd!", "password2": "Passw0rd!"}
+        payload = {"email": "new@example.com", "first_name": "New", "last_name": "User", "birth_date": "1990-01-01", "password1": "Passw0rd!", "password2": "Passw0rd!"}
         resp = self.client.post(self.signup_url, payload, format="json")
         self.assertEqual(resp.status_code, status.HTTP_201_CREATED)
         self.assertTrue(User.objects.filter(email="new@example.com").exists())
@@ -849,7 +849,7 @@ class SignupPasswordResetTests(APITestCase):
             "email": "ab@example.com",
             "first_name": "A",
             "last_name": "B",
-            "password1": "Passw0rd!",
+            "birth_date": "1990-01-01", "password1": "Passw0rd!",
             "password2": "Passw0rd!",
         }
         rejected = self.client.post(self.signup_url, short, format="json")
@@ -861,7 +861,7 @@ class SignupPasswordResetTests(APITestCase):
             "email": "jol@example.com",
             "first_name": "Jo",
             "last_name": "L",
-            "password1": "Passw0rd!",
+            "birth_date": "1990-01-01", "password1": "Passw0rd!",
             "password2": "Passw0rd!",
         }
         accepted = self.client.post(self.signup_url, allowed, format="json")
@@ -873,7 +873,7 @@ class SignupPasswordResetTests(APITestCase):
             "email": "existing@example.com",
             "first_name": "Existing",
             "last_name": "User",
-            "password1": "Passw0rd!",
+            "birth_date": "1990-01-01", "password1": "Passw0rd!",
             "password2": "Passw0rd!",
         }
         resp = self.client.post(self.signup_url, payload, format="json")
@@ -889,7 +889,7 @@ class SignupPasswordResetTests(APITestCase):
             "email": "pending@example.com",
             "first_name": "Pending",
             "last_name": "User",
-            "password1": "Passw0rd!",
+            "birth_date": "1990-01-01", "password1": "Passw0rd!",
             "password2": "Passw0rd!",
         }
         signup_resp = self.client.post(self.signup_url, signup_payload, format="json")
@@ -1156,7 +1156,7 @@ class EmailVerificationFlowTests(APITestCase):
             "email": "verifyme@example.com",
             "first_name": "Verify",
             "last_name": "Me",
-            "password1": "Passw0rd!",
+            "birth_date": "1990-01-01", "password1": "Passw0rd!",
             "password2": "Passw0rd!",
         }
         signup_resp = self.client.post(self.signup_url, payload, format="json")

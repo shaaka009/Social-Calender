@@ -169,7 +169,7 @@ class ContentFilterTests(PairTestCase):
     def test_signup_and_profile_reject_abusive_names(self):
         resp = self.client.post(reverse("signup"), {
             "email": "new@example.com", "first_name": "Sh1t", "last_name": "User",
-            "password1": "Passw0rd!", "password2": "Passw0rd!",
+            "birth_date": "1990-01-01", "password1": "Passw0rd!", "password2": "Passw0rd!",
         }, format="json")
         self.assertIn("first_name", resp.data["errors"])
         resp = self.client.patch(reverse("user_profile"), {"last_name": "Faggot"}, format="json")
@@ -189,3 +189,27 @@ class ContentFilterTests(PairTestCase):
             reverse("interaction-detail", args=[resp.data["id"]]), {"shared": True}, format="json"
         )
         self.assertIn("notes", resp.data)
+
+
+class AgeCheckTests(PairTestCase):
+    def signup(self, **extra):
+        body = {"email": "new@example.com", "first_name": "New", "last_name": "User",
+                "password1": "Passw0rd!", "password2": "Passw0rd!", **extra}
+        return self.client.post(reverse("signup"), body, format="json")
+
+    def years_ago(self, years):
+        return (timezone.localdate() - timedelta(days=366 * years)).isoformat()
+
+    def test_signup_requires_an_adult_birth_date(self):
+        self.assertIn("birth_date", self.signup().data["errors"])
+        self.assertIn("birth_date", self.signup(birth_date=self.years_ago(17)).data["errors"])
+        self.assertFalse(Account.objects.filter(user__email="new@example.com").exists())
+        resp = self.signup(birth_date=self.years_ago(18))
+        self.assertEqual(resp.status_code, status.HTTP_201_CREATED, resp.data)
+        self.assertIsNone(Account.objects.get(user__email="new@example.com").person.birthday)
+
+    def test_profile_rejects_underage_birthday(self):
+        url = reverse("user_profile")
+        resp = self.client.patch(url, {"birthday": self.years_ago(17)}, format="json")
+        self.assertIn("birthday", resp.data)
+        self.assertEqual(self.client.patch(url, {"birthday": None}, format="json").status_code, 200)

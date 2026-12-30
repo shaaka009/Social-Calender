@@ -23,7 +23,7 @@ from .models import (
     blocked_person_ids,
 )
 from .content_filter import BLOCKED_MESSAGE, has_blocked_terms
-from .dates import UTC, today_for_request
+from .dates import UNDERAGE_MESSAGE, UTC, is_underage, today_for_request
 from .image_utils import validate_image_upload
 
 logger = logging.getLogger(__name__)
@@ -923,6 +923,11 @@ class UserProfileSerializer(serializers.Serializer):
     birthday = serializers.DateField(required=False, allow_null=True)
     organization = serializers.CharField(required=False, allow_blank=True)
     location = serializers.CharField(required=False, allow_blank=True)
+
+    def validate_birthday(self, value):
+        if value and is_underage(value):
+            raise serializers.ValidationError(UNDERAGE_MESSAGE)
+        return value
 
     def validate_location(self, value):
         from .cities import normalize_location

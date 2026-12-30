@@ -92,3 +92,15 @@ export function isTokenExpired(token, skewSeconds = 30) {
     return true;
   }
 }
+
+// Remember a failed age check for a day so it can't be retried at once.
+const AGE_BLOCK_KEY = 'signup_age_blocked_until';
+const AGE_BLOCK_MS = 24 * 60 * 60 * 1000;
+
+export async function isAgeBlocked() {
+  return Number(await _get(AGE_BLOCK_KEY)) > Date.now();
+}
+
+export async function rememberAgeBlock() {
+  await _set(AGE_BLOCK_KEY, String(Date.now() + AGE_BLOCK_MS));
+}

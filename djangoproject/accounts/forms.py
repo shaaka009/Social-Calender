@@ -3,12 +3,18 @@ from django.contrib.auth.forms import UserCreationForm
 from django.contrib.auth.models import User
 
 from .content_filter import BLOCKED_MESSAGE, has_blocked_terms
+from .dates import UNDERAGE_MESSAGE, is_underage
 
 
 class UserRegistrationForm(UserCreationForm):
     email = forms.EmailField(required=True)
     first_name = forms.CharField(required=True)
     last_name = forms.CharField(required=True)
+    # Checked and discarded: the profile birthday is optional and shown to contacts.
+    birth_date = forms.DateField(
+        required=True,
+        error_messages={"required": "Date of birth is required. Update the app if you can't enter it."},
+    )
 
     class Meta:
         model = User
@@ -19,6 +25,12 @@ class UserRegistrationForm(UserCreationForm):
         if User.objects.filter(email__iexact=email).exists() or User.objects.filter(username__iexact=email).exists():
             raise forms.ValidationError("An account with this email already exists.")
         return email
+
+    def clean_birth_date(self):
+        birth_date = self.cleaned_data["birth_date"]
+        if is_underage(birth_date):
+            raise forms.ValidationError(UNDERAGE_MESSAGE)
+        return birth_date
 
     def clean(self):
         cleaned = super().clean()

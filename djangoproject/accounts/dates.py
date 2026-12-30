@@ -1,6 +1,6 @@
 """Civil 'today' for a person, from the timezone their phone last reported."""
 
-from datetime import datetime
+from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 UTC = ZoneInfo("UTC")
@@ -53,3 +53,14 @@ def today_for_request(request):
         except Account.DoesNotExist:
             pass
     return datetime.now(UTC).date()
+
+
+MINIMUM_AGE = 18
+UNDERAGE_MESSAGE = f"You must be at least {MINIMUM_AGE} to use Social Calendar."
+
+
+def is_underage(birth_date):
+    # One day of slack for time zones ahead of UTC.
+    today = datetime.now(UTC).date() + timedelta(days=1)
+    had_birthday = (today.month, today.day) >= (birth_date.month, birth_date.day)
+    return today.year - birth_date.year - (not had_birthday) < MINIMUM_AGE
