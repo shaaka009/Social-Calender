@@ -1,5 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
+import * as SecureStore from 'expo-secure-store';
 import { useEffect } from 'react';
 import { AppState, Platform } from 'react-native';
 import { ENDPOINTS, apiFetch, hasLikelySession } from './api';
@@ -24,6 +25,32 @@ export async function registerForPush() {
     // The next launch or return to the foreground tries again.
     console.warn('Push registration failed:', error.message);
   }
+}
+
+const PROMPTED_KEY = 'push_prompted';
+
+/** iOS permission for notifications, or null where push isn't supported. */
+export async function getPushPermission() {
+  return pushSupported ? Notifications.getPermissionsAsync() : null;
+}
+
+export async function enablePush() {
+  const permission = await Notifications.requestPermissionsAsync({
+    ios: { allowAlert: true, allowSound: true, allowBadge: false },
+  });
+  if (permission.granted) registerForPush();
+  return permission;
+}
+
+export async function shouldOfferPush() {
+  if (!pushSupported || (await SecureStore.getItemAsync(PROMPTED_KEY))) return false;
+  const { status } = await Notifications.getPermissionsAsync();
+  return status === 'undetermined';
+}
+
+export async function answerPushOffer(accept) {
+  await SecureStore.setItemAsync(PROMPTED_KEY, '1');
+  if (accept) await enablePush();
 }
 
 const payloadOf = (notification) => notification.request.content.data || {};

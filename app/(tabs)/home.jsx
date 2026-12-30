@@ -3,6 +3,7 @@ import { RefreshControl, ScrollView, StyleSheet } from "react-native";
 import CalendarPreview from "../../components/home/CalendarPreview";
 import HeaderGreeting from "../../components/home/HeaderGreeting";
 import NotificationList from "../../components/home/NotificationList";
+import PushPrompt from "../../components/home/PushPrompt";
 import ScreenState from "../../components/ScreenState";
 import ScreenWrapper from "../../components/ScreenWrapper";
 import { screenPadding, useTheme } from "../../constants/theme";
@@ -34,6 +35,7 @@ const Home = () => {
         }
       >
         <HeaderGreeting user={dashboard?.user} />
+        <PushPrompt />
 
         <CalendarPreview events={dashboard?.events || []} />
         <NotificationList
