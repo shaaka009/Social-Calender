@@ -171,7 +171,7 @@ All REST paths are centralized in `ENDPOINTS`.
 
 - `@tanstack/react-query` — server state
 - `react-native-calendars` — calendar UI
-- `react-native-maps` + `expo-location` — map/geocode-style location UX for typed city names
+- `react-native-maps` — maps for chosen cities, placed with coordinates in `constants/cityCoordinates.json`
 - `expo-image-picker` — profile pictures
 - `react-native-reanimated` / gesture-handler / screens — navigation & motion
 - `react-native-root-toast` — toasts (via `RootSiblingParent`)
@@ -330,7 +330,7 @@ Local development typically runs Django on `0.0.0.0:8000` (`make run-backend`) a
 | Deep links | Scheme `socialcalendar`; Android intent filters; Apple App Site Association under `website/.well-known/` (TEAMID may still be placeholder) |
 | Android App Links | `website/.well-known/assetlinks.json` |
 | Photos | expo-image-picker + native photo permission strings |
-| Location | expo-location + react-native-maps (city/region UX, not continuous tracking as a core feature) |
+| Location | react-native-maps (chosen city only; the app never reads device location) |
 
 ### 5.5 Libraries (selected)
 

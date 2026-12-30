@@ -57,14 +57,10 @@ export function locationProblem(value, initial = "") {
 }
 
 // Degrees of latitude and longitude shown around the pin. 0.5 is about 35 miles.
-export const LOCATION_MAP_SPAN = 0.5;
+const LOCATION_MAP_SPAN = 0.5;
 
-export function locationMapQuery(value) {
-  const trimmed = (value || "").trim();
-  if (!trimmed) return "";
-  const known = canonicalCity(trimmed);
-  if (known) return known;
-  // Older profiles stored a US city or "City, State" with no country.
-  if (trimmed.split(",").length >= 3 || /,\s*USA$/i.test(trimmed)) return trimmed;
-  return `${trimmed}, USA`;
+export function cityRegion(value) {
+  const coordinate = cityCoordinate(value);
+  if (!coordinate) return null;
+  return { ...coordinate, latitudeDelta: LOCATION_MAP_SPAN, longitudeDelta: LOCATION_MAP_SPAN };
 }

@@ -1,9 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useQueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
-import * as Location from 'expo-location';
 import { router, useLocalSearchParams } from 'expo-router';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { Alert, Animated, Linking, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Toast from 'react-native-root-toast';
 import ReportModal from '../../../components/contacts/ReportModal';
@@ -17,7 +16,7 @@ import ScreenWrapper from '../../../components/ScreenWrapper';
 import { screenPadding, spacing, tagPill, useTheme } from '../../../constants/theme';
 import { ENDPOINTS, apiFetch } from '../../../helpers/api';
 import { getPersonAvatarColors, getPersonInitials } from '../../../helpers/avatar';
-import { LOCATION_MAP_SPAN, locationMapQuery } from '../../../helpers/cities';
+import { cityRegion } from '../../../helpers/cities';
 import { readableTextOn } from '../../../helpers/color';
 import { daysSinceLocal, formatDate, formatPhone, isPhoneContactType } from '../../../helpers/common';
 import { contactHref } from '../../../helpers/contactMethods';
@@ -48,8 +47,7 @@ const ContactProfileScreen = () => {
   const person = contact?.target || {};
   const avatarColors = getPersonAvatarColors(person);
   const initials = getPersonInitials(person);
-  const [region, setRegion] = useState(null);
-  const [geocodeFailed, setGeocodeFailed] = useState(false);
+  const region = cityRegion(person.location);
 
   const { data: tagsPalette = [] } = useTags();
   const tagColor = (name) => tagsPalette.find((t) => t.name === name)?.color || theme.colors.textLight;
@@ -126,37 +124,6 @@ const ContactProfileScreen = () => {
     return rows.filter((row) => row.id === 'name' || Boolean(row.value));
   }, [contact]);
 
-  useEffect(() => {
-    let cancelled = false;
-    setRegion(null);
-    setGeocodeFailed(false);
-    if (!person.location || !canShowMap) return undefined;
-    (async () => {
-      try {
-        const geo = await Location.geocodeAsync(locationMapQuery(person.location));
-        if (cancelled) return;
-        if (!geo.length) {
-          setGeocodeFailed(true);
-          return;
-        }
-        const { latitude, longitude } = geo[0];
-        setRegion({
-          latitude,
-          longitude,
-          latitudeDelta: LOCATION_MAP_SPAN,
-          longitudeDelta: LOCATION_MAP_SPAN,
-        });
-      } catch (e) {
-        if (cancelled) return;
-        console.warn('Failed to geocode location', e);
-        setGeocodeFailed(true);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [person.location]);
-
   if (isLoading) {
     return <ScreenState loading />;
   }
@@ -167,8 +134,7 @@ const ContactProfileScreen = () => {
     return <ScreenState message="This contact no longer exists." />;
   }
 
-  const showMap = canShowMap && Boolean(person.location) && Boolean(region);
-  const isGeocoding = canShowMap && Boolean(person.location) && !region && !geocodeFailed;
+  const showMap = canShowMap && Boolean(region);
 
   const lastInteraction = interactions[0] || null;
 
@@ -509,11 +475,9 @@ const ContactProfileScreen = () => {
                   <Text style={styles.mapFallbackTitle}>
                     {!person.location
                       ? 'No location added'
-                      : isGeocoding
-                        ? 'Finding location...'
-                        : geocodeFailed
-                          ? "Couldn't find this location on the map"
-                          : 'Location'}
+                      : canShowMap
+                        ? "Couldn't find this location on the map"
+                        : 'Location'}
                   </Text>
                   <Text style={styles.mapFallbackSubtitle}>
                     {person.location
