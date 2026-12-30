@@ -55,7 +55,6 @@ const EventInvitesScreen = () => {
 
   const renderInvite = ({ item: invite }) => {
     const host = invite.person || {};
-    const invitedBy = `${host.first_name || 'Someone'} invited you`;
     const date = formatListDateRange(invite.date);
     return (
       <View style={styles.card}>
@@ -69,7 +68,9 @@ const EventInvitesScreen = () => {
           >
             <ContactAvatar person={host} />
             <View style={styles.text}>
-              <Text style={styles.subtitle}>{invitedBy}</Text>
+              <Text style={styles.subtitle}>
+                <Text style={styles.hostName}>{host.first_name || 'Someone'}</Text> invited you
+              </Text>
               <Text style={styles.title}>{invite.event_title}</Text>
               {date ? <Text style={styles.subtitle}>{date}</Text> : null}
             </View>
@@ -163,6 +164,10 @@ const createStyles = (theme) => StyleSheet.create({
   subtitle: {
     ...theme.typography.bodySmall,
     color: theme.colors.textLight,
+  },
+  hostName: {
+    fontWeight: theme.fonts.semibold,
+    color: theme.colors.text,
   },
   actions: {
     flexDirection: 'row',
