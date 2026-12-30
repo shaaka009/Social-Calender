@@ -11,6 +11,7 @@ import { useOneShot, useSubmitGuard } from "../../../helpers/useSubmitGuard";
 
 const SETTINGS_OPTIONS = [
   { key: "account", label: "Account", icon: "person-circle-outline", route: "/profile/settings/account" },
+  { key: "blocked", label: "Blocked people", icon: "ban-outline", route: "/profile/settings/blocked" },
   { key: "about", label: "About", icon: "information-circle-outline", route: "/profile/settings/about" },
 ];
 

@@ -11,6 +11,7 @@ import { screenPadding, spacing, useTheme } from '../../constants/theme';
 import { ENDPOINTS, apiFetch } from '../../helpers/api';
 import { getPersonAvatarColors, getPersonInitials } from '../../helpers/avatar';
 import { confirmDestructive } from '../../helpers/confirm';
+import { useBlockPerson } from '../../helpers/useBlocks';
 import useContacts from '../../helpers/useContacts';
 import useRefresh from '../../helpers/useRefresh';
 import { useSubmitGuard } from '../../helpers/useSubmitGuard';
@@ -45,6 +46,7 @@ const ContactRequestsScreen = () => {
   const styles = useMemo(() => createStyles(theme), [theme]);
   const queryClient = useQueryClient();
   const { isSubmitting, run } = useSubmitGuard();
+  const { blockPerson, isBlocking } = useBlockPerson();
   const [activeTab, setActiveTab] = useState('received');
 
   const {
@@ -155,8 +157,20 @@ const ContactRequestsScreen = () => {
           disabled={isSubmitting}
         />
       </View>
+      <View style={styles.actionButtons}>
+        <CustomButton
+          title="Block"
+          variant="text"
+          size="sm"
+          onPress={() => blockPerson(contact.owner)}
+          style={styles.actionButton}
+          textStyle={styles.safetyText}
+          disabled={isSubmitting || isBlocking}
+          accessibilityLabel={`Block ${personName(contact.owner) || 'this person'}`}
+        />
+      </View>
     </View>
-  ), [handleAccept, handleDecline, isSubmitting, styles]);
+  ), [blockPerson, handleAccept, handleDecline, isBlocking, isSubmitting, styles]);
 
   const renderSent = useCallback(({ item: contact }) => {
     const name = personName(contact.target) || 'Someone';
@@ -337,6 +351,9 @@ const createStyles = (theme) => StyleSheet.create({
   },
   actionButton: {
     flex: 1,
+  },
+  safetyText: {
+    color: theme.colors.dangerText,
   },
 });
 

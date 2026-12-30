@@ -104,6 +104,7 @@ export const ENDPOINTS = {
   PROFILE: `${API_BASE_URL}/api/profile/`,
   CHANGE_PASSWORD: `${API_BASE_URL}/api/account/change-password/`,
   DELETE_ACCOUNT: `${API_BASE_URL}/api/account/delete/`,
+  BLOCKS: `${API_BASE_URL}/api/blocks/`,
   TAGS: `${API_BASE_URL}/api/tags/`,
   TAG_DETAIL: (id) => `${API_BASE_URL}/api/tags/${id}/`,
 };

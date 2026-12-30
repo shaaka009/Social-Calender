@@ -39,6 +39,12 @@ const ProfileLayout = () => {
         }}
       />
       <Stack.Screen
+        name="settings/blocked"
+        options={{
+          title: "Blocked People",
+        }}
+      />
+      <Stack.Screen
         name="settings/delete-account"
         options={{
           title: "Delete Account",
