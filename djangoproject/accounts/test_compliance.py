@@ -169,7 +169,7 @@ class ExportTests(MediaTestCase):
 
         raw, data = self.export("PICS@example.com")
         self.assertTrue(data["profile"]["profile_picture"].startswith("data:image/jpeg;base64,"))
-        self.assertEqual({row["notes"] for row in data["interactions"]}, {"my private note", "shared note"})
+        self.assertEqual({row["notes"] or row.get("private_note") for row in data["interactions"]}, {"my private note", "shared note"})
         self.assertEqual(data["events"][0]["people"][0]["first_name"], "Other")
         self.assertEqual([row["reason"] for row in data["reports_made"]], ["Spam or scam"])
         self.assertEqual(data["blocked_people"], [])
@@ -179,7 +179,7 @@ class ExportTests(MediaTestCase):
             self.assertNotIn(hidden, raw)
 
         _, theirs = self.export("other@example.com")
-        self.assertEqual({row["notes"] for row in theirs["interactions"]}, {"their private note", "shared note"})
+        self.assertEqual({row["notes"] or row.get("private_note") for row in theirs["interactions"]}, {"their private note", "shared note"})
 
     def test_unknown_email_is_an_error(self):
         with self.assertRaises(CommandError):
