@@ -3,11 +3,13 @@
 import json
 from contextlib import contextmanager
 from datetime import date, datetime, timedelta
+from importlib import import_module
 from io import BytesIO, StringIO
 from unittest import mock
 from urllib.error import HTTPError
 from zoneinfo import ZoneInfo
 
+from django.apps import apps
 from django.core.management import call_command
 from django.test import override_settings
 from django.urls import reverse
@@ -18,7 +20,7 @@ from rest_framework_simplejwt.tokens import RefreshToken
 from . import push
 from .management.commands.export_user_data import export_user_data
 from .management.commands.generate_no_contact_notifications import refresh_notifications_for_user
-from .models import Connection, Event, EventInvite, Notification, Person, PushDevice
+from .models import Account, Connection, Event, EventInvite, Notification, Person, PushDevice
 from .test_safety import PairTestCase
 from .views import _revoke_all_refresh_tokens
 
@@ -258,3 +260,105 @@ class SocialPushTests(PushTestCase):
             self.assertEqual(self.request().status_code, 201)
             self.assertEqual(self.request().status_code, 429)
             self.assertEqual(self.post(reverse("connection-list"), first_name="Manual").status_code, 201)
+
+
+class ReminderPushTests(PushTestCase):
+    """Bob is in New York (UTC-5) on January 10, 2027."""
+
+    today = date(2027, 1, 10)
+
+    def setUp(self):
+        super().setUp()
+        Account.objects.filter(user=self.bob_user).update(timezone="America/New_York")
+
+    def run_at(self, utc_hour=14):
+        with clock(2027, 1, 10, utc_hour):
+            run_cron()
+        return [m["body"] for m in self.sent]
+
+    def event(self, days=1, user=None):
+        return Event.objects.create(
+            user=user or self.bob_user, title="Secret party", notes="Secret note",
+            start_date=self.today + timedelta(days=days),
+        )
+
+    def test_sends_once_from_9am_local_and_expires_at_midnight(self):
+        event = self.event()
+        self.event(days=2)
+        self.assertEqual(self.run_at(13), [])
+        self.assertEqual(self.run_at(14), ["You have an event tomorrow"])
+        self.assertEqual(len(self.run_at(15)), 1)
+        midnight = datetime(2027, 1, 11, tzinfo=ZoneInfo("America/New_York"))
+        self.assertEqual(self.sent[0]["expiration"], midnight.timestamp())
+        self.assertEqual(self.sent[0]["data"], {"type": "UPCOMING_EVENT", "event": event.id})
+        self.assertNotIn("Secret", json.dumps(self.sent))
+
+    def test_each_user_follows_their_own_zone(self):
+        Account.objects.filter(user=self.alice_user).update(timezone="Europe/London")
+        PushDevice.objects.create(user=self.alice_user, token="alice")
+        self.event(days=0)
+        self.event(days=0, user=self.alice_user)
+        self.assertEqual(self.run_at(13), ["You have an event today"])
+        self.assertEqual(self.sent[0]["to"], "alice")
+
+    def test_nothing_after_9pm(self):
+        self.event()
+        with clock(2027, 1, 11, 2):
+            run_cron()
+        self.assertEqual(self.sent, [])
+
+    def test_uses_the_edited_event_date(self):
+        event = self.event(days=5)
+        self.run_at()
+        Event.objects.filter(pk=event.pk).update(start_date=self.today)
+        self.assertEqual(self.run_at(), ["You have an event today"])
+
+    def test_contact_reminders_use_first_names_and_group(self):
+        self.connect()
+        Person.objects.filter(pk=self.alice.pk).update(birthday=date(1990, 1, 10))
+        Connection.objects.filter(owner=self.bob).update(nickname="Secret", notes="Secret")
+        self.assertEqual(self.run_at(), ["It's Alice's birthday today"])
+        connection = Connection.objects.get(owner=self.bob)
+        self.assertEqual(self.sent[0]["data"], {"type": "BIRTHDAY", "connection_id": connection.id})
+
+        Connection.objects.filter(pk=connection.pk).update(last_contact_date=date(2026, 1, 1), no_contact_threshold=30)
+        self.assertEqual(self.run_at()[1], "It's been a while since you talked to Alice")
+
+        self.event()
+        self.event()
+        self.assertEqual(self.run_at()[2], "You have 2 reminders")
+        self.assertEqual(self.sent[2]["data"], {"type": "REMINDERS"})
+        self.assertNotIn("Secret", json.dumps(self.sent))
+
+    def test_missing_first_name_is_generic(self):
+        contact = Person.objects.create(owner=self.bob, email="x@example.com", birthday=date(1990, 1, 10))
+        Connection.objects.create(owner=self.bob, target=contact, status=Connection.ACCEPTED)
+        self.assertEqual(self.run_at(), ["One of your contacts has a birthday today"])
+
+    def test_skips_suspended_people(self):
+        self.connect()
+        EventInvite.objects.create(event=self.event(user=self.alice_user), invitee=self.bob, status="accepted")
+        Connection.objects.filter(owner=self.bob).update(last_contact_date=date(2026, 1, 1), no_contact_threshold=30)
+        self.run_at(13)
+        Account.objects.filter(user=self.alice_user).update(suspended=True)
+        self.assertEqual(self.run_at(), [])
+
+    def test_outage_retries_and_no_device_counts_as_handled(self):
+        self.event()
+        self.urlopen.side_effect = OSError
+        with self.assertLogs("accounts.push"):
+            self.run_at()
+        self.assertFalse(Notification.objects.get().pushed)
+        self.urlopen.side_effect = self.fake_expo
+        self.assertEqual(len(self.run_at(15)), 1)
+
+        self.device.delete()
+        self.event()
+        self.run_at(16)
+        self.assertFalse(Notification.objects.filter(pushed=False).exists())
+
+    def test_migration_marks_existing_no_contact_alerts(self):
+        for kind in (Notification.NO_CONTACT, Notification.UPCOMING_EVENT):
+            Notification.objects.create(user=self.bob_user, type=kind, message="x")
+        import_module("accounts.migrations.0040_notification_pushed").mark_existing_no_contact(apps, None)
+        self.assertEqual(Notification.objects.get(pushed=True).type, Notification.NO_CONTACT)

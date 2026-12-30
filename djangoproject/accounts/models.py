@@ -159,6 +159,7 @@ class Notification(models.Model):
         related_name='notifications_related',
     )
     date = models.DateField(null=True, blank=True)
+    pushed = models.BooleanField(default=False, db_default=False, help_text="The reminder push was handled.")
 
     created_at = models.DateTimeField(auto_now_add=True)
 

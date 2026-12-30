@@ -130,6 +130,7 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
         created = 0
         removed = 0
+        due = {}
         users = (
             get_user_model()
             .objects.filter(account__isnull=False)
@@ -139,9 +140,13 @@ class Command(BaseCommand):
             user_created, user_removed = refresh_notifications_for_user(user)
             created += user_created
             removed += user_removed
+            ids, message = push.due_reminders(user)
+            if ids:
+                due[user.id] = (ids, message)
 
         PushDevice.objects.filter(last_seen__lt=PushDevice.expiry_cutoff()).delete()
         push.check_receipts()
+        push.send_reminders(due)
 
         self.stdout.write(
             self.style.SUCCESS(

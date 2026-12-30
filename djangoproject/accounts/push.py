@@ -3,13 +3,16 @@
 import json
 import logging
 import threading
+from datetime import timedelta
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 from django.conf import settings
 from django.db import connections, transaction
+from django.db.models import Q
 
-from .models import Notification, PushDevice
+from .dates import now_for_person
+from .models import Connection, Notification, PushDevice
 
 logger = logging.getLogger(__name__)
 
@@ -156,3 +159,64 @@ def notify_invite(user_id, host, event):
 
 def notify_connection_request(user_id):
     _send_after_commit(user_id, "You have a new connection request", {"type": "CONNECTION_REQUEST"})
+
+
+def _reminder(notification, today, connection_ids):
+    """(text, data) for one reminder, or None when its contact is gone."""
+    if notification.type == Notification.UPCOMING_EVENT:
+        day = "today" if notification.event.start_date == today else "tomorrow"
+        return f"You have an event {day}", {"type": notification.type, "event": notification.event_id}
+    connection_id = connection_ids.get(notification.person_id)
+    if connection_id is None:
+        return None
+    name = _first_name(notification.person)
+    if notification.type == Notification.BIRTHDAY:
+        text = f"It's {name}'s birthday today" if name else "One of your contacts has a birthday today"
+    else:
+        text = f"It's been a while since you talked to {name or 'a contact'}"
+    return text, {"type": notification.type, "connection_id": connection_id}
+
+
+def due_reminders(user):
+    """(notification ids, message) for reminders due now in the user's daytime, else ([], None)."""
+    person = user.account.person
+    now = now_for_person(person)
+    if not 9 <= now.hour < 21:
+        return [], None
+    today = now.date()
+    tomorrow = today + timedelta(days=1)
+    due = list(
+        Notification.objects.filter(user=user, pushed=False)
+        .filter(
+            Q(type=Notification.NO_CONTACT)
+            | Q(type=Notification.BIRTHDAY, date=today)
+            | Q(type=Notification.UPCOMING_EVENT, event__start_date__in=(today, tomorrow))
+        )
+        .exclude(person__account__suspended=True)
+        .exclude(event__user__account__suspended=True)
+        .select_related("event", "person")
+    )
+    if not due:
+        return [], None
+    connection_ids = dict(
+        Connection.objects.filter(
+            owner=person, status=Connection.ACCEPTED, target_id__in=[n.person_id for n in due if n.person_id]
+        ).values_list("target_id", "id")
+    )
+    reminders = [r for r in (_reminder(n, today, connection_ids) for n in due) if r]
+    ids = [n.id for n in due]
+    if not reminders:
+        return ids, None
+    if len(reminders) == 1:
+        body, data = reminders[0]
+    else:
+        body, data = f"You have {len(reminders)} reminders", {"type": "REMINDERS"}
+    midnight = (now + timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
+    return ids, {"body": body, "data": data, "expiration": int(midnight.timestamp())}
+
+
+def send_reminders(due_by_user):
+    """Push `{user_id: (ids, message)}` and mark what Expo accepted, including users with no device."""
+    failed = send({user_id: message for user_id, (_, message) in due_by_user.items() if message})
+    handled = [i for user_id, (ids, _) in due_by_user.items() if user_id not in failed for i in ids]
+    Notification.objects.filter(id__in=handled).update(pushed=True)
