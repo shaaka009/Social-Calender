@@ -5,6 +5,7 @@ import { Alert, FlatList, Pressable, RefreshControl, StyleSheet, Text, View } fr
 import ReportModal from '../../components/contacts/ReportModal';
 import CustomButton from '../../components/CustomButton';
 import EmptyState from '../../components/EmptyState';
+import MoreMenu from '../../components/MoreMenu';
 import ScreenHeader from '../../components/ScreenHeader';
 import ScreenState from '../../components/ScreenState';
 import ScreenWrapper from '../../components/ScreenWrapper';
@@ -142,6 +143,14 @@ const ContactRequestsScreen = () => {
           </Text>
           <Text style={styles.requestSubtitle}>wants to add you as a contact</Text>
         </View>
+        <MoreMenu
+          disabled={isSubmitting || isBlocking}
+          accessibilityLabel={`More options for ${personName(contact.owner) || 'this person'}`}
+          actions={[
+            { label: 'Report', icon: 'flag-outline', onPress: () => setReportedPerson(contact.owner) },
+            { label: 'Block', icon: 'ban-outline', onPress: () => blockPerson(contact.owner) },
+          ]}
+        />
       </View>
 
       <View style={styles.actionButtons}>
@@ -157,28 +166,6 @@ const ContactRequestsScreen = () => {
           onPress={() => handleDecline(contact.id)}
           style={styles.actionButton}
           disabled={isSubmitting}
-        />
-      </View>
-      <View style={styles.actionButtons}>
-        <CustomButton
-          title="Report"
-          variant="text"
-          size="sm"
-          onPress={() => setReportedPerson(contact.owner)}
-          style={styles.actionButton}
-          textStyle={styles.safetyText}
-          disabled={isSubmitting || isBlocking}
-          accessibilityLabel={`Report ${personName(contact.owner) || 'this person'}`}
-        />
-        <CustomButton
-          title="Block"
-          variant="text"
-          size="sm"
-          onPress={() => blockPerson(contact.owner)}
-          style={styles.actionButton}
-          textStyle={styles.safetyText}
-          disabled={isSubmitting || isBlocking}
-          accessibilityLabel={`Block ${personName(contact.owner) || 'this person'}`}
         />
       </View>
     </View>
@@ -366,9 +353,6 @@ const createStyles = (theme) => StyleSheet.create({
   },
   actionButton: {
     flex: 1,
-  },
-  safetyText: {
-    color: theme.colors.dangerText,
   },
 });
 
