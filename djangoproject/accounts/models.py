@@ -277,6 +277,27 @@ class Account(models.Model):
         default="UTC",
         help_text="IANA name from the device. Used to decide which calendar day is today.",
     )
+    suspended = models.BooleanField(
+        default=False,
+        help_text="Deactivates the user and stops email verification from reactivating them.",
+    )
+
+    def save(self, *args, **kwargs):
+        fields = kwargs.get("update_fields")
+        if fields is not None and "suspended" not in fields:
+            return super().save(*args, **kwargs)
+        was_suspended = (
+            not self._state.adding
+            and Account.objects.filter(pk=self.pk, suspended=True).exists()
+        )
+        super().save(*args, **kwargs)
+        if self.suspended or was_suspended:
+            self.user.is_active = not self.suspended
+            User.objects.filter(pk=self.user_id).update(is_active=self.user.is_active)
+        if self.suspended:
+            from .views import _revoke_all_refresh_tokens
+
+            _revoke_all_refresh_tokens(self.user)
 
     def __str__(self):
         return str(self.user)

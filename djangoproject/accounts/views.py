@@ -316,6 +316,14 @@ def signin(request):
             user_obj = None
         if user_obj is not None:
             if user_obj.check_password(password) and not user_obj.is_active:
+                if Account.objects.filter(user=user_obj, suspended=True).exists():
+                    return Response(
+                        {
+                            "success": False,
+                            "message": "This account is suspended. Contact support@join-social.com for help.",
+                        },
+                        status=403,
+                    )
                 return Response(
                     {
                         "success": False,
@@ -390,6 +398,9 @@ def verify_email(request):
     except Account.DoesNotExist:
         return Response({"success": False, "message": "Unable to verify account."}, status=400)
 
+    if account.suspended:
+        return Response({"success": False, "message": "Invalid verification code."}, status=400)
+
     if not account.verification_code:
         if account.verification_code_attempts >= MAX_CODE_ATTEMPTS:
             return Response({"success": False, "message": CODE_LOCKED_MESSAGE}, status=400)
@@ -431,7 +442,7 @@ def resend_verification_email(request):
 
     try:
         user = get_user_model().objects.get(email__iexact=email)
-        if not user.is_active:
+        if not user.is_active and not user.account.suspended:
             account = user.account
             verification_code = _generate_verification_code()
             account.verification_code = verification_code
