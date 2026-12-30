@@ -5,6 +5,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import React, { useMemo, useRef, useState } from 'react';
 import { Alert, Animated, Linking, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Toast from 'react-native-root-toast';
+import ContactGallery from '../../../components/contacts/ContactGallery';
 import ReportModal from '../../../components/contacts/ReportModal';
 import CustomButton from '../../../components/CustomButton';
 import LocationMap from '../../../components/LocationMap';
@@ -90,7 +91,11 @@ const ContactProfileScreen = () => {
     ignoreLeftEdgePx: 20,
   });
 
-  const { refreshing, onRefresh } = useRefresh(refetch, person.id ? refetchInteractions : null);
+  const { refreshing, onRefresh } = useRefresh(
+    refetch,
+    person.id ? refetchInteractions : null,
+    () => queryClient.invalidateQueries({ queryKey: ['contactPhotos'] }),
+  );
 
   const legalName = `${person.first_name || ''} ${person.last_name || ''}`.trim();
   const displayName = contact ? contact.nickname || legalName : '';
@@ -203,10 +208,11 @@ const ContactProfileScreen = () => {
         'Delete the notes, nickname, tags, and reminders set on this contact',
         'Stop sharing interactions',
         'Remove event invites between you',
+        'Delete all photos in your shared gallery for both of you',
       ]
       : [
         'Remove this contact from your list',
-        'Delete all associated notes and reminders',
+        'Delete all associated notes, photos, and reminders',
       ];
     const kept = person.is_app_user
       ? "Each of you keeps your own interactions and private notes. Shared notes stay with whoever logged them. Find yours in Settings → Past interactions.\n\n"
@@ -477,6 +483,15 @@ const ContactProfileScreen = () => {
                 </View>
               ) : null}
             </View>
+
+            {!person.is_app_user || contact.is_mutual ? (
+              <ContactGallery
+                contact={contact}
+                onViewerChange={(open) => {
+                  canSwipe.current = !open;
+                }}
+              />
+            ) : null}
 
             <View style={styles.mapContainer}>
               {showMap ? (
