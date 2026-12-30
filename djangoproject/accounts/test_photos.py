@@ -10,7 +10,7 @@ from django.urls import reverse
 from PIL import Image
 
 from .image_utils import InvalidImageError
-from .models import Account, Block, Connection, ContactPhoto, Person, delete_user_account
+from .models import Account, Block, Connection, ContactPhoto, Person, Report, delete_user_account
 from .test_compliance import MediaTestCase
 from .test_main import create_user_with_person
 
@@ -173,3 +173,47 @@ class GalleryDisconnectTests(GalleryTestCase):
             self.assertLess(remove(connection).status_code, 300)
             self.assertEqual(list(ContactPhoto.objects.all()), [kept])
             self.assertEqual(len(self.stored_files()), 1)
+
+
+class PhotoReportTests(GalleryTestCase):
+    def report(self, photo):
+        body = {"person_id": self.other.id, "reason": "inappropriate", "photo_id": photo.id}
+        return self.client.post(reverse("report"), body, format="json")
+
+    def test_report_removes_the_photo_and_keeps_evidence(self):
+        connection = self.connect()
+        self.other.profile_picture = image_file()
+        self.other.save()
+        photo = self.add(self.other, self.person, size=(20, 10))
+
+        self.assertEqual(self.report(photo).status_code, 201)
+        self.assertEqual(self.listed(connection), [])
+        self.client.delete(reverse("connection-detail", args=[connection.id]))
+        delete_user_account(self.other_user)
+        delete_user_account(self.user)
+
+        report = Report.objects.get()
+        self.assertEqual(report.content["gallery_photo"]["id"], photo.id)
+        self.assertEqual(report.content["gallery_photo"]["uploaded_at"], photo.created_at.isoformat())
+        [evidence] = self.stored_files()
+        self.assertEqual(evidence.parent.name, "report_photos")
+        with Image.open(evidence) as image:
+            self.assertEqual(image.size, (20, 10))
+
+    def test_only_the_other_persons_photos_in_your_gallery_can_be_reported(self):
+        theirs = self.add(self.other, self.person)
+        self.assertEqual(self.report(theirs).status_code, 400)  # Not connected.
+        self.connect()
+        elsewhere = self.add(self.other, Person.objects.create(first_name="Third"))
+        for photo in (self.add(), elsewhere):
+            self.assertEqual(self.report(photo).status_code, 400)
+        self.assertFalse(Report.objects.exists())
+
+    def test_photo_stays_when_evidence_cannot_be_saved(self):
+        self.connect()
+        photo = self.add(self.other, self.person)
+        with patch("django.core.files.storage.FileSystemStorage.save", side_effect=OSError), \
+                self.assertLogs("accounts.serializers", "ERROR"):
+            self.assertEqual(self.report(photo).status_code, 500)
+        self.assertTrue(ContactPhoto.objects.filter(pk=photo.pk).exists())
+        self.assertFalse(Report.objects.exists())

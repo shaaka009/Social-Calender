@@ -5,10 +5,11 @@ from datetime import datetime, timedelta
 
 from django.contrib.auth.models import User
 from django.core.files.base import ContentFile
-from django.db import IntegrityError
+from django.db import IntegrityError, transaction
 from django.db.models import Q
 from django.utils.datastructures import MultiValueDict
 from rest_framework import serializers
+from rest_framework.exceptions import APIException
 from .models import (
     Block,
     Person,
@@ -1145,6 +1146,7 @@ class ReportSerializer(serializers.ModelSerializer):
     person_id = _other_app_user_field()
     interaction_id = serializers.IntegerField(write_only=True, required=False)
     event_id = serializers.IntegerField(write_only=True, required=False)
+    photo_id = serializers.IntegerField(write_only=True, required=False)
 
     def validate_person_id(self, person):
         if person == get_requester_person(self.context):
@@ -1152,6 +1154,14 @@ class ReportSerializer(serializers.ModelSerializer):
         return person
 
     def validate(self, attrs):
+        photo_id = attrs.get("photo_id")
+        if photo_id is not None:
+            reporter = get_requester_person(self.context)
+            attrs["gallery_photo"] = ContactPhoto.objects.filter(
+                pk=photo_id, uploader=attrs["person_id"], contact=reporter, uploader__account__suspended=False
+            ).first()
+            if attrs["gallery_photo"] is None or not are_mutually_connected(reporter.id, attrs["person_id"].id):
+                raise serializers.ValidationError({"photo_id": "Photo not found."})
         event_id = attrs.get("event_id")
         if event_id is not None:
             attrs["event"] = Event.objects.filter(
@@ -1215,6 +1225,25 @@ class ReportSerializer(serializers.ModelSerializer):
             reason=validated_data["reason"],
             content=content,
         )
+        gallery_photo = validated_data.get("gallery_photo")
+        if gallery_photo:
+            content["gallery_photo"] = {
+                "id": gallery_photo.id,
+                "uploaded_by": gallery_photo.uploader_id,
+                "uploaded_at": gallery_photo.created_at.isoformat(),
+            }
+            # The copy is the only evidence left, so a failed copy fails the report.
+            try:
+                with gallery_photo.image.open("rb") as photo:
+                    report.photo.save(os.path.basename(photo.name), ContentFile(photo.read()), save=False)
+            except Exception as exc:
+                logger.exception("Failed to copy gallery photo %s for a report", gallery_photo.id)
+                raise APIException("Couldn't save this report. Please try again.") from exc
+            # Removing it looks the same to the uploader as an ordinary removal.
+            with transaction.atomic():
+                report.save()
+                gallery_photo.delete()
+            return report
         if reported.profile_picture:
             try:
                 with reported.profile_picture.open("rb") as photo:
@@ -1226,5 +1255,5 @@ class ReportSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Report
-        fields = ("id", "person_id", "interaction_id", "event_id", "reason")
+        fields = ("id", "person_id", "interaction_id", "event_id", "photo_id", "reason")
         read_only_fields = ("id",)
