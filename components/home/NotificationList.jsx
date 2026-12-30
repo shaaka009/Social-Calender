@@ -78,7 +78,7 @@ const NotificationCard = React.memo(({ notification, onPress }) => {
 
   const details = notification.type === 'NO_CONTACT' && notification.daysSince != null
     ? `${notification.daysSince} days since last contact`
-    : notification.type === 'UPCOMING_EVENT' && notification.date
+    : notification.date
       ? formatListDateRange(notification.date) || String(notification.date)
       : null;
   const timeAgo = notification.created_at ? formatTimeAgo(notification.created_at) : null;

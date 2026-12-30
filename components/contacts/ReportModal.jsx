@@ -15,13 +15,14 @@ const REASONS = [
   { value: "other", label: "Something else" },
 ];
 
-/** Report an app user, or a shared interaction with them. Mount to open. */
-const ReportModal = ({ person, interactionId, onClose }) => {
+/** Report an app user, a shared interaction with them, or their event. Mount to open. */
+const ReportModal = ({ person, interactionId, eventId, onClose }) => {
   const theme = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
   const [reason, setReason] = useState(null);
   const { isSubmitting, run } = useSubmitGuard();
   const name = person.first_name || "this person";
+  const subject = interactionId ? "interaction" : eventId ? "event" : null;
 
   const handleSubmit = () => run(async () => {
     try {
@@ -31,6 +32,7 @@ const ReportModal = ({ person, interactionId, onClose }) => {
           person_id: person.id,
           reason,
           ...(interactionId ? { interaction_id: interactionId } : {}),
+          ...(eventId ? { event_id: eventId } : {}),
         }),
       });
       onClose();
@@ -52,10 +54,10 @@ const ReportModal = ({ person, interactionId, onClose }) => {
         <View style={styles.card}>
           <ScrollView bounces={false}>
             <Text style={styles.title} accessibilityRole="header">
-              {interactionId ? "Report interaction" : `Report ${name}`}
+              {subject ? `Report ${subject}` : `Report ${name}`}
             </Text>
             <Text style={styles.message}>
-              {`Our team will see a copy of ${interactionId ? "this interaction and " : ""}their profile. They won't be told who reported them.`}
+              {`Our team will see a copy of ${subject ? `this ${subject} and ` : ""}their profile. They won't be told who reported them.`}
             </Text>
             <View accessibilityRole="radiogroup">
               {REASONS.map((option) => {

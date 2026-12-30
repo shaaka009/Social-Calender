@@ -676,7 +676,7 @@ const Events = () => {
             <Text style={styles.bulkDeleteMessage}>
               {isBulkDeleting
                 ? `Deleting ${modalTargetCount} event${modalTargetCount === 1 ? '' : 's'}...`
-                : `Delete ${modalTargetCount} selected event${modalTargetCount === 1 ? '' : 's'}? This action cannot be undone.`}
+                : `Delete ${modalTargetCount} selected event${modalTargetCount === 1 ? '' : 's'}? This action cannot be undone.${selectedEventsPreview.some((e) => e.invite_status) ? " You'll leave events hosted by others." : ''}`}
             </Text>
             {selectedEventsPreview.length > 0 && (
               <View style={styles.bulkDeleteList}>

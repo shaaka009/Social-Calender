@@ -16,7 +16,7 @@ const Home = () => {
   const { refreshing, onRefresh } = useRefresh(refetch);
 
   const handleNotificationPress = useCallback((notification) => {
-    if (notification.type === 'UPCOMING_EVENT') {
+    if (notification.type === 'UPCOMING_EVENT' || notification.type === 'EVENT_INVITE') {
       // `notification.event` can be the event ID (number) or an object
       let eventId = null;
       if (notification.event && typeof notification.event === 'object') {

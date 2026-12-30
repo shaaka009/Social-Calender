@@ -25,6 +25,7 @@ export const eventFormSnapshot = (form) => JSON.stringify({
   title: (form.title || '').trim(),
   type: form.type,
   notes: (form.notes || '').trim(),
+  guestNote: (form.guest_note || '').trim(),
   start: dateKey(form.start_date),
   end: dateKey(form.end_date),
   people: sortedIds(form.people_ids),
@@ -157,7 +158,7 @@ const EventForm = ({ form, setForm, extraPeople }) => {
 
         <View style={styles.section}>
           <Text style={styles.sectionTitle} accessibilityRole="header">People</Text>
-          <Text style={styles.sectionSubtitle}>Optional. Only accepted connections can be added.</Text>
+          <Text style={styles.sectionSubtitle}>Optional. Only accepted connections can be added. You can invite them from the event after saving.</Text>
           <TextInput
             style={styles.searchInput}
             placeholder="Search contacts"
@@ -263,9 +264,21 @@ const EventForm = ({ form, setForm, extraPeople }) => {
             value={form.notes}
             onChangeText={(text) => setForm((prev) => ({ ...prev, notes: text }))}
             placeholder="Add notes about this event"
+            helper="Only you can see these notes."
             autoCapitalize="sentences"
             multiline
             numberOfLines={4}
+            style={styles.notesInput}
+          />
+          <CustomInput
+            label="Note for guests"
+            value={form.guest_note}
+            onChangeText={(text) => setForm((prev) => ({ ...prev, guest_note: text }))}
+            placeholder="Add details for invited guests"
+            helper="Optional. Guests you invite see this note with the title, type, and dates."
+            autoCapitalize="sentences"
+            multiline
+            numberOfLines={3}
             style={styles.notesInput}
           />
         </View>

@@ -36,6 +36,7 @@ cd djangoproject
 The export contains what that user can see in the app:
 
 - Their own notes, tags, and nicknames. Private notes other people wrote about them are left out.
+- Events include the invites they sent and received. A declined invite shows only the host, because declining ends access to the event. Invites from a suspended host are left out.
 - Other app users appear by name only.
 - Photos are embedded in the file.
 - Blocks and reports made by other people are left out to protect those people. Review them by hand if the requester asks for everything.

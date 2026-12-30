@@ -5,6 +5,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import React, { useMemo } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Toast from 'react-native-root-toast';
+import ReportModal from '../../../components/contacts/ReportModal';
 import CustomButton from '../../../components/CustomButton';
 import { formatDateRange } from '../../../components/events/eventDates';
 import useEventDetail, { eventDetailKey, isVirtualEventId } from '../../../components/events/useEventDetail';
@@ -22,6 +23,7 @@ import useContacts from '../../../helpers/useContacts';
 import { useOneShot, useSubmitGuard } from '../../../helpers/useSubmitGuard';
 
 const PERSON_AVATAR = 64;
+const INVITE_LABELS = { pending: 'Invited', accepted: 'Accepted', declined: 'Declined' };
 
 const personName = (person) => (
   `${person?.first_name || ''} ${person?.last_name || ''}`.trim() || person?.email || 'Unknown'
@@ -35,15 +37,17 @@ const EventDetailsScreen = () => {
 
   const queryClient = useQueryClient();
   const { isSubmitting: isDeleting, run } = useSubmitGuard();
+  const { isSubmitting: isResponding, run: runInvite } = useSubmitGuard();
   const goOnce = useOneShot();
 
   // Snapshot kept after deletion so the screen doesn't refetch/flip to "not found" while popping.
   const [deletedEvent, setDeletedEvent] = React.useState(null);
+  const [reporting, setReporting] = React.useState(false);
   const query = useEventDetail(deletedEvent ? null : eventId);
   const event = deletedEvent || query.data;
   const { isLoading, error, refetch } = query;
 
-  const hasPeople = Boolean(event?.people?.length || event?.person);
+  const hasPeople = Boolean(event?.people?.length || event?.person || event?.host);
   const { data: contacts = [] } = useContacts({ enabled: hasPeople });
 
   const connectionByPersonId = React.useMemo(() => {
@@ -67,24 +71,36 @@ const EventDetailsScreen = () => {
   }
 
   const isImmutable = Boolean(event.is_virtual) || isVirtualEventId(eventId);
+  const isGuest = Boolean(event.invite_status);
+  const isPending = event.invite_status === 'pending';
   const people = Array.isArray(event.people) ? event.people.filter((p) => p?.id != null) : [];
   const showPersonRow = Boolean(event.person) && !people.some((p) => p.id === event.person.id);
   const displayNameFor = (person) => connectionByPersonId[person.id]?.nickname || personName(person);
+  const inviteStatus = Object.fromEntries((event.invites || []).map((i) => [i.person_id, i.status]));
+  const guests = isImmutable ? [] : people.filter((p) => (
+    inviteStatus[p.id] || (p.is_app_user && connectionByPersonId[p.id]?.is_mutual)
+  ));
   const eventType = EVENT_TYPES.find((t) => t.value === event.type);
   const dateText = event.start_date ? formatDateRange(event.start_date, event.end_date, 'long') : '—';
 
   const handleDelete = async () => {
     if (isImmutable || isDeleting) return;
+    const action = isPending ? 'Decline' : isGuest ? 'Leave' : 'Delete';
     const confirmed = await confirmDestructive({
-      title: `Delete ${event.title || 'this event'}?`,
-      message: "This can't be undone.",
-      confirmLabel: 'Delete',
+      title: `${action} ${event.title || 'this event'}?`,
+      message: isGuest
+        ? "The host will see that you declined, and you can't rejoin from this invite."
+        : event.invites?.length
+          ? "This removes it for your guests too and can't be undone."
+          : "This can't be undone.",
+      confirmLabel: action,
     });
     if (!confirmed) return;
     run(async () => {
       try {
-        await apiFetch(ENDPOINTS.EVENT_DETAIL(eventId), { method: 'DELETE' });
-        Toast.show('Event deleted successfully', {
+        if (isPending) await apiFetch(`${ENDPOINTS.EVENT_DETAIL(eventId)}decline/`, { method: 'POST' });
+        else await apiFetch(ENDPOINTS.EVENT_DETAIL(eventId), { method: 'DELETE' });
+        Toast.show(isPending ? 'Invite declined' : isGuest ? 'You left the event' : 'Event deleted successfully', {
           duration: Toast.durations.LONG,
           position: Toast.positions.BOTTOM,
           backgroundColor: theme.colors.success,
@@ -93,7 +109,7 @@ const EventDetailsScreen = () => {
         queryClient.invalidateQueries({ queryKey: ['events'] });
         queryClient.invalidateQueries({ queryKey: ['dashboard'] });
         queryClient.removeQueries({ queryKey: eventDetailKey(eventId) });
-        goOnce(() => router.dismissTo('/events'));
+        goOnce(() => (isPending && router.canGoBack() ? router.back() : router.dismissTo('/events')));
       } catch (err) {
         Toast.show(err.message || 'Failed to delete event', {
           duration: Toast.durations.LONG,
@@ -104,11 +120,34 @@ const EventDetailsScreen = () => {
     });
   };
 
+  const sendInviteAction = (action, body, success) => runInvite(async () => {
+    try {
+      const updated = await apiFetch(`${ENDPOINTS.EVENT_DETAIL(eventId)}${action}/`, {
+        method: 'POST',
+        body: JSON.stringify(body),
+      });
+      queryClient.setQueryData(eventDetailKey(eventId), updated);
+      queryClient.invalidateQueries({ queryKey: ['events'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+      Toast.show(success, {
+        duration: Toast.durations.LONG,
+        position: Toast.positions.BOTTOM,
+        backgroundColor: theme.colors.success,
+      });
+    } catch (err) {
+      Toast.show(err.message || 'Something went wrong. Please try again.', {
+        duration: Toast.durations.LONG,
+        position: Toast.positions.BOTTOM,
+        backgroundColor: theme.colors.error,
+      });
+    }
+  });
+
   return (
     <ScreenWrapper>
       <ScreenHeader
         title="Event Details"
-        right={!isImmutable ? (
+        right={!isImmutable && !isGuest ? (
           <HeaderTextButton title="Edit" onPress={() => router.push(`/events/${eventId}/edit`)} />
         ) : null}
       />
@@ -128,6 +167,20 @@ const EventDetailsScreen = () => {
         <View style={styles.section}>
           <Text style={styles.sectionTitle} accessibilityRole="header">Event Information</Text>
           <InfoRow label="Date(s)" value={dateText} />
+          {isGuest ? (
+            <>
+              <InfoRow
+                label="Host"
+                value={displayNameFor(event.host)}
+                onPress={
+                  connectionByPersonId[event.host.id]
+                    ? () => router.push(`/contacts/${connectionByPersonId[event.host.id].id}`)
+                    : undefined
+                }
+              />
+              <InfoRow label="Your invite" value={isPending ? 'Awaiting reply' : INVITE_LABELS[event.invite_status]} />
+            </>
+          ) : null}
           {showPersonRow && (
             <InfoRow
               label="Associated Contact"
@@ -145,6 +198,13 @@ const EventDetailsScreen = () => {
           <View style={styles.section}>
             <Text style={styles.sectionTitle} accessibilityRole="header">Notes</Text>
             <Text style={styles.notes}>{event.notes}</Text>
+          </View>
+        ) : null}
+
+        {event.guest_note ? (
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle} accessibilityRole="header">Note for guests</Text>
+            <Text style={styles.notes}>{event.guest_note}</Text>
           </View>
         ) : null}
 
@@ -208,6 +268,33 @@ const EventDetailsScreen = () => {
           </View>
         ) : null}
 
+        {guests.length ? (
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle} accessibilityRole="header">Invitations</Text>
+            <Text style={styles.hint}>
+              Guests see the title, type, dates, and note for guests. Your notes, tags, and people stay private. To remove a guest, take them off the event.
+            </Text>
+            {guests.map((p) => {
+              const name = displayNameFor(p);
+              const status = inviteStatus[p.id];
+              if (status) return <InfoRow key={p.id} label={name} value={INVITE_LABELS[status]} />;
+              return (
+                <View key={p.id} style={[styles.infoRow, styles.inviteRow]}>
+                  <Text style={styles.inviteName}>{name}</Text>
+                  <CustomButton
+                    title="Invite"
+                    variant="outline"
+                    size="sm"
+                    disabled={isResponding}
+                    accessibilityLabel={`Invite ${name}`}
+                    onPress={() => sendInviteAction('invite', { person_id: p.id }, `Invited ${name}`)}
+                  />
+                </View>
+              );
+            })}
+          </View>
+        ) : null}
+
         {event.tags?.length ? (
           <View style={styles.section}>
             <Text style={styles.sectionTitle} accessibilityRole="header">Tags</Text>
@@ -224,9 +311,27 @@ const EventDetailsScreen = () => {
           </View>
         ) : null}
 
-        {!isImmutable ? (
+        {isPending ? (
+          <View style={styles.section}>
+            <CustomButton
+              title="Accept"
+              onPress={() => sendInviteAction('accept', {}, 'Added to your calendar')}
+              loading={isResponding}
+              disabled={isDeleting}
+            />
+            <CustomButton
+              title="Decline"
+              variant="outline"
+              onPress={handleDelete}
+              loading={isDeleting}
+              disabled={isResponding}
+            />
+          </View>
+        ) : null}
+
+        {!isImmutable && !isPending ? (
           <CustomButton
-            title="Delete Event"
+            title={isGuest ? 'Leave Event' : 'Delete Event'}
             variant="text"
             onPress={handleDelete}
             loading={isDeleting}
@@ -234,7 +339,19 @@ const EventDetailsScreen = () => {
             textStyle={styles.deleteText}
           />
         ) : null}
+
+        {isGuest ? (
+          <CustomButton
+            title="Report Event"
+            variant="text"
+            icon="flag-outline"
+            onPress={() => setReporting(true)}
+            disabled={isDeleting || isResponding}
+            textStyle={styles.deleteText}
+          />
+        ) : null}
       </ScrollView>
+      {reporting ? <ReportModal person={event.host} eventId={event.id} onClose={() => setReporting(false)} /> : null}
     </ScreenWrapper>
   );
 };
@@ -327,6 +444,18 @@ const createStyles = (theme) => StyleSheet.create({
   },
   notes: {
     ...theme.typography.body,
+    color: theme.colors.text,
+  },
+  hint: {
+    ...theme.typography.bodySmall,
+    color: theme.colors.textLight,
+  },
+  inviteRow: {
+    alignItems: 'center',
+  },
+  inviteName: {
+    ...theme.typography.body,
+    flex: 1,
     color: theme.colors.text,
   },
   pressed: {

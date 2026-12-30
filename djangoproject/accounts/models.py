@@ -62,6 +62,8 @@ class Event(models.Model):
     type = models.CharField(max_length=32, choices=EVENT_TYPE_CHOICES, default=GENERAL)
     title = models.CharField(max_length=255)
     notes = models.TextField(blank=True)
+    # `notes`, `people`, and `tags` stay private to the owner. Guests see `guest_note`.
+    guest_note = models.TextField(blank=True)
     people = models.ManyToManyField(
         'Person',
         related_name='events_related',
@@ -98,13 +100,46 @@ class Event(models.Model):
         return f"{self.title} on {self.start_date}"
 
 
+class EventInvite(models.Model):
+    PENDING = "pending"
+    ACCEPTED = "accepted"
+    DECLINED = "declined"
+
+    STATUS_CHOICES = [
+        (PENDING, "Pending"),
+        (ACCEPTED, "Accepted"),
+        (DECLINED, "Declined"),
+    ]
+
+    event = models.ForeignKey(Event, on_delete=models.CASCADE, related_name="invites")
+    invitee = models.ForeignKey('Person', on_delete=models.CASCADE, related_name="event_invites")
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default=PENDING)
+
+    class Meta:
+        unique_together = ("event", "invitee")
+
+    def __str__(self):
+        return f"{self.invitee} invited to {self.event} ({self.status})"
+
+
+def events_for_user(user, invite_statuses=(EventInvite.ACCEPTED,)):
+    """Events this user owns, plus events they were invited to."""
+    # Suspending a host hides their events from guests and keeps the rows for review.
+    invited = EventInvite.objects.filter(
+        invitee__account__user=user, status__in=invite_statuses, event__user__account__suspended=False
+    )
+    return Event.objects.filter(models.Q(user=user) | models.Q(id__in=invited.values("event_id")))
+
+
 class Notification(models.Model):
     UPCOMING_EVENT = "UPCOMING_EVENT"
     NO_CONTACT = "NO_CONTACT"
+    EVENT_INVITE = "EVENT_INVITE"
 
     NOTIFICATION_TYPE_CHOICES = [
         (UPCOMING_EVENT, "Upcoming Event"),
         (NO_CONTACT, "No Contact"),
+        (EVENT_INVITE, "Event Invite"),
     ]
 
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="notifications")
@@ -127,6 +162,14 @@ class Notification(models.Model):
 
     def __str__(self):
         return f"{self.type}: {self.message[:30]}"
+
+    def invite_message(self):
+        return f"{self.person.first_name or 'Someone'} invited you to {self.event.title}"
+
+
+@receiver(post_delete, sender=EventInvite)
+def _delete_guest_notifications(sender, instance, **kwargs):
+    Notification.objects.filter(event_id=instance.event_id, user__account__person_id=instance.invitee_id).delete()
 
 # ---------------------------------------------------
 # Core "Person" model (applies to EVERY individual)
@@ -501,7 +544,7 @@ def are_mutually_connected(person_a_id, person_b_id):
 
 
 def disconnect_people(person_a_id, person_b_id):
-    """Unshare the pair's interactions and remove the connection both ways."""
+    """Unshare the pair's interactions, drop their event invites, and remove the connection both ways."""
     pair = models.Q(actor_id=person_a_id, target_id=person_b_id) | models.Q(
         actor_id=person_b_id, target_id=person_a_id
     )
@@ -511,6 +554,11 @@ def disconnect_people(person_a_id, person_b_id):
     Connection.objects.filter(
         models.Q(owner_id=person_a_id, target_id=person_b_id)
         | models.Q(owner_id=person_b_id, target_id=person_a_id)
+    ).delete()
+    # After the connections, so an invite that was mid-creation is caught too.
+    EventInvite.objects.filter(
+        models.Q(event__user__account__person_id=person_a_id, invitee_id=person_b_id)
+        | models.Q(event__user__account__person_id=person_b_id, invitee_id=person_a_id)
     ).delete()
 
 

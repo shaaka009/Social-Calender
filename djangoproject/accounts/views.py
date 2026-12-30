@@ -52,7 +52,8 @@ from .serializers import (
     UserProfileSerializer,
     TagSerializer,
 )
-from .models import delete_user_account, Block, blocked_person_ids, disconnect_people, Connection, Interaction, Person, Account, Event, Tag, Notification, recompute_last_contact_date
+from .models import delete_user_account, Block, blocked_person_ids, are_mutually_connected, disconnect_people, Connection, Interaction, Person, Account, Event, EventInvite, events_for_user, Tag, Notification, recompute_last_contact_date
+from .content_filter import BLOCKED_MESSAGE, has_blocked_terms
 from .birthday_events import build_virtual_birthday_events
 from .dates import today_for_person, today_for_request
 
@@ -761,7 +762,7 @@ class DashboardAPIView(APIView):
         window_end = today + timedelta(days=365)
 
         # Keep a trip that started before the window if it is still going.
-        persisted_events = Event.objects.filter(user=request.user).filter(
+        persisted_events = events_for_user(request.user).prefetch_related('invites').filter(
             Q(end_date__gte=window_start, start_date__lte=window_end)
             | Q(end_date__isnull=True, start_date__gte=window_start, start_date__lte=window_end)
         ).order_by('start_date')
@@ -772,7 +773,12 @@ class DashboardAPIView(APIView):
         events = list(serialized_events) + birthday_events
         events.sort(key=lambda item: (item.get("start_date") or "", str(item.get("id"))))
 
-        notifications = request.user.notifications.order_by('-created_at')[:10]
+        # Invites are reachable only from here, so all of them come before the capped reminders.
+        notifications = request.user.notifications.select_related('event', 'person').order_by('-created_at')
+        notifications = [
+            *notifications.filter(type=Notification.EVENT_INVITE, event__user__account__suspended=False),
+            *notifications.exclude(type=Notification.EVENT_INVITE)[:10],
+        ]
 
         data = {
             'user': request.user,
@@ -1105,12 +1111,77 @@ class EventViewSet(viewsets.ModelViewSet):
     """Manage events."""
     serializer_class = EventSerializer
     permission_classes = [IsAuthenticated]
+    throttle_scope = None
 
     def get_queryset(self):
-        return Event.objects.filter(user=self.request.user).prefetch_related('people', 'tags').order_by('start_date')
+        # Guests get read and leave access only; every other action is owner-only.
+        statuses = ()
+        if self.action == 'list':
+            statuses = (EventInvite.ACCEPTED,)
+        elif self.action in ('retrieve', 'accept', 'decline', 'destroy'):
+            statuses = (EventInvite.PENDING, EventInvite.ACCEPTED)
+        return events_for_user(self.request.user, statuses).prefetch_related('people', 'tags', 'invites').order_by('start_date')
+
+    @action(detail=True, methods=['post'], throttle_scope="event_invite")
+    def invite(self, request, pk=None):
+        event = self.get_object()
+        owner = get_or_create_person_for_user(request.user)
+        person_id = _request_data(request).get('person_id')
+        if not isinstance(person_id, int) or not 0 < person_id < 2**63:
+            return Response({"message": "person_id is required."}, status=status.HTTP_400_BAD_REQUEST)
+        if has_blocked_terms(event.title) or has_blocked_terms(event.guest_note):
+            return Response({"message": f"{BLOCKED_MESSAGE} Edit the event before inviting guests."}, status=status.HTTP_400_BAD_REQUEST)
+
+        with transaction.atomic():
+            # Lock the connection so a concurrent disconnect or block can't miss this invite.
+            list(Connection.objects.select_for_update().filter(owner=owner, target_id=person_id))
+            invitee = event.people.filter(id=person_id, account__isnull=False).first()
+            if (
+                invitee is None
+                or not are_mutually_connected(owner.id, invitee.id)
+                or invitee.id in blocked_person_ids(owner.id)
+            ):
+                return Response({"message": "You can only invite connected contacts who are on this event."}, status=status.HTTP_400_BAD_REQUEST)
+            _, created = EventInvite.objects.get_or_create(event=event, invitee=invitee)
+            if not created:
+                return Response({"message": "This person has already been invited."}, status=status.HTTP_400_BAD_REQUEST)
+            notification = Notification(
+                user_id=invitee.account.user_id, type=Notification.EVENT_INVITE, event=event, person=owner
+            )
+            notification.message = notification.invite_message()
+            notification.save()
+        return Response(self.get_serializer(self.get_object()).data, status=status.HTTP_201_CREATED)
+
+    def _respond(self, request, new_status):
+        event = self.get_object()
+        updated = event.invites.filter(
+            invitee__account__user=request.user, status=EventInvite.PENDING
+        ).update(status=new_status)
+        if not updated:
+            return Response({"message": "This invite is no longer pending."}, status=status.HTTP_400_BAD_REQUEST)
+        event.notifications.filter(user=request.user, type=Notification.EVENT_INVITE).delete()
+        if new_status == EventInvite.DECLINED:
+            return Response(status=status.HTTP_204_NO_CONTENT)
+        return Response(self.get_serializer(self.get_object()).data)
+
+    @action(detail=True, methods=['post'])
+    def accept(self, request, pk=None):
+        return self._respond(request, EventInvite.ACCEPTED)
+
+    @action(detail=True, methods=['post'])
+    def decline(self, request, pk=None):
+        return self._respond(request, EventInvite.DECLINED)
 
     def perform_create(self, serializer):
         serializer.save(user=self.request.user)
+
+    def perform_destroy(self, instance):
+        if instance.user_id == self.request.user.id:
+            instance.delete()
+            return
+        # A guest leaves. Keeping the row as declined stops the owner from re-inviting.
+        instance.invites.filter(invitee__account__user=self.request.user).update(status=EventInvite.DECLINED)
+        instance.notifications.filter(user=self.request.user).delete()
 
     def list(self, request, *args, **kwargs):
         queryset = self.filter_queryset(self.get_queryset())

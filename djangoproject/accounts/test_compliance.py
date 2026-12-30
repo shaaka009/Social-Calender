@@ -18,7 +18,7 @@ from rest_framework.test import APIClient
 from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken
 from rest_framework_simplejwt.tokens import RefreshToken
 
-from .models import Account, Block, Connection, Event, Interaction, Person, Report
+from .models import Account, Block, Connection, Event, EventInvite, Interaction, Person, Report
 from .test_main import create_user_with_person
 from .test_privacy import make_png_bytes
 
@@ -191,6 +191,28 @@ class ExportTests(MediaTestCase):
             {"their private note", "their note as actor", "their note as target"},
         )
         self.assertNotIn("my note as", raw)
+
+    def test_export_covers_event_invites(self):
+        host_user, host = create_user_with_person("host@example.com")
+        mine = Event.objects.create(user=self.user, title="Mine", start_date="2026-01-01")
+        EventInvite.objects.create(event=mine, invitee=host)
+        for day, status in enumerate(("pending", "accepted", "declined"), start=2):
+            event = Event.objects.create(
+                user=host_user, title=f"{status} party", start_date=f"2026-01-0{day}", notes="host secret"
+            )
+            EventInvite.objects.create(event=event, invitee=self.person, status=status)
+
+        raw, data = self.export()
+        owned, pending, accepted, declined = data["events"]
+        self.assertEqual(owned["invites"], [{"person_id": host.id, "status": "pending"}])
+        self.assertEqual((pending["title"], pending["invite_status"]), ("pending party", "pending"))
+        self.assertEqual((accepted["title"], accepted["invite_status"]), ("accepted party", "accepted"))
+        self.assertEqual((declined["host"]["id"], declined["invite_status"]), (host.id, "declined"))
+        for hidden in ("host secret", "declined party"):
+            self.assertNotIn(hidden, raw)
+
+        Account.objects.filter(user=host_user).update(suspended=True)
+        self.assertEqual([row["title"] for row in self.export()[1]["events"]], ["Mine"])
 
     def test_unknown_email_is_an_error(self):
         with self.assertRaises(CommandError):

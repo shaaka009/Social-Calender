@@ -26,6 +26,7 @@ const AddEventScreen = () => {
     people_ids: [],
     tag_ids: [],
     notes: '',
+    guest_note: '',
   });
   const [initialSnapshot] = useState(() => eventFormSnapshot(form));
   const isDirty = eventFormSnapshot(form) !== initialSnapshot;

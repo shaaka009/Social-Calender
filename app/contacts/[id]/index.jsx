@@ -174,6 +174,7 @@ const ContactProfileScreen = () => {
       queryClient.invalidateQueries({ queryKey: ['connections'] });
       queryClient.invalidateQueries({ queryKey: ['dashboard'] });
       queryClient.invalidateQueries({ queryKey: ['events'] });
+      queryClient.invalidateQueries({ queryKey: ['event'] });
 
       Toast.show('Contact deleted', {
         duration: Toast.durations.LONG,
@@ -201,6 +202,7 @@ const ContactProfileScreen = () => {
         'Remove you from their contacts',
         'Delete the notes, nickname, tags, and reminders set on this contact',
         'Stop sharing interactions',
+        'Remove event invites between you',
       ]
       : [
         'Remove this contact from your list',

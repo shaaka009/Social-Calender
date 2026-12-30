@@ -338,6 +338,7 @@ REST_FRAMEWORK = {
         'search': '30/min',
         'match': '10/hour',
         'report': '10/hour',
+        'event_invite': '50/hour',
         # Per client IP (or per user when authenticated).
         'auth_signin': '10/min',
         'auth_email': '5/min',

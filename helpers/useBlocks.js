@@ -5,7 +5,7 @@ import { ENDPOINTS, apiFetch } from './api';
 import { confirmDestructive } from './confirm';
 import { useSubmitGuard } from './useSubmitGuard';
 
-const AFFECTED_KEYS = ['blocks', 'connections', 'dashboard', 'events', 'interactions', 'userSearch', 'contactSuggestions'];
+const AFFECTED_KEYS = ['blocks', 'connections', 'dashboard', 'events', 'event', 'interactions', 'userSearch', 'contactSuggestions'];
 
 const useInvalidateAfterBlockChange = () => {
   const queryClient = useQueryClient();
