@@ -43,6 +43,7 @@ from rest_framework.views import APIView
 from rest_framework import viewsets, mixins
 from .serializers import (
     BlockSerializer,
+    ReportSerializer,
     DashboardSerializer,
     ConnectionSerializer,
     UserSearchSerializer,
@@ -1022,6 +1023,28 @@ class BlockViewSet(mixins.ListModelMixin,
         with transaction.atomic():
             serializer.instance, _ = Block.objects.get_or_create(blocker=blocker, blocked=blocked)
             disconnect_people(blocker.id, blocked.id)
+
+
+class ReportAPIView(APIView):
+    """File a report about another user and tell support."""
+    permission_classes = [IsAuthenticated]
+    throttle_scope = "report"
+
+    def post(self, request):
+        get_or_create_person_for_user(request.user)
+        serializer = ReportSerializer(data=request.data, context={"request": request})
+        serializer.is_valid(raise_exception=True)
+        report = serializer.save()
+        message = (
+            f"Report #{report.id}: {report.get_reason_display()}\n"
+            f"Reported account: {report.content['reported_email']}\n\n"
+            "Review the saved content under Reports in the admin."
+        )
+        try:
+            send_mail(f"New report #{report.id}", message, settings.DEFAULT_FROM_EMAIL, [settings.SUPPORT_EMAIL])
+        except Exception:
+            logger.exception("Report email failed for report_id=%s", report.id)
+        return Response(serializer.data, status=status.HTTP_201_CREATED)
 
 
 class InteractionViewSet(viewsets.ModelViewSet):

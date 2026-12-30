@@ -26,6 +26,7 @@ urlpatterns = [
     path("token/refresh/", TokenRefreshView.as_view(), name="token_refresh"),
     path("password-reset/", views.password_reset, name="password_reset"),
     path("password-reset/<str:uid>/<str:token>/", views.password_reset_confirm, name="password_reset_confirm"),
+    path("reports/", views.ReportAPIView.as_view(), name="report"),
     path("users/match/", views.UserMatchAPIView.as_view(), name="user-match"),
     path("dashboard/", views.DashboardAPIView.as_view(), name="dashboard"),
     path("profile/", views.UserProfileAPIView.as_view(), name="user_profile"),

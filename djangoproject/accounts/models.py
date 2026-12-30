@@ -491,3 +491,37 @@ def blocked_person_ids(person_id):
         models.Q(blocker_id=person_id) | models.Q(blocked_id=person_id)
     ).values_list("blocker_id", "blocked_id")
     return {blocked if blocker == person_id else blocker for blocker, blocked in rows}
+
+
+class Report(models.Model):
+    REASON_CHOICES = [
+        ("harassment", "Harassment or bullying"),
+        ("inappropriate", "Inappropriate content"),
+        ("impersonation", "Impersonation"),
+        ("spam", "Spam or scam"),
+        ("other", "Something else"),
+    ]
+
+    # SET_NULL keeps the evidence in `content` after either account is deleted.
+    reporter = models.ForeignKey(
+        Person, null=True, blank=True, on_delete=models.SET_NULL, related_name="reports_made"
+    )
+    reported = models.ForeignKey(
+        Person, null=True, blank=True, on_delete=models.SET_NULL, related_name="reports_received"
+    )
+    reason = models.CharField(max_length=20, choices=REASON_CHOICES)
+    content = models.JSONField(default=dict, blank=True, help_text="Copy of what was reported.")
+    photo = models.ImageField(upload_to="report_photos/", null=True, blank=True)
+    resolved = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"Report {self.pk}: {self.get_reason_display()}"
+
+
+@receiver(pre_delete, sender=Report)
+def _delete_report_photo_from_storage(sender, instance, **kwargs):
+    _safe_delete_storage_file(instance.photo)

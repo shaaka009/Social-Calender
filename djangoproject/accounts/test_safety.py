@@ -2,14 +2,20 @@
 
 from datetime import timedelta
 
+import tempfile
+
+from django.conf import settings
 from django.core import mail
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import override_settings
 from django.urls import reverse
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APITestCase
 
-from .models import Account, Block, Connection, Interaction
+from .models import Account, Block, Connection, Interaction, Report
 from .test_main import create_user_with_person
+from .test_privacy import make_png_bytes
 
 
 class SuspensionTests(APITestCase):
@@ -125,3 +131,35 @@ class BlockEnforcementTests(PairTestCase):
             reverse("interaction-detail", args=[interaction.id]), {"shared": True}, format="json"
         )
         self.assertEqual(resp.status_code, status.HTTP_400_BAD_REQUEST)
+
+
+class ReportTests(PairTestCase):
+    def report(self, **extra):
+        body = {"person_id": self.bob.id, "reason": "harassment", **extra}
+        return self.client.post(reverse("report"), body, format="json")
+
+    def test_report_keeps_a_copy_and_emails_support(self):
+        with tempfile.TemporaryDirectory() as media, override_settings(MEDIA_ROOT=media):
+            self.bob.profile_picture = SimpleUploadedFile("bob.png", make_png_bytes(), "image/png")
+            self.bob.save()
+            self.connect()
+            interaction = self.log(self.bob, self.alice, notes="rude note", shared=True)
+
+            resp = self.report(interaction_id=interaction.id)
+            self.assertEqual(resp.status_code, status.HTTP_201_CREATED, resp.data)
+            self.assertEqual(mail.outbox[0].to, [settings.SUPPORT_EMAIL])
+
+            self.bob.delete()
+            report = Report.objects.get()
+            self.assertIsNone(report.reported)
+            self.assertEqual(report.content["interaction"]["notes"], "rude note")
+            self.assertEqual(report.content["reported_email"], "bob@example.com")
+            self.assertTrue(report.photo.storage.exists(report.photo.name))
+
+    def test_report_copies_only_what_the_reporter_can_see(self):
+        self.bob.phone = "555-0100"
+        self.bob.save()
+        private = self.log(self.bob, self.alice, notes="private")
+        self.assertEqual(self.report(interaction_id=private.id).status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(self.report().status_code, status.HTTP_201_CREATED)
+        self.assertEqual(Report.objects.get().content["profile"]["phone"], "")

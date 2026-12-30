@@ -1,7 +1,10 @@
 import json
+import logging
+import os
 from datetime import datetime, timedelta
 
 from django.contrib.auth.models import User
+from django.core.files.base import ContentFile
 from django.db import IntegrityError
 from django.db.models import Q
 from django.utils.datastructures import MultiValueDict
@@ -12,6 +15,7 @@ from .models import (
     Account,
     Connection,
     Interaction,
+    Report,
     Event,
     Notification,
     Tag,
@@ -20,6 +24,8 @@ from .models import (
 )
 from .dates import UTC, today_for_request
 from .image_utils import validate_image_upload
+
+logger = logging.getLogger(__name__)
 
 
 # -------------------------------------------------------------------
@@ -1025,3 +1031,71 @@ class BlockSerializer(serializers.ModelSerializer):
         model = Block
         fields = ("id", "person_id", "person", "created_at")
         read_only_fields = ("id", "created_at")
+
+
+class ReportSerializer(serializers.ModelSerializer):
+    person_id = _other_app_user_field()
+    interaction_id = serializers.IntegerField(write_only=True, required=False)
+
+    def validate_person_id(self, person):
+        if person == get_requester_person(self.context):
+            raise serializers.ValidationError("You cannot report yourself.")
+        return person
+
+    def validate(self, attrs):
+        interaction_id = attrs.get("interaction_id")
+        if interaction_id is None:
+            return attrs
+        reporter = get_requester_person(self.context)
+        reported = attrs["person_id"]
+        # Either side can edit a shared interaction, so either side can report it.
+        attrs["interaction"] = Interaction.objects.filter(
+            Q(actor=reporter, target=reported) | Q(actor=reported, target=reporter),
+            pk=interaction_id,
+            shared=True,
+        ).first()
+        if attrs["interaction"] is None:
+            raise serializers.ValidationError({"interaction_id": "Interaction not found."})
+        return attrs
+
+    def create(self, validated_data):
+        reporter = get_requester_person(self.context)
+        reported = validated_data["person_id"]
+        profile = PersonSerializer(reported, context=self.context).data
+        content = {
+            "reporter_email": reporter.account.user.email,
+            "reported_email": reported.account.user.email,
+            "profile": {
+                key: str(value) if key == "birthday" and value else value
+                for key, value in profile.items()
+                if key not in ("profile_picture_url", "is_app_user")
+            },
+        }
+        interaction = validated_data.get("interaction")
+        if interaction:
+            content["interaction"] = {
+                "id": interaction.id,
+                "logged_by": interaction.actor_id,
+                "date": interaction.date.isoformat(),
+                "type": interaction.type,
+                "notes": interaction.notes,
+            }
+        report = Report(
+            reporter=reporter,
+            reported=reported,
+            reason=validated_data["reason"],
+            content=content,
+        )
+        if reported.profile_picture:
+            try:
+                with reported.profile_picture.open("rb") as photo:
+                    report.photo.save(os.path.basename(photo.name), ContentFile(photo.read()), save=False)
+            except Exception:
+                logger.warning("Failed to copy photo for a report on person_id=%s", reported.id, exc_info=True)
+        report.save()
+        return report
+
+    class Meta:
+        model = Report
+        fields = ("id", "person_id", "interaction_id", "reason")
+        read_only_fields = ("id",)
