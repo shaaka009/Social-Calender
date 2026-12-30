@@ -54,6 +54,26 @@ const AboutSettingsScreen = () => {
           ))}
         </View>
 
+        <Text style={styles.credit}>
+          City names and coordinates from{" "}
+          <Text
+            style={styles.creditLink}
+            onPress={() => openLink("https://www.geonames.org/")}
+            accessibilityRole="link"
+          >
+            GeoNames
+          </Text>
+          , licensed under{" "}
+          <Text
+            style={styles.creditLink}
+            onPress={() => openLink("https://creativecommons.org/licenses/by/4.0/")}
+            accessibilityRole="link"
+          >
+            CC BY 4.0
+          </Text>
+          . Filtered and simplified for this app.
+        </Text>
+
         <Text style={styles.copyright}>
           © {new Date().getFullYear()} {APP_NAME}
         </Text>
@@ -96,6 +116,15 @@ const createStyles = (theme) => StyleSheet.create({
   linkText: {
     fontSize: theme.fontSize.md,
     color: theme.colors.text,
+  },
+  credit: {
+    marginTop: spacing.xxl,
+    ...theme.typography.bodySmall,
+    color: theme.colors.textLight,
+  },
+  creditLink: {
+    color: theme.colors.primaryDark,
+    textDecorationLine: "underline",
   },
   copyright: {
     marginTop: spacing.xxxl,
