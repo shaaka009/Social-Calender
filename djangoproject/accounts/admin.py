@@ -1,6 +1,6 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
-from .models import Account, Report, Event, EventInvite, Notification, Person, Connection, Interaction, User, delete_user_account
+from .models import ContactPhoto, Account, Report, Event, EventInvite, Notification, Person, Connection, Interaction, User, delete_user_account
 
 
 class DeletesWholeAccount:
@@ -55,6 +55,17 @@ class ReportAdmin(admin.ModelAdmin):
     list_display = ("id", "reason", "reported", "reporter", "created_at", "resolved")
     list_filter = ("resolved", "reason")
     readonly_fields = ("reporter", "reported", "reason", "content", "photo", "created_at")
+
+    def has_add_permission(self, request):
+        return False
+
+
+@admin.register(ContactPhoto)
+class ContactPhotoAdmin(admin.ModelAdmin):
+    list_display = ("id", "uploader", "contact", "created_at")
+    list_select_related = ("uploader", "contact")
+    search_fields = ("uploader__account__user__email", "uploader__first_name", "uploader__last_name")
+    readonly_fields = ("uploader", "contact", "image", "created_at")
 
     def has_add_permission(self, request):
         return False
