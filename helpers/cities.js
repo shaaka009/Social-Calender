@@ -1,7 +1,10 @@
 import cities from "../constants/cities.json";
+import coordinates from "../constants/cityCoordinates.json";
 
 // Every city of 50,000 or more, plus every US place of 5,000 or more.
 // Source: GeoNames (CC-BY 4.0), https://www.geonames.org/
+// cityCoordinates.json holds [latitude, longitude] in the same order as cities.json.
+// It is separate because djangoproject/accounts/cities.py expects three values per row.
 
 const fold = (value) =>
   (value || "")
@@ -12,15 +15,22 @@ const fold = (value) =>
     .replace(/\s+/g, " ")
     .trim();
 
-const INDEX = cities.map(([name, region, country]) => {
+const INDEX = cities.map(([name, region, country], i) => {
   const label = [name, region, country].filter(Boolean).join(", ");
-  return { label, city: fold(name), blob: fold(label) };
+  const [latitude, longitude] = coordinates[i];
+  return { label, city: fold(name), blob: fold(label), coordinate: { latitude, longitude } };
 });
 
 const BY_LABEL = new Map(INDEX.map((row) => [row.blob, row.label]));
+const COORDINATES = new Map(INDEX.map((row) => [row.blob, row.coordinate]));
 
 export function canonicalCity(value) {
   return BY_LABEL.get(fold(value)) || "";
+}
+
+// Null for older free-text locations that are not in the list.
+export function cityCoordinate(value) {
+  return COORDINATES.get(fold(value)) || null;
 }
 
 export function searchCities(query, limit = 8) {
@@ -47,14 +57,10 @@ export function locationProblem(value, initial = "") {
 }
 
 // Degrees of latitude and longitude shown around the pin. 0.5 is about 35 miles.
-export const LOCATION_MAP_SPAN = 0.5;
+const LOCATION_MAP_SPAN = 0.5;
 
-export function locationMapQuery(value) {
-  const trimmed = (value || "").trim();
-  if (!trimmed) return "";
-  const known = canonicalCity(trimmed);
-  if (known) return known;
-  // Older profiles stored a US city or "City, State" with no country.
-  if (trimmed.split(",").length >= 3 || /,\s*USA$/i.test(trimmed)) return trimmed;
-  return `${trimmed}, USA`;
+export function cityRegion(value) {
+  const coordinate = cityCoordinate(value);
+  if (!coordinate) return null;
+  return { ...coordinate, latitudeDelta: LOCATION_MAP_SPAN, longitudeDelta: LOCATION_MAP_SPAN };
 }

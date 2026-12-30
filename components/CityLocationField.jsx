@@ -70,8 +70,11 @@ const CityLocationField = ({ value = "", onChange, optional = false, error = "" 
           ))}
         </View>
       ) : null}
-      {showEmpty ? <Text style={styles.empty}>No matching city. Try a nearby one.</Text> : null}
+      {showEmpty ? <Text style={styles.hint}>No matching city. Try a nearby one.</Text> : null}
       {error ? <Text style={styles.errorText}>{error}</Text> : null}
+      <Text style={styles.hint}>
+        Your connections can see this city on your profile and on their map. Clear it to hide it.
+      </Text>
       <Text style={styles.credit}>City list from GeoNames</Text>
     </View>
   );
@@ -100,7 +103,7 @@ const createStyles = (theme) => StyleSheet.create({
     ...theme.typography.body,
     color: theme.colors.text,
   },
-  empty: {
+  hint: {
     ...theme.typography.bodySmall,
     color: theme.colors.textLight,
   },

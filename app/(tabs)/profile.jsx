@@ -1,7 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useQuery } from "@tanstack/react-query";
 import { Image } from "expo-image";
-import * as Location from "expo-location";
 import { useRouter } from "expo-router";
 import React, { useMemo } from "react";
 import { FlatList, Linking, Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, useWindowDimensions, View } from "react-native";
@@ -15,7 +14,7 @@ import ScreenWrapper from "../../components/ScreenWrapper";
 import { screenPadding, spacing, TAG_PILL_HEIGHT, tagPill, useTheme } from "../../constants/theme";
 import { apiFetch, ENDPOINTS } from "../../helpers/api";
 import { getPersonAvatarColors, getPersonInitials } from "../../helpers/avatar";
-import { LOCATION_MAP_SPAN, locationMapQuery } from "../../helpers/cities";
+import { cityRegion } from "../../helpers/cities";
 import { formatDate, formatPhone, isPhoneContactType } from "../../helpers/common";
 import { contactHref } from "../../helpers/contactMethods";
 import { canShowMap } from "../../helpers/maps";
@@ -122,8 +121,6 @@ const ProfileScreen = () => {
     refetchDashboard,
     refetchInteractions
   );
-  const [region, setRegion] = React.useState(null);
-  const [geocodeFailed, setGeocodeFailed] = React.useState(false);
   const [showContactEmailInfo, setShowContactEmailInfo] = React.useState(false);
   const avatarColors = getPersonAvatarColors(data || {});
   const initials = getPersonInitials(data || {});
@@ -163,39 +160,7 @@ const ProfileScreen = () => {
     }));
   }, [data]);
 
-  // Geocode the user's location string to coordinates
-  React.useEffect(() => {
-    let cancelled = false;
-    setRegion(null);
-    setGeocodeFailed(false);
-    (async () => {
-      if (data?.location && canShowMap) {
-        try {
-          const geo = await Location.geocodeAsync(locationMapQuery(data.location));
-          if (cancelled) return;
-          if (!geo.length) {
-            setGeocodeFailed(true);
-            return;
-          }
-          const { latitude, longitude } = geo[0];
-          setRegion({
-            latitude,
-            longitude,
-            latitudeDelta: LOCATION_MAP_SPAN,
-            longitudeDelta: LOCATION_MAP_SPAN,
-          });
-        } catch (e) {
-          if (!cancelled) {
-            console.warn("Failed to geocode location", e);
-            setGeocodeFailed(true);
-          }
-        }
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [data?.location]);
+  const region = cityRegion(data?.location);
 
   const { tagsPreview, tagsPreviewOverflow } = React.useMemo(() => {
     const innerW = Math.max(0, windowWidth - screenPadding * 2 - spacing.lg * 2);
@@ -215,11 +180,7 @@ const ProfileScreen = () => {
     return <ScreenState error={isError ? error : null} onRetry={refetch} showBack={false} title="Profile" />;
   }
 
-  const mapStatusTitle = !data.location
-    ? "No location added"
-    : geocodeFailed || !canShowMap
-      ? "Map unavailable"
-      : "Finding your location...";
+  const mapStatusTitle = data.location ? "Map unavailable" : "No location added";
 
   const stats = [
     { key: "contacts", label: "Contacts", value: isConnectionsLoading ? "..." : connectionsCount },
@@ -422,7 +383,7 @@ const ProfileScreen = () => {
         </View>
 
         <View style={styles.mapContainer}>
-          {canShowMap && data.location && region ? (
+          {canShowMap && region ? (
             <LocationMap
               key={`${region.latitude},${region.longitude}`}
               style={styles.map}
