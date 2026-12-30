@@ -51,7 +51,7 @@ const ContactsMap = ({ contacts, filteredContacts, filtered, onContactPress }) =
   if (selectedCity && !selected) setSelectedCity(null);
   const listed = selected ? selected.contacts : filtered ? pins.flatMap((pin) => pin.contacts) : null;
   const listTitle = selected?.city
-    || (listed?.length ? `${listed.length} ${listed.length === 1 ? 'contact' : 'contacts'} on the map` : 'No matches on the map');
+    || (listed?.length ? `${listed.length} ${listed.length === 1 ? 'result' : 'results'}` : 'No matches on the map');
 
   const handlePinPress = (pin) => {
     if (pin.contacts.length === 1) {
