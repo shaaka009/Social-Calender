@@ -362,3 +362,24 @@ class ReminderPushTests(PushTestCase):
             Notification.objects.create(user=self.bob_user, type=kind, message="x")
         import_module("accounts.migrations.0040_notification_pushed").mark_existing_no_contact(apps, None)
         self.assertEqual(Notification.objects.get(pushed=True).type, Notification.NO_CONTACT)
+
+
+class PreferenceTests(PushTestCase):
+    def test_defaults_on_and_saves_through_profile(self):
+        url = reverse("user_profile")
+        data = self.client.get(url).data
+        self.assertEqual((data["push_reminders"], data["push_invites"]), (True, True))
+        self.assertFalse(self.client.patch(url, {"push_reminders": False}, format="json").data["push_reminders"])
+        self.client.patch(url, {"phone": "555"}, format="multipart")
+        self.alice_user.account.refresh_from_db()
+        exported = export_user_data(self.alice_user)["profile"]
+        self.assertEqual((exported["push_reminders"], exported["push_invites"]), (False, True))
+
+    def test_muted_categories_stay_quiet(self):
+        Account.objects.filter(user=self.bob_user).update(push_reminders=False, push_invites=False)
+        self.post(reverse("connection-list"), target_person_id=self.bob.id)
+        Event.objects.create(user=self.bob_user, title="Lunch", start_date=date(2027, 1, 10))
+        with clock(2027, 1, 10):
+            run_cron()
+        self.assertEqual(self.sent, [])
+        self.assertTrue(Notification.objects.get(user=self.bob_user).pushed)

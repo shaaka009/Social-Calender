@@ -12,7 +12,7 @@ from django.db import connections, transaction
 from django.db.models import Q
 
 from .dates import now_for_person
-from .models import Connection, Notification, PushDevice
+from .models import Account, Connection, Notification, PushDevice
 
 logger = logging.getLogger(__name__)
 
@@ -135,7 +135,7 @@ def _send_in_thread(messages):
 
 def _send_after_commit(user_id, body, data):
     # shortcut: best-effort delivery in a thread, move to a queue and worker if lost invites matter.
-    if not settings.EXPO_ACCESS_TOKEN:
+    if not settings.EXPO_ACCESS_TOKEN or not Account.objects.filter(user_id=user_id, push_invites=True).exists():
         return
 
     def start():
@@ -205,7 +205,7 @@ def due_reminders(user):
     )
     reminders = [r for r in (_reminder(n, today, connection_ids) for n in due) if r]
     ids = [n.id for n in due]
-    if not reminders:
+    if not reminders or not user.account.push_reminders:
         return ids, None
     if len(reminders) == 1:
         body, data = reminders[0]
@@ -216,7 +216,7 @@ def due_reminders(user):
 
 
 def send_reminders(due_by_user):
-    """Push `{user_id: (ids, message)}` and mark what Expo accepted, including users with no device."""
+    """Push `{user_id: (ids, message)}` and mark what Expo accepted, including users with no device or reminders off."""
     failed = send({user_id: message for user_id, (_, message) in due_by_user.items() if message})
     handled = [i for user_id, (ids, _) in due_by_user.items() if user_id not in failed for i in ids]
     Notification.objects.filter(id__in=handled).update(pushed=True)

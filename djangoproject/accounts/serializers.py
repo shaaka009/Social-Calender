@@ -1068,6 +1068,9 @@ class UserProfileSerializer(serializers.Serializer):
         required=False, allow_null=True, validators=[validate_image_upload]
     )
 
+    push_reminders = serializers.BooleanField(required=False)
+    push_invites = serializers.BooleanField(required=False)
+
     def to_internal_value(self, data):
         """Multipart uploads send JSON lists as strings; ignore URL-like profile_picture strings."""
         mutable_data = _copy_input_data(data)
@@ -1097,6 +1100,10 @@ class UserProfileSerializer(serializers.Serializer):
             "birthday": person.birthday,
             "extra_contacts": person.extra_contacts,
         }
+
+        if user:
+            data["push_reminders"] = person.account.push_reminders
+            data["push_invites"] = person.account.push_invites
 
         # Add profile picture URL if it exists
         if person.profile_picture:
@@ -1131,6 +1138,11 @@ class UserProfileSerializer(serializers.Serializer):
                     setattr(person, attr, validated_data[attr])
             user.save()
             person.save()
+            prefs = [attr for attr in ("push_reminders", "push_invites") if attr in validated_data]
+            for attr in prefs:
+                setattr(person.account, attr, validated_data[attr])
+            if prefs:
+                person.account.save(update_fields=prefs)
         
         return person
 

@@ -332,6 +332,8 @@ class Account(models.Model):
     )
     terms_version = models.CharField(max_length=20, blank=True, default="")
     terms_accepted_at = models.DateTimeField(null=True, blank=True)
+    push_reminders = models.BooleanField(default=True, db_default=True)
+    push_invites = models.BooleanField(default=True, db_default=True)
 
     def save(self, *args, **kwargs):
         fields = kwargs.get("update_fields")
