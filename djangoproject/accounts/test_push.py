@@ -1,16 +1,20 @@
 """Birthday reminders and push notifications."""
 
+import json
 from contextlib import contextmanager
 from datetime import date, datetime, timedelta
-from io import StringIO
+from io import BytesIO, StringIO
 from unittest import mock
+from urllib.error import HTTPError
 from zoneinfo import ZoneInfo
 
 from django.core.management import call_command
+from django.test import override_settings
 from django.urls import reverse
 from django.utils import timezone
 from rest_framework_simplejwt.tokens import RefreshToken
 
+from . import push
 from .management.commands.export_user_data import export_user_data
 from .management.commands.generate_no_contact_notifications import refresh_notifications_for_user
 from .models import Connection, Notification, Person, PushDevice
@@ -110,3 +114,94 @@ class PushDeviceTests(PairTestCase):
         )
         run_cron()
         self.assertEqual(PushDevice.objects.get().token, TOKEN)
+
+
+def http_error(status, code, details=None):
+    body = {"errors": [{"code": code, "message": f"bad {TOKEN}", "details": details}]}
+    return HTTPError(push.API, status, "error", {}, BytesIO(json.dumps(body).encode()))
+
+
+def ticket_error(code):
+    return {"status": "error", "message": f"bad {TOKEN}", "details": {"error": code}}
+
+
+@override_settings(EXPO_ACCESS_TOKEN="secret")
+class PushTestCase(PairTestCase):
+    """Fakes Expo. Bob has one device."""
+
+    def setUp(self):
+        super().setUp()
+        self.device = PushDevice.objects.create(user=self.bob_user, token=TOKEN)
+        self.sent = []
+        self.tickets = {}
+        self.receipts = {}
+        patcher = mock.patch("accounts.push.urlopen", side_effect=self.fake_expo)
+        self.urlopen = patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def fake_expo(self, request, timeout):
+        self.assertEqual(request.get_header("Authorization"), "Bearer secret")
+        body = json.loads(request.data)
+        if request.full_url.endswith("getReceipts"):
+            data = self.receipts
+        else:
+            self.sent += body
+            data = [self.tickets.get(m["to"], {"status": "ok", "id": f"r{len(self.sent)}-{i}"}) for i, m in enumerate(body)]
+        return BytesIO(json.dumps({"data": data}).encode())
+
+
+class PushSenderTests(PushTestCase):
+    def send(self):
+        return push.send({self.bob_user.id: {"body": "Hi"}})
+
+    def test_off_without_access_token(self):
+        with override_settings(EXPO_ACCESS_TOKEN=""):
+            self.assertEqual(self.send(), set())
+        self.urlopen.assert_not_called()
+
+    def test_sends_in_batches_and_skips_expired_devices(self):
+        PushDevice.objects.bulk_create(PushDevice(user=self.bob_user, token=f"t{i}") for i in range(100))
+        PushDevice.objects.create(user=self.bob_user, token="old", last_seen=timezone.now() - timedelta(days=91))
+        self.assertEqual(self.send(), set())
+        self.assertEqual((self.urlopen.call_count, len(self.sent)), (2, 101))
+        self.assertFalse(PushDevice.objects.filter(receipt_id="").exclude(token="old").exists())
+
+    def test_receipts_drop_dead_devices_and_log_only_codes(self):
+        other = PushDevice.objects.create(user=self.bob_user, token="other")
+        self.send()
+        self.device.refresh_from_db()
+        other.refresh_from_db()
+        self.receipts = {
+            self.device.receipt_id: ticket_error("DeviceNotRegistered"),
+            other.receipt_id: ticket_error("InvalidCredentials"),
+        }
+        with self.assertLogs("accounts.push") as logs:
+            run_cron()
+        self.assertIn("InvalidCredentials", logs.output[0])
+        self.assertNotIn(TOKEN, logs.output[0])
+        self.assertEqual(PushDevice.objects.get().receipt_id, "")
+
+    def test_ticket_errors_and_outages(self):
+        self.urlopen.side_effect = http_error(401, "UNAUTHORIZED")
+        with self.assertLogs("accounts.push") as logs:
+            self.assertEqual(self.send(), {self.bob_user.id})
+        self.assertEqual(logs.output, ["ERROR:accounts.push:Push send failed: UNAUTHORIZED"])
+        self.urlopen.side_effect = TimeoutError
+        with self.assertLogs("accounts.push"):
+            self.assertEqual(self.send(), {self.bob_user.id})
+
+        self.urlopen.side_effect = self.fake_expo
+        self.tickets[TOKEN] = ticket_error("DeviceNotRegistered")
+        self.assertEqual(self.send(), set())
+        self.assertFalse(PushDevice.objects.exists())
+
+    def test_drops_tokens_from_other_expo_projects(self):
+        PushDevice.objects.create(user=self.bob_user, token="foreign")
+        self.urlopen.side_effect = [
+            http_error(400, "PUSH_TOO_MANY_EXPERIENCE_IDS", {push.EXPO_PROJECT: [TOKEN], "@x/y": ["foreign"]}),
+            BytesIO(b'{"data": [{"status": "ok", "id": "r1"}]}'),
+        ]
+        with self.assertLogs("accounts.push"):
+            self.assertEqual(self.send(), set())
+        self.assertEqual(json.loads(self.urlopen.call_args.args[0].data)[0]["to"], TOKEN)
+        self.assertEqual(PushDevice.objects.get().receipt_id, "r1")

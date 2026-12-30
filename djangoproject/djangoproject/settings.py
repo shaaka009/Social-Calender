@@ -443,6 +443,9 @@ else:
 DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "Social Calendar <hello@join-social.com>")
 SUPPORT_EMAIL = "support@join-social.com"
 
+# Expo access token for push notifications. Unset turns push off.
+EXPO_ACCESS_TOKEN = os.environ.get("EXPO_ACCESS_TOKEN", "")
+
 # "Last updated" date of website/terms/index.html. Change both together.
 TERMS_VERSION = "2026-12-30"
 

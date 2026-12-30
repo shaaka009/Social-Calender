@@ -3,6 +3,7 @@ from datetime import timedelta
 from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand
 
+from accounts import push
 from accounts.birthday_events import birthday_contacts_on
 from accounts.dates import today_for_person
 from accounts.models import Account, Connection, Notification, PushDevice, events_for_user
@@ -140,6 +141,7 @@ class Command(BaseCommand):
             removed += user_removed
 
         PushDevice.objects.filter(last_seen__lt=PushDevice.expiry_cutoff()).delete()
+        push.check_receipts()
 
         self.stdout.write(
             self.style.SUCCESS(
