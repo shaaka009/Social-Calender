@@ -5,15 +5,17 @@ from datetime import datetime, timedelta
 
 from django.contrib.auth.models import User
 from django.core.files.base import ContentFile
-from django.db import IntegrityError
+from django.db import IntegrityError, transaction
 from django.db.models import Q
 from django.utils.datastructures import MultiValueDict
 from rest_framework import serializers
+from rest_framework.exceptions import APIException
 from .models import (
     Block,
     Person,
     Account,
     Connection,
+    ContactPhoto,
     Interaction,
     Report,
     Event,
@@ -35,6 +37,7 @@ logger = logging.getLogger(__name__)
 # -------------------------------------------------------------------
 _REQUESTER_PERSON_KEY = "_requester_person"
 _MUTUAL_PERSON_IDS_KEY = "_mutual_person_ids"
+_BLOCKED_PERSON_IDS_KEY = "_blocked_person_ids"
 
 
 def get_requester_person(context):
@@ -695,11 +698,37 @@ class GuestEventSerializer(serializers.ModelSerializer):
 
     display_title = serializers.CharField(source="title", read_only=True)
     host = serializers.SerializerMethodField()
+    guests = serializers.SerializerMethodField()
     invite_status = serializers.SerializerMethodField()
 
+    def _display_person(self, person):
+        # Other guests may be strangers, so only the name and photo go out.
+        return {
+            "id": person.id,
+            "first_name": person.first_name,
+            "last_name": person.last_name,
+            "profile_picture_url": _profile_picture_url(self.context, person),
+        }
+
     def get_host(self, obj):
-        host = obj.user.account.person
-        return {"id": host.id, "first_name": host.first_name, "last_name": host.last_name}
+        return self._display_person(obj.user.account.person)
+
+    def get_guests(self, obj):
+        """Other guests who accepted, shown only to a guest who accepted too."""
+        if self.get_invite_status(obj) != EventInvite.ACCEPTED:
+            return []
+        viewer = get_requester_person(self.context)
+        if _BLOCKED_PERSON_IDS_KEY not in self.context:
+            self.context[_BLOCKED_PERSON_IDS_KEY] = blocked_person_ids(viewer.id)
+        hidden = self.context[_BLOCKED_PERSON_IDS_KEY] | {viewer.id}
+        return [
+            self._display_person(invite.invitee)
+            for invite in sorted(obj.invites.all(), key=lambda invite: invite.id)
+            if invite.status == EventInvite.ACCEPTED
+            and invite.invitee_id not in hidden
+            and hasattr(invite.invitee, "account")
+            and not invite.invitee.account.suspended
+        ]
 
     def get_invite_status(self, obj):
         guest = get_requester_person(self.context)
@@ -711,7 +740,7 @@ class GuestEventSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Event
-        fields = ("id", "start_date", "end_date", "type", "title", "display_title", "guest_note", "host", "invite_status")
+        fields = ("id", "start_date", "end_date", "type", "title", "display_title", "guest_note", "host", "guests", "invite_status")
 
 
 class EventSerializer(serializers.ModelSerializer):
@@ -911,6 +940,7 @@ class NotificationSerializer(serializers.ModelSerializer):
         data = super().to_representation(instance)
         if instance.type == Notification.EVENT_INVITE and instance.event and instance.person:
             data["message"] = instance.invite_message()
+            data["event_title"] = instance.event.title
             data["date"] = instance.event.start_date and instance.event.start_date.isoformat()
         if instance.type == Notification.NO_CONTACT and instance.person:
             days = data.get("daysSince")
@@ -1100,6 +1130,15 @@ class UserProfileSerializer(serializers.Serializer):
         
         return person
 
+class ContactPhotoSerializer(serializers.ModelSerializer):
+    image = serializers.ImageField(validators=[validate_image_upload])
+
+    class Meta:
+        model = ContactPhoto
+        fields = ("id", "image", "uploader", "created_at")
+        read_only_fields = ("id", "uploader", "created_at")
+
+
 # -------------------------------------------------------------------
 # Blocking and reporting
 # -------------------------------------------------------------------
@@ -1135,6 +1174,7 @@ class ReportSerializer(serializers.ModelSerializer):
     person_id = _other_app_user_field()
     interaction_id = serializers.IntegerField(write_only=True, required=False)
     event_id = serializers.IntegerField(write_only=True, required=False)
+    photo_id = serializers.IntegerField(write_only=True, required=False)
 
     def validate_person_id(self, person):
         if person == get_requester_person(self.context):
@@ -1142,6 +1182,14 @@ class ReportSerializer(serializers.ModelSerializer):
         return person
 
     def validate(self, attrs):
+        photo_id = attrs.get("photo_id")
+        if photo_id is not None:
+            reporter = get_requester_person(self.context)
+            attrs["gallery_photo"] = ContactPhoto.objects.filter(
+                pk=photo_id, uploader=attrs["person_id"], contact=reporter, uploader__account__suspended=False
+            ).first()
+            if attrs["gallery_photo"] is None or not are_mutually_connected(reporter.id, attrs["person_id"].id):
+                raise serializers.ValidationError({"photo_id": "Photo not found."})
         event_id = attrs.get("event_id")
         if event_id is not None:
             attrs["event"] = Event.objects.filter(
@@ -1205,6 +1253,25 @@ class ReportSerializer(serializers.ModelSerializer):
             reason=validated_data["reason"],
             content=content,
         )
+        gallery_photo = validated_data.get("gallery_photo")
+        if gallery_photo:
+            content["gallery_photo"] = {
+                "id": gallery_photo.id,
+                "uploaded_by": gallery_photo.uploader_id,
+                "uploaded_at": gallery_photo.created_at.isoformat(),
+            }
+            # The copy is the only evidence left, so a failed copy fails the report.
+            try:
+                with gallery_photo.image.open("rb") as photo:
+                    report.photo.save(os.path.basename(photo.name), ContentFile(photo.read()), save=False)
+            except Exception as exc:
+                logger.exception("Failed to copy gallery photo %s for a report", gallery_photo.id)
+                raise APIException("Couldn't save this report. Please try again.") from exc
+            # Removing it looks the same to the uploader as an ordinary removal.
+            with transaction.atomic():
+                report.save()
+                gallery_photo.delete()
+            return report
         if reported.profile_picture:
             try:
                 with reported.profile_picture.open("rb") as photo:
@@ -1216,5 +1283,5 @@ class ReportSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Report
-        fields = ("id", "person_id", "interaction_id", "event_id", "reason")
+        fields = ("id", "person_id", "interaction_id", "event_id", "photo_id", "reason")
         read_only_fields = ("id",)

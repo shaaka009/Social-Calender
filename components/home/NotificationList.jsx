@@ -151,7 +151,7 @@ const createStyles = (theme) => StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-start',
     minHeight: theme.hitTarget,
-    padding: spacing.lg,
+    padding: spacing.md,
     backgroundColor: theme.colors.primaryLight,
     borderRadius: theme.radius.sm,
   },

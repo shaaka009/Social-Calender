@@ -62,7 +62,8 @@ class Event(models.Model):
     type = models.CharField(max_length=32, choices=EVENT_TYPE_CHOICES, default=GENERAL)
     title = models.CharField(max_length=255)
     notes = models.TextField(blank=True)
-    # `notes`, `people`, and `tags` stay private to the owner. Guests see `guest_note`.
+    # `notes`, `people`, and `tags` stay private to the owner. Guests see `guest_note`,
+    # and guests who accepted see each other's names and photos.
     guest_note = models.TextField(blank=True)
     people = models.ManyToManyField(
         'Person',
@@ -353,7 +354,7 @@ def delete_user_account(user):
     from .views import _revoke_all_refresh_tokens
 
     with transaction.atomic(using=router.db_for_write(User, instance=user)):
-        # Cascades to manual contacts, connections, interactions, tags, and blocks.
+        # Cascades to manual contacts, connections, interactions, gallery photos, tags, and blocks.
         Person.objects.filter(account__user=user).delete()
         # Token rows outlive the user (user FK is SET_NULL), so revoke first.
         _revoke_all_refresh_tokens(user)
@@ -543,8 +544,53 @@ def are_mutually_connected(person_a_id, person_b_id):
     ).count() == 2
 
 
+class ContactPhoto(models.Model):
+    """A photo in the gallery two people share. The gallery is every row in either direction."""
+
+    MAX_PER_GALLERY = 20
+    MAX_PER_UPLOADER = 500
+
+    uploader = models.ForeignKey(Person, on_delete=models.CASCADE, related_name="photos_uploaded")
+    contact = models.ForeignKey(Person, on_delete=models.CASCADE, related_name="photos_received")
+    image = models.ImageField(upload_to="contact_photos/")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+
+    def __str__(self):
+        return f"Photo {self.pk} from {self.uploader} to {self.contact}"
+
+    @classmethod
+    def between(cls, person_a_id, person_b_id):
+        return cls.objects.filter(
+            models.Q(uploader_id=person_a_id, contact_id=person_b_id)
+            | models.Q(uploader_id=person_b_id, contact_id=person_a_id)
+        )
+
+    @classmethod
+    def limit_error(cls, uploader_id, contact_id):
+        """Why `uploader` can't add another photo to this gallery, or None."""
+        if cls.between(uploader_id, contact_id).count() >= cls.MAX_PER_GALLERY:
+            return f"A gallery holds up to {cls.MAX_PER_GALLERY} photos. Remove one to add another."
+        if cls.objects.filter(uploader_id=uploader_id).count() >= cls.MAX_PER_UPLOADER:
+            return f"You can upload up to {cls.MAX_PER_UPLOADER} photos. Remove one to add another."
+        return None
+
+    def save(self, *args, **kwargs):
+        if not self.image._committed:
+            # The app shrinks photos to 1600 px first, so anything far larger is refused.
+            resize_profile_picture(self.image, max_size=1600, max_input_size=2048)
+        super().save(*args, **kwargs)
+
+
+@receiver(pre_delete, sender=ContactPhoto)
+def _delete_contact_photo_from_storage(sender, instance, **kwargs):
+    _safe_delete_storage_file(instance.image)
+
+
 def disconnect_people(person_a_id, person_b_id):
-    """Unshare the pair's interactions, drop their event invites, and remove the connection both ways."""
+    """Unshare the pair's interactions, drop their invites, photos, and places on each other's events, and remove the connection both ways."""
     pair = models.Q(actor_id=person_a_id, target_id=person_b_id) | models.Q(
         actor_id=person_b_id, target_id=person_a_id
     )
@@ -555,10 +601,15 @@ def disconnect_people(person_a_id, person_b_id):
         models.Q(owner_id=person_a_id, target_id=person_b_id)
         | models.Q(owner_id=person_b_id, target_id=person_a_id)
     ).delete()
-    # After the connections, so an invite that was mid-creation is caught too.
+    # After the connections, so an invite or photo that was mid-creation is caught too.
+    ContactPhoto.between(person_a_id, person_b_id).delete()
     EventInvite.objects.filter(
         models.Q(event__user__account__person_id=person_a_id, invitee_id=person_b_id)
         | models.Q(event__user__account__person_id=person_b_id, invitee_id=person_a_id)
+    ).delete()
+    Event.people.through.objects.filter(
+        models.Q(event__user__account__person_id=person_a_id, person_id=person_b_id)
+        | models.Q(event__user__account__person_id=person_b_id, person_id=person_a_id)
     ).delete()
 
 

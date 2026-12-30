@@ -10,6 +10,7 @@ from django.db.models import Q
 from django.db.models.functions import Lower
 from django.db import transaction
 from django.core.mail import send_mail
+from django.shortcuts import get_object_or_404
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.utils.encoding import force_bytes, force_str
@@ -20,7 +21,7 @@ from django.conf import settings
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
-from rest_framework.exceptions import PermissionDenied
+from rest_framework.exceptions import NotFound, PermissionDenied
 from rest_framework import status
 from rest_framework.decorators import action
 from rest_framework_simplejwt.tokens import RefreshToken
@@ -46,13 +47,14 @@ from .serializers import (
     ReportSerializer,
     DashboardSerializer,
     ConnectionSerializer,
+    ContactPhotoSerializer,
     UserSearchSerializer,
     InteractionSerializer,
     EventSerializer,
     UserProfileSerializer,
     TagSerializer,
 )
-from .models import delete_user_account, Block, blocked_person_ids, are_mutually_connected, disconnect_people, Connection, Interaction, Person, Account, Event, EventInvite, events_for_user, Tag, Notification, recompute_last_contact_date
+from .models import ContactPhoto, delete_user_account, Block, blocked_person_ids, are_mutually_connected, disconnect_people, Connection, Interaction, Person, Account, Event, EventInvite, events_for_user, Tag, Notification, recompute_last_contact_date
 from .content_filter import BLOCKED_MESSAGE, has_blocked_terms
 from .birthday_events import build_virtual_birthday_events
 from .dates import today_for_person, today_for_request
@@ -762,7 +764,7 @@ class DashboardAPIView(APIView):
         window_end = today + timedelta(days=365)
 
         # Keep a trip that started before the window if it is still going.
-        persisted_events = events_for_user(request.user).prefetch_related('invites').filter(
+        persisted_events = events_for_user(request.user).prefetch_related('invites__invitee__account').filter(
             Q(end_date__gte=window_start, start_date__lte=window_end)
             | Q(end_date__isnull=True, start_date__gte=window_start, start_date__lte=window_end)
         ).order_by('start_date')
@@ -906,6 +908,12 @@ class ConnectionViewSet(viewsets.ModelViewSet):
     serializer_class = ConnectionSerializer
     permission_classes = [IsAuthenticated]
 
+    def check_throttles(self, request):
+        # Only uploads share the tighter budget; listing uses the same action.
+        if self.action == 'photos' and request.method == 'POST':
+            self.throttle_scope = "photo_upload"
+        super().check_throttles(request)
+
     def get_queryset(self):
         user_person = get_or_create_person_for_user(self.request.user)
         # Show connections where user is owner, plus pending connections where user is target
@@ -1010,6 +1018,50 @@ class ConnectionViewSet(viewsets.ModelViewSet):
             else:
                 recompute_last_contact_date(pair[0], pair[1])
 
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+    def _gallery_pair(self):
+        """(caller id, contact id) for a gallery the caller may open, else 404."""
+        connection = self.get_object()
+        me, target = self.request.user.account.person_id, connection.target
+        if connection.owner_id != me or not (
+            target.owner_id == me
+            or (connection.is_mutual and target.id not in blocked_person_ids(me))
+        ):
+            raise NotFound()
+        return me, target.id
+
+    def _gallery(self, pair):
+        # Suspending someone hides their photos and keeps the rows for review.
+        return ContactPhoto.between(*pair).exclude(uploader__account__suspended=True)
+
+    @action(detail=True, methods=['get', 'post'])
+    def photos(self, request, pk=None):
+        context = {"request": request}
+        pair = self._gallery_pair()
+        if request.method == 'GET':
+            return Response(ContactPhotoSerializer(self._gallery(pair), many=True, context=context).data)
+
+        uploader_id, contact_id = pair
+        serializer = ContactPhotoSerializer(data=request.data, context=context)
+        serializer.is_valid(raise_exception=True)
+        with transaction.atomic():
+            # Lock both connections so uploads to one gallery queue up and a disconnect can't miss this one.
+            # shortcut: simultaneous uploads to different galleries can pass the 500 cap, lock per uploader if abused.
+            list(Connection.objects.select_for_update().filter(
+                Q(owner_id=uploader_id, target_id=contact_id) | Q(owner_id=contact_id, target_id=uploader_id)
+            ).order_by("pk"))
+            self._gallery_pair()
+            error = ContactPhoto.limit_error(*pair)
+            if error:
+                return Response({"message": error}, status=status.HTTP_400_BAD_REQUEST)
+            serializer.save(uploader_id=uploader_id, contact_id=contact_id)
+        return Response(serializer.data, status=status.HTTP_201_CREATED)
+
+    @action(detail=True, methods=['delete'], url_path=r'photos/(?P<photo_id>[0-9]{1,18})')
+    def remove_photo(self, request, pk=None, photo_id=None):
+        get_object_or_404(self._gallery(self._gallery_pair()), pk=photo_id).delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
@@ -1120,7 +1172,7 @@ class EventViewSet(viewsets.ModelViewSet):
             statuses = (EventInvite.ACCEPTED,)
         elif self.action in ('retrieve', 'accept', 'decline', 'destroy'):
             statuses = (EventInvite.PENDING, EventInvite.ACCEPTED)
-        return events_for_user(self.request.user, statuses).prefetch_related('people', 'tags', 'invites').order_by('start_date')
+        return events_for_user(self.request.user, statuses).prefetch_related('people', 'tags', 'invites__invitee__account').order_by('start_date')
 
     @action(detail=True, methods=['post'], throttle_scope="event_invite")
     def invite(self, request, pk=None):

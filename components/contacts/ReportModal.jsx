@@ -15,14 +15,14 @@ const REASONS = [
   { value: "other", label: "Something else" },
 ];
 
-/** Report an app user, a shared interaction with them, or their event. Mount to open. */
-const ReportModal = ({ person, interactionId, eventId, onClose }) => {
+/** Report an app user, a shared interaction with them, their event, or their photo. Mount to open. */
+const ReportModal = ({ person, interactionId, eventId, photoId, onClose, onReported }) => {
   const theme = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
   const [reason, setReason] = useState(null);
   const { isSubmitting, run } = useSubmitGuard();
   const name = person.first_name || "this person";
-  const subject = interactionId ? "interaction" : eventId ? "event" : null;
+  const subject = interactionId ? "interaction" : eventId ? "event" : photoId ? "photo" : null;
 
   const handleSubmit = () => run(async () => {
     try {
@@ -33,10 +33,12 @@ const ReportModal = ({ person, interactionId, eventId, onClose }) => {
           reason,
           ...(interactionId ? { interaction_id: interactionId } : {}),
           ...(eventId ? { event_id: eventId } : {}),
+          ...(photoId ? { photo_id: photoId } : {}),
         }),
       });
       onClose();
-      Alert.alert("Report sent", "Thanks for letting us know. We'll review it.");
+      onReported?.();
+      Alert.alert("Report sent", `${photoId ? "The photo was removed. " : ""}Thanks for letting us know. We'll review it.`);
     } catch (err) {
       Alert.alert("Couldn't send report", err.message || "Please try again.");
     }
@@ -57,7 +59,7 @@ const ReportModal = ({ person, interactionId, eventId, onClose }) => {
               {subject ? `Report ${subject}` : `Report ${name}`}
             </Text>
             <Text style={styles.message}>
-              {`Our team will see a copy of ${subject ? `this ${subject} and ` : ""}their profile. They won't be told who reported them.`}
+              {`Our team will see a copy of ${subject ? `this ${subject} and ` : ""}their profile.${photoId ? " The photo will be removed from this gallery." : ""} They won't be told who reported them.`}
             </Text>
             <View accessibilityRole="radiogroup">
               {REASONS.map((option) => {

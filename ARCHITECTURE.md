@@ -98,8 +98,9 @@ app/
 │   ├── step1.jsx … step3.jsx   # Profile completion steps
 │   └── _layout.jsx
 ├── (tabs)/
-│   ├── _layout.jsx             # Bottom tabs: Contacts · Home · Events · Profile
+│   ├── _layout.jsx             # Bottom tabs: Map · Contacts · Home · Events · Profile
 │   ├── index.jsx               # Hidden tab redirect helper (href: null)
+│   ├── map.jsx                 # Contacts map, hidden where maps can't render
 │   ├── contacts.jsx
 │   ├── home.jsx
 │   ├── events.jsx
@@ -108,12 +109,13 @@ app/
 │   ├── new.jsx
 │   ├── requests.jsx            # Incoming connection requests
 │   └── [id]/
-│       ├── index.jsx           # Contact detail
+│       ├── index.jsx           # Contact detail: Info · Interactions · Gallery
 │       ├── edit.jsx
 │       ├── delete.jsx
 │       └── log-interaction.jsx
 ├── events/
 │   ├── new.jsx
+│   ├── invites.jsx             # Pending event invites
 │   └── [id]/
 │       ├── index.jsx
 │       ├── edit.jsx
@@ -126,7 +128,7 @@ app/
 └── reset-password/[uid]/[token].jsx   # In-app password reset deep link
 ```
 
-**Tab bar:** Contacts, Home, Events, Profile (`app/(tabs)/_layout.jsx`). The `(tabs)/index` screen is not shown in the tab bar (`href: null`).
+**Tab bar:** Map, Contacts, Home, Events, Profile (`app/(tabs)/_layout.jsx`). The `(tabs)/index` screen is not shown in the tab bar (`href: null`).
 
 ### 3.3 Auth & route protection
 
@@ -196,7 +198,7 @@ djangoproject/
     ├── urls.py
     ├── signals.py
     ├── birthday_events.py      # Virtual birthday events for dashboard
-    ├── image_utils.py          # Profile picture resize
+    ├── image_utils.py          # Image resize
     ├── admin.py
     ├── test_main.py
     ├── migrations/
@@ -230,7 +232,8 @@ auth.User ──1:1── Account ──1:1── Person (app user)
 | **Account** | Links `User` ↔ `Person`; stores email verification codes and login-email-change codes + expiry. |
 | **Connection** | Directed relationship: `pending` / `accepted` / `declined`. Owner-scoped nickname, organization label, notes, tags, `last_contact_date`, `no_contact_threshold`. Unique `(owner, target)`. |
 | **Interaction** | Logged touchpoint (call, meeting, message, …). On save, updates `last_contact_date` on both connection directions when present. |
-| **Event** | User-owned calendar item with start/end dates, type enum, notes, M2M people & tags. |
+| **ContactPhoto** | Photo in the gallery between an uploader and a contact, read in both directions. 20 per gallery, 500 per uploader. Deleted on disconnect or block. |
+| **Event** | User-owned calendar item with start/end dates, type enum, notes, M2M people & tags. Disconnecting or blocking removes each person from the other's events. |
 | **Tag** | Owner-scoped name + hex color; attachable to connections and events. |
 | **Notification** | `UPCOMING_EVENT` or `NO_CONTACT`, optionally linked to event/person. |
 
@@ -259,6 +262,7 @@ Registered in `accounts/urls.py`:
 | `POST /api/account/change-password/` | | |
 | `DELETE /api/account/delete/` | Full account teardown | |
 | ViewSet `/api/connections/` | CRUD + accept/decline-style flows | |
+| `GET\|POST /api/connections/<id>/photos/`, `DELETE .../photos/<photo_id>/` | Contact gallery | Mutual connections and own manual contacts; 60 uploads/hour |
 | ViewSet `/api/users/search/` | Find app users to connect | 3+ chars; names or exact email; max 20; never returns emails |
 | `POST /api/users/match/` | Match address-book emails | Contact email, which starts as the sign-in email; 10/hour; list is not stored; never returns emails |
 | ViewSet `/api/interactions/` | Log / list interactions | |
@@ -272,7 +276,7 @@ Default DRF auth: **JWT only** (`REST_FRAMEWORK.DEFAULT_AUTHENTICATION_CLASSES`)
 - **Signals** (`signals.py`): sync null Person identity fields from `User`; clear no-contact notifications when a new interaction brings the pair under threshold.
 - **Rate limiting:** DRF throttling on every endpoint — global `anon` / `user` rates plus scoped `auth_signin`, `auth_email`, `auth_code` (per client IP or user) and per-target-email limits on auth flows, and `search`. Counters live in Django's **local-memory cache**, so they are per gunicorn process and reset on deploy. Client IP comes from `CF-Connecting-IP` when `TRUST_CF_CONNECTING_IP=True`, else `X-Forwarded-For` with `NUM_PROXIES` (see `settings.py`).
 - **Verification codes** (email verification, login-email change) lock after **5 wrong attempts**; request a new code to continue.
-- **Images:** uploads capped at **10 MB**, resized via Pillow (`image_utils.py`); old files deleted on replace/clear/person delete (local FS or R2).
+- **Images:** uploads capped at **10 MB**, resized via Pillow (`image_utils.py`, 512 px avatars and 1600 px gallery photos); old files deleted on replace/clear/person delete (local FS or R2).
 - **Management commands:** seed sample data, reset DB, batch no-contact notification generation (complement to dashboard on-demand refresh). In production, schedule `generate_no_contact_notifications` and SimpleJWT's `flushexpiredtokens` (prunes blacklist tables) as periodic jobs.
 - **Tests:** `accounts/test_main.py` exercised via `make test-backend` / `manage.py test`.
 
@@ -365,6 +369,7 @@ CORS must allow the website origin so `reset.html` can POST to the API (the site
 - Creating a connection typically starts **pending**; acceptance establishes the reverse edge as needed by view logic.
 - **Manual contacts** are `Person` rows owned by the user (`owner` set)—they are not shared accounts.
 - An app user's **profile details** (email, phone, birthday, location, extra contacts) are visible only to **mutually accepted** connections. The email shown is the user's chosen contact email, never their login email.
+- **Event invitations:** guests see the title, type, dates, `guest_note`, and the host. Guests who accepted also get `guests`, the other accepted guests (id, name, photo), minus blocked and suspended accounts. The owner's notes, tags, and `people` stay private.
 - Connection-scoped fields (nickname, org label, notes, tags, thresholds) are **private to the owner**, even when the target is an app user.
 - **Interactions** are visible only to the person who logged them.
 

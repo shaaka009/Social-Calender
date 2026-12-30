@@ -29,7 +29,7 @@ export const useBlockPerson = () => {
     const name = `${person.first_name || ''} ${person.last_name || ''}`.trim() || 'this person';
     const confirmed = await confirmDestructive({
       title: `Block ${name}?`,
-      message: "You'll be removed from each other's contacts and won't be able to find or add each other. They won't be notified. You can unblock them in Settings.",
+      message: "You'll be removed from each other's contacts and won't be able to find or add each other or see each other on event guest lists. Any photos in your shared gallery will be deleted. They won't be notified. You can unblock them in Settings.",
       confirmLabel: 'Block',
     });
     if (!confirmed) return false;

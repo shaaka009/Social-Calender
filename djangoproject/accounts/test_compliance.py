@@ -194,6 +194,7 @@ class ExportTests(MediaTestCase):
 
     def test_export_covers_event_invites(self):
         host_user, host = create_user_with_person("host@example.com")
+        _, other = create_user_with_person("other@example.com")
         mine = Event.objects.create(user=self.user, title="Mine", start_date="2026-01-01")
         EventInvite.objects.create(event=mine, invitee=host)
         for day, status in enumerate(("pending", "accepted", "declined"), start=2):
@@ -201,6 +202,7 @@ class ExportTests(MediaTestCase):
                 user=host_user, title=f"{status} party", start_date=f"2026-01-0{day}", notes="host secret"
             )
             EventInvite.objects.create(event=event, invitee=self.person, status=status)
+            EventInvite.objects.create(event=event, invitee=other, status="accepted")
 
         raw, data = self.export()
         owned, pending, accepted, declined = data["events"]
@@ -208,6 +210,8 @@ class ExportTests(MediaTestCase):
         self.assertEqual((pending["title"], pending["invite_status"]), ("pending party", "pending"))
         self.assertEqual((accepted["title"], accepted["invite_status"]), ("accepted party", "accepted"))
         self.assertEqual((declined["host"]["id"], declined["invite_status"]), (host.id, "declined"))
+        self.assertNotIn("profile_picture_url", accepted["host"])
+        self.assertEqual(accepted["guests"], [{"id": other.id, "first_name": "Other", "last_name": "Test"}])
         for hidden in ("host secret", "declined party"):
             self.assertNotIn(hidden, raw)
 

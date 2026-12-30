@@ -26,6 +26,7 @@ import { useTags } from "../../helpers/useTags";
 
 const TAG_PREVIEW_ROWS = 3;
 const EST_CHIP_WIDTH = 86;
+const ACTION_HEIGHT = 40;
 const AVATAR_SIZE = 110;
 
 const ProfileSkeleton = () => {
@@ -68,8 +69,8 @@ const ProfileSkeleton = () => {
       </View>
 
       <View style={styles.actionRow}>
-        <SkeletonBlock height={theme.hitTarget} style={styles.skeletonFlex} />
-        <SkeletonBlock height={theme.hitTarget} style={styles.skeletonFlex} />
+        <SkeletonBlock height={ACTION_HEIGHT} style={styles.skeletonFlex} />
+        <SkeletonBlock height={ACTION_HEIGHT} style={styles.skeletonFlex} />
       </View>
 
       <View style={styles.organizeSection}>
@@ -270,12 +271,14 @@ const ProfileScreen = () => {
             variant="secondary"
             onPress={() => router.push("/profile/edit")}
             style={styles.actionButton}
+            hitSlop={{ top: spacing.xs, bottom: spacing.xs }}
           />
           {/* shortcut: no share action yet, wire onPress when profile sharing ships */}
           <CustomButton
             title="Share profile"
             variant="secondary"
             style={styles.actionButton}
+            hitSlop={{ top: spacing.xs, bottom: spacing.xs }}
           />
         </View>
 
@@ -489,6 +492,8 @@ const createStyles = (theme) => StyleSheet.create({
   },
   actionButton: {
     flex: 1,
+    minHeight: ACTION_HEIGHT,
+    paddingVertical: spacing.sm,
     backgroundColor: theme.colors.gray,
   },
   skeletonFlex: {

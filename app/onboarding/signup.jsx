@@ -1,6 +1,6 @@
 import { router } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
-import React, { useEffect, useState, useMemo } from "react";
+import React, { useState, useMemo } from "react";
 import {
   Platform,
   ScrollView,
@@ -16,7 +16,6 @@ import MonthDayYearPicker from "../../components/MonthDayYearPicker";
 import ScreenWrapper from "../../components/ScreenWrapper";
 import { screenPadding, spacing, useTheme } from "../../constants/theme";
 import { ENDPOINTS } from "../../helpers/api";
-import { isAgeBlocked, rememberAgeBlock } from "../../helpers/auth";
 import { isUnderage, parseJsonResponse } from "../../helpers/common";
 import useLoading from "../../helpers/useLoading";
 import { useOneShot } from "../../helpers/useSubmitGuard";
@@ -48,21 +47,16 @@ const SignUp = () => {
   // "age" asks for a birth date before any other details are collected.
   const [step, setStep] = useState("age");
 
-  useEffect(() => {
-    isAgeBlocked().then((blocked) => blocked && setStep("blocked")).catch(() => {});
-  }, []);
-
   const handleAgeCheck = () => {
     if (!birthDate) {
       setError("Please enter your date of birth");
       return;
     }
-    setError("");
     if (isUnderage(birthDate)) {
-      setStep("blocked");
-      rememberAgeBlock().catch(() => {});
+      setError("Sorry, you can't create a Social Calendar account.");
       return;
     }
+    setError("");
     setStep("details");
   };
 
@@ -143,7 +137,7 @@ const SignUp = () => {
     </TouchableOpacity>
   );
 
-  if (step !== "details") {
+  if (step === "age") {
     return (
       <ScreenWrapper keyboardAvoiding={false}>
         <ScrollView
@@ -153,29 +147,21 @@ const SignUp = () => {
         >
           <View style={styles.content}>
             <Text style={styles.title} accessibilityRole="header">Create Account</Text>
-            {step === "blocked" ? (
-              <Text style={styles.description} accessibilityLiveRegion="polite">
-                Sorry, you can&apos;t create a Social Calendar account.
-              </Text>
-            ) : (
-              <>
-                <Text style={styles.description}>Enter your date of birth to get started</Text>
-                <View style={styles.form}>
-                  <MonthDayYearPicker
-                    label="Date of Birth"
-                    value={birthDate}
-                    onChange={setBirthDate}
-                    clearWhenIncomplete
-                  />
-                  {error ? (
-                    <Text style={styles.errorText} accessibilityLiveRegion="polite">
-                      {error}
-                    </Text>
-                  ) : null}
-                  <CustomButton title="Continue" onPress={handleAgeCheck} style={styles.button} />
-                </View>
-              </>
-            )}
+            <Text style={styles.description}>Enter your date of birth to get started</Text>
+            <View style={styles.form}>
+              <MonthDayYearPicker
+                label="Date of Birth"
+                value={birthDate}
+                onChange={setBirthDate}
+                clearWhenIncomplete
+              />
+              {error ? (
+                <Text style={styles.errorText} accessibilityLiveRegion="polite">
+                  {error}
+                </Text>
+              ) : null}
+              <CustomButton title="Continue" onPress={handleAgeCheck} style={styles.button} />
+            </View>
           </View>
           {signInLink}
         </ScrollView>

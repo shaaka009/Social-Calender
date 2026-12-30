@@ -79,6 +79,9 @@ def export_user_data(user):
     events = []
     for row in EventSerializer(visible, many=True, context=context).data:
         row = dict(row)
+        if "host" in row:
+            row["host"] = name_only(row["host"])
+            row["guests"] = [name_only(g) for g in row["guests"]]
         if row.get("invite_status") == EventInvite.DECLINED:
             # Declining ends access to the event, so the host's later edits stay out.
             row = {key: row[key] for key in ("id", "host", "invite_status")}
@@ -102,6 +105,16 @@ def export_user_data(user):
         "connections": connections,
         "interactions": interactions,
         "events": events,
+        # Only the requester's own uploads; the other person's photos are theirs.
+        "gallery_photos": [
+            {
+                "id": photo.id,
+                "contact": name_only(vars(photo.contact)),
+                "created_at": photo.created_at,
+                "image": photo_data(photo.image),
+            }
+            for photo in person.photos_uploaded.select_related("contact")
+        ],
         "tags": as_seen_by(views.TagViewSet, user),
         "notifications": list(user.notifications.values("type", "message", "date", "created_at")),
         "blocked_people": as_seen_by(views.BlockViewSet, user),

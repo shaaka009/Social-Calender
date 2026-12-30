@@ -35,7 +35,7 @@ export const eventFormSnapshot = (form) => JSON.stringify({
 /**
  * Fields shared by the new/edit event screens. The screen owns `form` state and
  * submission; `extraPeople` keeps people already on the event selectable even if
- * they're no longer accepted connections.
+ * they aren't in the loaded contacts, such as the owner themself.
  */
 const EventForm = ({ form, setForm, extraPeople }) => {
   const theme = useTheme();
@@ -275,7 +275,7 @@ const EventForm = ({ form, setForm, extraPeople }) => {
             value={form.guest_note}
             onChangeText={(text) => setForm((prev) => ({ ...prev, guest_note: text }))}
             placeholder="Add details for invited guests"
-            helper="Optional. Guests you invite see this note with the title, type, and dates."
+            helper="Optional. Guests you invite see this note with the title, type, and dates. Guests who accept also see each other's names and photos."
             autoCapitalize="sentences"
             multiline
             numberOfLines={3}

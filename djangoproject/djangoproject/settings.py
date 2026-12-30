@@ -247,7 +247,7 @@ STATIC_ROOT = os.path.join(BASE_DIR, "staticfiles")
 # Media storage
 # ---------------------------------------------------------------------------
 # When object-storage env vars are set (production), user uploads (profile
-# pictures now, connection photos later) go to a PRIVATE S3-compatible bucket
+# pictures and contact photos) go to a PRIVATE S3-compatible bucket
 # (Cloudflare R2) and are served via short-lived signed URLs. With no env vars
 # (local dev), uploads fall back to the local filesystem.
 _use_object_storage = bool(os.environ.get("AWS_STORAGE_BUCKET_NAME"))
@@ -339,6 +339,7 @@ REST_FRAMEWORK = {
         'match': '10/hour',
         'report': '10/hour',
         'event_invite': '50/hour',
+        'photo_upload': '60/hour',
         # Per client IP (or per user when authenticated).
         'auth_signin': '10/min',
         'auth_email': '5/min',

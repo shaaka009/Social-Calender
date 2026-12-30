@@ -1,13 +1,17 @@
 """Event invites: who can be invited and what guests see."""
 
+from importlib import import_module
 from unittest import mock
 
+from django.apps import apps
+from django.contrib.auth import get_user_model
 from django.urls import reverse
 from django.utils import timezone
 from rest_framework.throttling import SimpleRateThrottle
 
 from .management.commands.generate_no_contact_notifications import refresh_notifications_for_user
-from .models import Connection, Event, EventInvite, Notification, Person, Report, Tag
+from .models import Account, Block, Connection, Event, EventInvite, Notification, Person, Report, Tag
+from .test_main import create_user_with_person
 from .test_safety import PairTestCase
 
 
@@ -37,6 +41,7 @@ class EventInviteTestCase(PairTestCase):
 
 class EventInviteTests(EventInviteTestCase):
     def test_guest_sees_only_shared_fields_and_cannot_edit(self):
+        Person.objects.filter(pk=self.alice.pk).update(profile_picture="host.jpg")
         resp = self.invite()
         self.assertEqual(resp.status_code, 201, resp.data)
         self.assertEqual(resp.data["invites"], [{"person_id": self.bob.id, "status": "pending"}])
@@ -46,7 +51,9 @@ class EventInviteTests(EventInviteTestCase):
         data = self.client.get(self.url).data
         self.assertEqual((data["title"], data["guest_note"], data["invite_status"]), ("Dinner", "Bring dessert", "pending"))
         self.assertEqual(data["host"]["id"], self.alice.id)
-        self.assertEqual((data["notes"], data["people"], data["tags"]), ("", [], []))
+        self.assertEqual(set(data["host"]), {"id", "first_name", "last_name", "profile_picture_url"})
+        self.assertIn("host", data["host"]["profile_picture_url"])
+        self.assertEqual((data["notes"], data["people"], data["tags"], data["guests"]), ("", [], [], []))
         self.assertNotIn("secret", str(data))
         self.assertEqual(self.client.patch(self.url, {"title": "Mine"}, format="json").status_code, 404)
         self.assertEqual(self.invite().status_code, 404)
@@ -119,6 +126,36 @@ class SharedEventTests(EventInviteTestCase):
         self.assertEqual(EventInvite.objects.get().status, EventInvite.DECLINED)
         self.assertTrue(Event.objects.filter(pk=self.event.pk).exists())
 
+    def test_accepted_guests_see_only_each_others_names_and_photos(self):
+        def add(name, status=None):
+            _, person = create_user_with_person(f"{name}@example.com", phone="555-0100")
+            self.event.people.add(person)
+            if status:
+                EventInvite.objects.create(event=self.event, invitee=person, status=status)
+            return person
+
+        carol = add("carol", EventInvite.ACCEPTED)
+        add("pending", EventInvite.PENDING)
+        add("declined", EventInvite.DECLINED)
+        add("uninvited")
+        self.event.people.add(Person.objects.create(owner=self.alice, first_name="Manual"))
+
+        self.invite()
+        self.client.force_authenticate(self.bob_user)
+        self.assertEqual(self.client.get(self.url).data["guests"], [])
+
+        expected = [{"id": carol.id, "first_name": "Carol", "last_name": "Test", "profile_picture_url": None}]
+        self.assertEqual(self.act("accept").data["guests"], expected)
+        for events in self.listed():
+            self.assertEqual((events[0]["guests"], events[0]["people"]), (expected, []))
+
+        for blocker, blocked in ((self.bob, carol), (carol, self.bob)):
+            block = Block.objects.create(blocker=blocker, blocked=blocked)
+            self.assertEqual(self.client.get(self.url).data["guests"], [])
+            block.delete()
+        Account.objects.filter(person=carol).update(suspended=True)
+        self.assertEqual(self.client.get(self.url).data["guests"], [])
+
     def test_suspending_the_host_hides_their_events_from_guests(self):
         self.accept()
         self.alice_user.account.suspended = True
@@ -148,6 +185,7 @@ class InviteLifecycleTests(EventInviteTestCase):
         self.assertEqual(len(notifications), 11)
         self.assertEqual(notifications[0]["event"], self.event.id)
         self.assertEqual(notifications[0]["message"], "Alice invited you to Brunch")
+        self.assertEqual(notifications[0]["event_title"], "Brunch")
 
         self.alice_user.account.suspended = True
         self.alice_user.account.save()
@@ -160,6 +198,7 @@ class InviteLifecycleTests(EventInviteTestCase):
         self.assertFalse(self.bob_user.notifications.filter(type=Notification.EVENT_INVITE).exists())
 
     def test_removing_disconnecting_and_blocking_drop_invites(self):
+        self.event.people.add(self.alice)
         self.accept()
         refresh_notifications_for_user(self.bob_user)
         self.client.force_authenticate(self.alice_user)
@@ -167,17 +206,50 @@ class InviteLifecycleTests(EventInviteTestCase):
         self.assertEqual(resp.data["invites"], [])
         self.assert_cleared()
 
-        self.event.people.add(self.bob)
+        self.event.people.add(self.bob, self.alice)
         self.invite()
         connection = Connection.objects.get(owner=self.alice)
         self.client.delete(reverse("connection-detail", args=[connection.id]))
         self.assert_cleared()
+        self.assertEqual(list(self.event.people.all()), [self.alice])
 
         self.connect()
+        self.event.people.add(self.bob)
         self.invite()
         self.client.force_authenticate(self.bob_user)
         self.block(self.alice)
         self.assert_cleared()
+        self.assertEqual(list(self.event.people.all()), [self.alice])
+
+    def test_disconnect_and_block_clear_the_other_persons_events(self):
+        bobs_event = Event.objects.create(user=self.bob_user, title="Lunch", start_date=timezone.localdate())
+        bobs_event.people.add(self.alice, self.bob)
+        connection = Connection.objects.get(owner=self.alice)
+        self.client.delete(reverse("connection-detail", args=[connection.id]))
+        self.assertEqual(list(bobs_event.people.all()), [self.bob])
+
+        self.connect()
+        bobs_event.people.add(self.alice)
+        self.block(self.bob)
+        self.assertEqual(list(bobs_event.people.all()), [self.bob])
+
+    def test_migration_removes_only_disconnected_app_users(self):
+        migration = import_module("accounts.migrations.0037_remove_disconnected_event_people")
+        _, gone = create_user_with_person("gone@example.com")
+        _, pending = create_user_with_person("pending@example.com")
+        Connection.objects.create(owner=self.alice, target=pending, status=Connection.PENDING)
+        Connection.objects.create(owner=gone, target=self.alice, status=Connection.ACCEPTED)
+        manual = Person.objects.create(owner=self.alice, first_name="Manual")
+        legacy = Person.objects.create(first_name="Legacy")
+        self.event.people.add(self.alice, gone, pending, manual, legacy)
+        no_account = Event.objects.create(
+            user=get_user_model().objects.create_user("staff"), title="Old", start_date=timezone.localdate(),
+        )
+        no_account.people.add(gone)
+
+        migration.remove_disconnected_event_people(apps, None)
+        self.assertEqual(set(self.event.people.all()), {self.alice, self.bob, manual, legacy})
+        self.assertEqual(list(no_account.people.all()), [gone])
 
     def test_deleting_the_owners_account_removes_shared_events(self):
         self.invite()

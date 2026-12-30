@@ -5,11 +5,13 @@ import { router, useLocalSearchParams } from 'expo-router';
 import React, { useMemo, useRef, useState } from 'react';
 import { Alert, Animated, Linking, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Toast from 'react-native-root-toast';
+import ContactGallery from '../../../components/contacts/ContactGallery';
 import ReportModal from '../../../components/contacts/ReportModal';
 import CustomButton from '../../../components/CustomButton';
 import LocationMap from '../../../components/LocationMap';
 import EmptyState from '../../../components/EmptyState';
 import IconButton from '../../../components/IconButton';
+import MoreMenu from '../../../components/MoreMenu';
 import ScreenHeader from '../../../components/ScreenHeader';
 import ScreenState from '../../../components/ScreenState';
 import ScreenWrapper from '../../../components/ScreenWrapper';
@@ -31,7 +33,6 @@ import { useOneShot, useSubmitGuard } from '../../../helpers/useSubmitGuard';
 import { useTags } from '../../../helpers/useTags';
 
 const AVATAR_SIZE = 104;
-const TAB_COUNT = 2;
 
 const interactionNotes = (interaction) => {
   if (!interaction.shared) {
@@ -76,6 +77,8 @@ const ContactProfileScreen = () => {
   const [reporting, setReporting] = useState(false);
   const goOnce = useOneShot();
 
+  const hasGallery = Boolean(contact) && (!person.is_app_user || Boolean(contact.is_mutual));
+  const tabCount = hasGallery ? 3 : 2;
   const canSwipe = useRef(true);
   const {
     selectedIndex,
@@ -84,13 +87,17 @@ const ContactProfileScreen = () => {
     panHandlers,
     snapToIndex,
     onPagerLayout,
-  } = useSwipePager(TAB_COUNT, {
+  } = useSwipePager(tabCount, {
     canSwipe,
     capture: true,
     ignoreLeftEdgePx: 20,
   });
 
-  const { refreshing, onRefresh } = useRefresh(refetch, person.id ? refetchInteractions : null);
+  const { refreshing, onRefresh } = useRefresh(
+    refetch,
+    person.id ? refetchInteractions : null,
+    () => queryClient.invalidateQueries({ queryKey: ['contactPhotos'] }),
+  );
 
   const legalName = `${person.first_name || ''} ${person.last_name || ''}`.trim();
   const displayName = contact ? contact.nickname || legalName : '';
@@ -202,11 +209,12 @@ const ContactProfileScreen = () => {
         'Remove you from their contacts',
         'Delete the notes, nickname, tags, and reminders set on this contact',
         'Stop sharing interactions',
-        'Remove event invites between you',
+        "Remove each of you from the other's events, including past ones, and delete invites between you",
+        'Delete all photos in your shared gallery for both of you',
       ]
       : [
         'Remove this contact from your list',
-        'Delete all associated notes and reminders',
+        'Delete all associated notes, photos, and reminders',
       ];
     const kept = person.is_app_user
       ? "Each of you keeps your own interactions and private notes. Shared notes stay with whoever logged them. Find yours in Settings → Past interactions.\n\n"
@@ -223,41 +231,13 @@ const ContactProfileScreen = () => {
     if (await blockPerson(person)) goOnce(() => router.dismissTo('/contacts'));
   };
 
-  const contactActions = (
-    <View style={styles.contactActions}>
-      {person.is_app_user ? (
-        <>
-          <CustomButton
-            title="Report"
-            variant="text"
-            icon="flag-outline"
-            onPress={() => setReporting(true)}
-            disabled={isDeleting || isBlocking}
-            textStyle={styles.deleteText}
-          />
-          <CustomButton
-            title="Block"
-            variant="text"
-            icon="ban-outline"
-            onPress={handleBlock}
-            loading={isBlocking}
-            disabled={isDeleting}
-            textStyle={styles.deleteText}
-          />
-        </>
-      ) : null}
-      <CustomButton
-        title="Delete Contact"
-        variant="text"
-        icon="trash-outline"
-        onPress={handleDeleteContact}
-        loading={isDeleting}
-        disabled={isBlocking}
-        style={styles.deleteButton}
-        textStyle={styles.deleteText}
-      />
-    </View>
-  );
+  const menuActions = [
+    ...(person.is_app_user ? [
+      { label: 'Report', icon: 'flag-outline', onPress: () => setReporting(true) },
+      { label: 'Block', icon: 'ban-outline', onPress: handleBlock },
+    ] : []),
+    { label: 'Delete Contact', icon: 'trash-outline', onPress: handleDeleteContact },
+  ];
 
   const renderTab = (index, label) => {
     const selected = selectedIndex === index;
@@ -279,12 +259,15 @@ const ContactProfileScreen = () => {
       <ScreenHeader
         title="Contact"
         right={
-          <IconButton
-            name="pencil"
-            size={22}
-            onPress={() => router.push(`/contacts/${id}/edit`)}
-            accessibilityLabel="Edit contact"
-          />
+          <>
+            <IconButton
+              name="pencil"
+              size={22}
+              onPress={() => router.push(`/contacts/${id}/edit`)}
+              accessibilityLabel="Edit contact"
+            />
+            <MoreMenu actions={menuActions} disabled={isDeleting || isBlocking} />
+          </>
         }
       />
       <View style={styles.page}>
@@ -344,6 +327,7 @@ const ContactProfileScreen = () => {
         <View style={styles.headingTabs} accessibilityRole="tablist">
           {renderTab(0, 'Info')}
           {renderTab(1, 'Interactions')}
+          {hasGallery ? renderTab(2, 'Gallery') : null}
         </View>
 
         <View
@@ -356,7 +340,7 @@ const ContactProfileScreen = () => {
               style={[
                 styles.pagerTrack,
                 {
-                  width: pagerWidth ? pagerWidth * TAB_COUNT : '200%',
+                  width: pagerWidth ? pagerWidth * tabCount : `${tabCount * 100}%`,
                   transform: [{ translateX: pagerTranslateX }],
                 },
               ]}
@@ -510,7 +494,6 @@ const ContactProfileScreen = () => {
               )}
             </View>
           </View>
-          {contactActions}
                 </ScrollView>
               </View>
               <View style={[styles.pagerPage, pagerWidth ? { width: pagerWidth } : null]}>
@@ -576,9 +559,24 @@ const ContactProfileScreen = () => {
               />
             )}
           </View>
-          {contactActions}
                 </ScrollView>
               </View>
+              {hasGallery ? (
+                <View style={[styles.pagerPage, pagerWidth ? { width: pagerWidth } : null]}>
+                  <ScrollView
+                    directionalLockEnabled
+                    contentContainerStyle={styles.pageScroll}
+                    refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+                  >
+                    <ContactGallery
+                      contact={contact}
+                      onViewerChange={(open) => {
+                        canSwipe.current = !open;
+                      }}
+                    />
+                            </ScrollView>
+                </View>
+              ) : null}
             </Animated.View>
           </View>
         </View>
@@ -877,16 +875,6 @@ const createStyles = (theme) => StyleSheet.create({
     ...theme.typography.footnote,
     color: theme.colors.textLight,
     fontStyle: 'italic',
-  },
-  contactActions: {
-    alignItems: 'center',
-    marginTop: spacing.xxl,
-  },
-  deleteButton: {
-    paddingHorizontal: spacing.xxl,
-  },
-  deleteText: {
-    color: theme.colors.dangerText,
   },
 });
 

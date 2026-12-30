@@ -11,6 +11,7 @@ import EventCard from '../../components/events/EventCard';
 import useTodayISO from '../../components/events/useTodayISO';
 import { eventDetailKey } from '../../components/events/useEventDetail';
 import HeaderTextButton from '../../components/HeaderTextButton';
+import IconButton from '../../components/IconButton';
 import ScreenHeader from '../../components/ScreenHeader';
 import ScreenWrapper from '../../components/ScreenWrapper';
 import CreateTagModal from '../../components/tags/CreateTagModal';
@@ -20,6 +21,7 @@ import { screenPadding, spacing, useTheme } from '../../constants/theme';
 import { ENDPOINTS, apiFetch } from '../../helpers/api';
 import { parseDateLocal } from '../../helpers/common';
 import { tagStripStyles } from '../../helpers/tagStripStyles';
+import { useEventInvites } from '../../helpers/useDashboard';
 import useRefresh from '../../helpers/useRefresh';
 import useSwipePager from '../../helpers/useSwipePager';
 import { useSubmitGuard } from '../../helpers/useSubmitGuard';
@@ -75,7 +77,8 @@ const Events = () => {
   const [selectedTags, setSelectedTags] = useState([]);
 
   const { data: tags = [], refetch: refetchTags } = useTags();
-  const { refreshing, onRefresh } = useRefresh(refetchEvents, refetchTags);
+  const { data: invites = [], refetch: refetchInvites } = useEventInvites();
+  const { refreshing, onRefresh } = useRefresh(refetchEvents, refetchTags, refetchInvites);
   const { isSubmitting: isBulkDeleting, run: runBulkDelete } = useSubmitGuard();
 
   const [modalVisible, setModalVisible] = useState(false);
@@ -518,7 +521,27 @@ const Events = () => {
               />
             </>
           ) : (
-            <HeaderTextButton title="Select" onPress={handleEnterSelectionMode} />
+            <>
+              <View>
+                <IconButton
+                  name="mail-outline"
+                  size={26}
+                  onPress={() => router.push('/events/invites')}
+                  accessibilityLabel={invites.length > 0 ? `Event invites, ${invites.length} pending` : 'Event invites'}
+                />
+                {invites.length > 0 && (
+                  <View style={styles.badge} pointerEvents="none">
+                    <Text style={styles.badgeText} maxFontSizeMultiplier={1.3}>{invites.length}</Text>
+                  </View>
+                )}
+              </View>
+              <IconButton
+                name="list-outline"
+                size={26}
+                onPress={handleEnterSelectionMode}
+                accessibilityLabel="Select events"
+              />
+            </>
           )}
         />
 
@@ -731,6 +754,23 @@ const createStyles = (theme) => StyleSheet.create({
   ...tagStripStyles(theme),
   container: {
     flex: 1,
+  },
+  badge: {
+    position: 'absolute',
+    top: spacing.xs,
+    right: spacing.xxs,
+    minWidth: 18,
+    height: 18,
+    borderRadius: 9,
+    paddingHorizontal: spacing.xs,
+    backgroundColor: theme.colors.danger,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  badgeText: {
+    color: theme.colors.onPrimary,
+    fontSize: theme.fontSize.xs,
+    fontWeight: '700',
   },
   eventsTagStrip: {
     marginTop: spacing.sm,

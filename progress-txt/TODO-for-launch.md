@@ -115,7 +115,7 @@ in `settings.py` — local dev still uses the filesystem. Remaining setup:
   - [ ] `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` = the R2 token's Access Key ID / Secret
   - [ ] `AWS_S3_REGION_NAME=auto` (preset in `render.yaml`)
 - [ ] Upload a profile picture end-to-end against R2 and confirm the signed URL renders in the app
-- [ ] (Future) `ConnectionPhoto` model + gallery UI — foundation is ready (private bucket, signed URLs, resize helper reusable for thumbnails)
+- [x] `ContactPhoto` model + gallery UI
 
 ### Phase 2 — DNS / domain wiring
 

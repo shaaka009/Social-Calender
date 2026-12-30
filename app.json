@@ -18,7 +18,7 @@
         "LSApplicationQueriesSchemes": [
           "socialcalendar"
         ],
-        "NSPhotoLibraryUsageDescription": "Social Calendar needs access to your photo library to set a profile picture.",
+        "NSPhotoLibraryUsageDescription": "Social Calendar uses the photos you choose for profile pictures and for the photo galleries on your contacts.",
         "ITSAppUsesNonExemptEncryption": false
       }
     },
