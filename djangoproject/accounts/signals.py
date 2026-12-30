@@ -1,4 +1,4 @@
-from django.db.models.signals import post_save
+from django.db.models.signals import post_save, pre_save
 from django.dispatch import receiver
 from django.contrib.auth import get_user_model
 
@@ -27,6 +27,28 @@ def sync_user_to_person(sender, instance, **kwargs):
             updated = True
     if updated:
         person.save(update_fields=["first_name", "last_name", "email"])
+
+
+@receiver(pre_save, sender=User)
+def sync_suspension_with_is_active(sender, instance, raw=False, update_fields=None, **kwargs):
+    """Deactivating an account suspends it, so the ops console's is_active toggle holds.
+
+    Signup deactivates before the Account exists, so unverified users are unaffected.
+    """
+    if raw or instance._state.adding or (update_fields is not None and "is_active" not in update_fields):
+        return
+    account = (
+        Account.objects.select_related("user")
+        .filter(user_id=instance.pk, user__is_active=not instance.is_active)
+        .first()
+    )
+    if account is None or account.suspended == (not instance.is_active):
+        return
+    account.suspended = not instance.is_active
+    account.save(update_fields=["suspended"])
+    # Keep a cached copy in step so a later save of it can't undo this.
+    if User.account.is_cached(instance):
+        instance.account.suspended = account.suspended
 
 
 @receiver(post_save, sender=Interaction)

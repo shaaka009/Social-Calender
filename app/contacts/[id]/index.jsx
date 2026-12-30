@@ -6,6 +6,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Animated, Linking, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Toast from 'react-native-root-toast';
+import ReportModal from '../../../components/contacts/ReportModal';
 import CustomButton from '../../../components/CustomButton';
 import LocationMap from '../../../components/LocationMap';
 import EmptyState from '../../../components/EmptyState';
@@ -22,6 +23,7 @@ import { daysSinceLocal, formatDate, formatPhone, isPhoneContactType } from '../
 import { contactHref } from '../../../helpers/contactMethods';
 import { confirmDestructive } from '../../../helpers/confirm';
 import { canShowMap } from '../../../helpers/maps';
+import { useBlockPerson } from '../../../helpers/useBlocks';
 import useConnection from '../../../helpers/useConnection';
 import { useInteractions } from '../../../helpers/useInteractions';
 import useRefresh from '../../../helpers/useRefresh';
@@ -60,6 +62,8 @@ const ContactProfileScreen = () => {
 
   const queryClient = useQueryClient();
   const { isSubmitting: isDeleting, run } = useSubmitGuard();
+  const { blockPerson, isBlocking } = useBlockPerson();
+  const [reporting, setReporting] = useState(false);
   const goOnce = useOneShot();
 
   const canSwipe = useRef(true);
@@ -229,6 +233,46 @@ const ContactProfileScreen = () => {
     });
     if (confirmed) await deleteContact();
   };
+
+  const handleBlock = async () => {
+    if (await blockPerson(person)) goOnce(() => router.dismissTo('/contacts'));
+  };
+
+  const contactActions = (
+    <View style={styles.contactActions}>
+      {person.is_app_user ? (
+        <>
+          <CustomButton
+            title="Report"
+            variant="text"
+            icon="flag-outline"
+            onPress={() => setReporting(true)}
+            disabled={isDeleting || isBlocking}
+            textStyle={styles.deleteText}
+          />
+          <CustomButton
+            title="Block"
+            variant="text"
+            icon="ban-outline"
+            onPress={handleBlock}
+            loading={isBlocking}
+            disabled={isDeleting}
+            textStyle={styles.deleteText}
+          />
+        </>
+      ) : null}
+      <CustomButton
+        title="Delete Contact"
+        variant="text"
+        icon="trash-outline"
+        onPress={handleDeleteContact}
+        loading={isDeleting}
+        disabled={isBlocking}
+        style={styles.deleteButton}
+        textStyle={styles.deleteText}
+      />
+    </View>
+  );
 
   const renderTab = (index, label) => {
     const selected = selectedIndex === index;
@@ -482,15 +526,7 @@ const ContactProfileScreen = () => {
               )}
             </View>
           </View>
-          <CustomButton
-            title="Delete Contact"
-            variant="text"
-            icon="trash-outline"
-            onPress={handleDeleteContact}
-            loading={isDeleting}
-            style={styles.deleteButton}
-            textStyle={styles.deleteText}
-          />
+          {contactActions}
                 </ScrollView>
               </View>
               <View style={[styles.pagerPage, pagerWidth ? { width: pagerWidth } : null]}>
@@ -552,21 +588,14 @@ const ContactProfileScreen = () => {
               />
             )}
           </View>
-          <CustomButton
-            title="Delete Contact"
-            variant="text"
-            icon="trash-outline"
-            onPress={handleDeleteContact}
-            loading={isDeleting}
-            style={styles.deleteButton}
-            textStyle={styles.deleteText}
-          />
+          {contactActions}
                 </ScrollView>
               </View>
             </Animated.View>
           </View>
         </View>
       </View>
+      {reporting ? <ReportModal person={person} onClose={() => setReporting(false)} /> : null}
     </ScreenWrapper>
   );
 };
@@ -857,9 +886,11 @@ const createStyles = (theme) => StyleSheet.create({
     color: theme.colors.textLight,
     fontStyle: 'italic',
   },
-  deleteButton: {
-    alignSelf: 'center',
+  contactActions: {
+    alignItems: 'center',
     marginTop: spacing.xxl,
+  },
+  deleteButton: {
     paddingHorizontal: spacing.xxl,
   },
   deleteText: {

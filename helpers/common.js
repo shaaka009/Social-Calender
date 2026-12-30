@@ -26,6 +26,12 @@ export const parseDateLocal = (dateStr) => {
 /** Today's date as YYYY-MM-DD in the device's timezone (never UTC). */
 export const todayLocalISO = () => formatDateLocal(new Date());
 
+// Matches MINIMUM_AGE on the server.
+const MINIMUM_AGE = 18;
+
+export const isUnderage = (birthDate) =>
+  `${Number(birthDate.slice(0, 4)) + MINIMUM_AGE}${birthDate.slice(4)}` > todayLocalISO();
+
 /**
  * Whole calendar days from `dateStr` (YYYY-MM-DD) to today, local time.
  * Positive when the date is in the past. Returns null for missing/invalid input.

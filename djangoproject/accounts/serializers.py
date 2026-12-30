@@ -1,22 +1,32 @@
 import json
+import logging
+import os
 from datetime import datetime, timedelta
 
 from django.contrib.auth.models import User
+from django.core.files.base import ContentFile
 from django.db import IntegrityError
 from django.db.models import Q
 from django.utils.datastructures import MultiValueDict
 from rest_framework import serializers
 from .models import (
+    Block,
     Person,
     Account,
     Connection,
     Interaction,
+    Report,
     Event,
     Notification,
     Tag,
+    are_mutually_connected,
+    blocked_person_ids,
 )
-from .dates import UTC, today_for_request
+from .content_filter import BLOCKED_MESSAGE, has_blocked_terms
+from .dates import UNDERAGE_MESSAGE, UTC, is_underage, today_for_request
 from .image_utils import validate_image_upload
+
+logger = logging.getLogger(__name__)
 
 
 # -------------------------------------------------------------------
@@ -367,7 +377,9 @@ class ConnectionSerializer(serializers.ModelSerializer):
                     {"target_person_id": "You cannot connect to yourself."}
                 )
 
-            if not target.is_app_user and getattr(target, "owner_id", None) != requester.id:
+            if target.id in blocked_person_ids(requester.id) or (
+                not target.is_app_user and getattr(target, "owner_id", None) != requester.id
+            ):
                 raise serializers.ValidationError(
                     {'target_person_id': 'You cannot connect to this contact.'}
                 )
@@ -578,11 +590,22 @@ class InteractionSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError("Interaction date cannot be in the future.")
         return value
 
+    def _check_shared_notes(self, notes):
+        if has_blocked_terms(notes):
+            raise serializers.ValidationError({"notes": [BLOCKED_MESSAGE]})
+
+    def _check_can_share(self, actor_id, target_id):
+        if not are_mutually_connected(actor_id, target_id) or target_id in blocked_person_ids(actor_id):
+            raise serializers.ValidationError("You can only share interactions with a connected contact.")
+
     def validate(self, attrs):
         # Actor and target are fixed once an interaction exists.
         if self.instance is not None:
             attrs.pop("actor_person_id", None)
             attrs.pop("target_person_id", None)
+            if attrs.get("shared", self.instance.shared):
+                self._check_can_share(self.instance.actor_id, self.instance.target_id)
+                self._check_shared_notes(attrs.get("notes", self.instance.notes))
             return attrs
 
         if "target_person_id" not in attrs:
@@ -604,6 +627,9 @@ class InteractionSerializer(serializers.ModelSerializer):
         ).exists()
         if not has_connection:
             raise serializers.ValidationError("You need an accepted connection before logging an interaction.")
+        if attrs.get("shared"):
+            self._check_can_share(actor_person.id, target_id)
+            self._check_shared_notes(attrs.get("notes", ""))
         return attrs
 
     def create(self, validated_data):
@@ -898,6 +924,11 @@ class UserProfileSerializer(serializers.Serializer):
     organization = serializers.CharField(required=False, allow_blank=True)
     location = serializers.CharField(required=False, allow_blank=True)
 
+    def validate_birthday(self, value):
+        if value and is_underage(value):
+            raise serializers.ValidationError(UNDERAGE_MESSAGE)
+        return value
+
     def validate_location(self, value):
         from .cities import normalize_location
 
@@ -912,6 +943,16 @@ class UserProfileSerializer(serializers.Serializer):
             return normalize_location(value)
         except ValueError as exc:
             raise serializers.ValidationError(str(exc)) from exc
+
+    def validate(self, attrs):
+        # The app resends unchanged names on every save, so only check edits.
+        for field in ("first_name", "last_name"):
+            value = attrs.get(field)
+            current = getattr(self.instance, field, None)
+            if value != current and has_blocked_terms(value, name=True):
+                raise serializers.ValidationError({field: [BLOCKED_MESSAGE]})
+        return attrs
+
     extra_contacts = serializers.ListField(child=serializers.DictField(), required=False)
     profile_picture = serializers.ImageField(
         required=False, allow_null=True, validators=[validate_image_upload]
@@ -982,3 +1023,101 @@ class UserProfileSerializer(serializers.Serializer):
             person.save()
         
         return person
+
+# -------------------------------------------------------------------
+# Blocking and reporting
+# -------------------------------------------------------------------
+def _other_app_user_field():
+    return serializers.PrimaryKeyRelatedField(
+        queryset=Person.objects.filter(account__isnull=False), write_only=True
+    )
+
+
+class BlockSerializer(serializers.ModelSerializer):
+    person_id = _other_app_user_field()
+    person = serializers.SerializerMethodField()
+
+    def get_person(self, obj):
+        return {
+            "id": obj.blocked.id,
+            "first_name": obj.blocked.first_name,
+            "last_name": obj.blocked.last_name,
+        }
+
+    def validate_person_id(self, person):
+        if person == get_requester_person(self.context):
+            raise serializers.ValidationError("You cannot block yourself.")
+        return person
+
+    class Meta:
+        model = Block
+        fields = ("id", "person_id", "person", "created_at")
+        read_only_fields = ("id", "created_at")
+
+
+class ReportSerializer(serializers.ModelSerializer):
+    person_id = _other_app_user_field()
+    interaction_id = serializers.IntegerField(write_only=True, required=False)
+
+    def validate_person_id(self, person):
+        if person == get_requester_person(self.context):
+            raise serializers.ValidationError("You cannot report yourself.")
+        return person
+
+    def validate(self, attrs):
+        interaction_id = attrs.get("interaction_id")
+        if interaction_id is None:
+            return attrs
+        reporter = get_requester_person(self.context)
+        reported = attrs["person_id"]
+        # Either side can edit a shared interaction, so either side can report it.
+        attrs["interaction"] = Interaction.objects.filter(
+            Q(actor=reporter, target=reported) | Q(actor=reported, target=reporter),
+            pk=interaction_id,
+            shared=True,
+        ).first()
+        if attrs["interaction"] is None:
+            raise serializers.ValidationError({"interaction_id": "Interaction not found."})
+        return attrs
+
+    def create(self, validated_data):
+        reporter = get_requester_person(self.context)
+        reported = validated_data["person_id"]
+        profile = PersonSerializer(reported, context=self.context).data
+        content = {
+            "reporter_email": reporter.account.user.email,
+            "reported_email": reported.account.user.email,
+            "profile": {
+                key: str(value) if key == "birthday" and value else value
+                for key, value in profile.items()
+                if key not in ("profile_picture_url", "is_app_user")
+            },
+        }
+        interaction = validated_data.get("interaction")
+        if interaction:
+            content["interaction"] = {
+                "id": interaction.id,
+                "logged_by": interaction.actor_id,
+                "date": interaction.date.isoformat(),
+                "type": interaction.type,
+                "notes": interaction.notes,
+            }
+        report = Report(
+            reporter=reporter,
+            reported=reported,
+            reason=validated_data["reason"],
+            content=content,
+        )
+        if reported.profile_picture:
+            try:
+                with reported.profile_picture.open("rb") as photo:
+                    report.photo.save(os.path.basename(photo.name), ContentFile(photo.read()), save=False)
+            except Exception:
+                logger.warning("Failed to copy photo for a report on person_id=%s", reported.id, exc_info=True)
+        report.save()
+        return report
+
+    class Meta:
+        model = Report
+        fields = ("id", "person_id", "interaction_id", "reason")
+        read_only_fields = ("id",)

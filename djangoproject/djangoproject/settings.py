@@ -337,6 +337,7 @@ REST_FRAMEWORK = {
         'user': '300/min',
         'search': '30/min',
         'match': '10/hour',
+        'report': '10/hour',
         # Per client IP (or per user when authenticated).
         'auth_signin': '10/min',
         'auth_email': '5/min',
@@ -438,6 +439,10 @@ else:
     EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
 
 DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "Social Calendar <hello@join-social.com>")
+SUPPORT_EMAIL = "support@join-social.com"
+
+# "Last updated" date of website/terms/index.html. Change both together.
+TERMS_VERSION = "2026-12-27"
 
 # ---------------------------------------------------------------------------
 # Logging

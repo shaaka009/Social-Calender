@@ -42,6 +42,8 @@ from datetime import timedelta
 from rest_framework.views import APIView
 from rest_framework import viewsets, mixins
 from .serializers import (
+    BlockSerializer,
+    ReportSerializer,
     DashboardSerializer,
     ConnectionSerializer,
     UserSearchSerializer,
@@ -50,7 +52,7 @@ from .serializers import (
     UserProfileSerializer,
     TagSerializer,
 )
-from .models import Connection, Interaction, Person, Account, Event, Tag, Notification, recompute_last_contact_date
+from .models import Block, blocked_person_ids, disconnect_people, Connection, Interaction, Person, Account, Event, Tag, Notification, recompute_last_contact_date
 from .birthday_events import build_virtual_birthday_events
 from .dates import today_for_person, today_for_request
 
@@ -259,6 +261,8 @@ def signup(request):
                 person=person,
                 verification_code=verification_code,
                 verification_code_expires_at=verification_expiry,
+                terms_version=settings.TERMS_VERSION,
+                terms_accepted_at=timezone.now(),
             )
             _send_verification_email(user, verification_code)
     except IntegrityError:
@@ -316,6 +320,14 @@ def signin(request):
             user_obj = None
         if user_obj is not None:
             if user_obj.check_password(password) and not user_obj.is_active:
+                if Account.objects.filter(user=user_obj, suspended=True).exists():
+                    return Response(
+                        {
+                            "success": False,
+                            "message": "This account is suspended. Contact support@join-social.com for help.",
+                        },
+                        status=403,
+                    )
                 return Response(
                     {
                         "success": False,
@@ -390,6 +402,9 @@ def verify_email(request):
     except Account.DoesNotExist:
         return Response({"success": False, "message": "Unable to verify account."}, status=400)
 
+    if account.suspended:
+        return Response({"success": False, "message": "Invalid verification code."}, status=400)
+
     if not account.verification_code:
         if account.verification_code_attempts >= MAX_CODE_ATTEMPTS:
             return Response({"success": False, "message": CODE_LOCKED_MESSAGE}, status=400)
@@ -431,7 +446,7 @@ def resend_verification_email(request):
 
     try:
         user = get_user_model().objects.get(email__iexact=email)
-        if not user.is_active:
+        if not user.is_active and not user.account.suspended:
             account = user.account
             verification_code = _generate_verification_code()
             account.verification_code = verification_code
@@ -792,6 +807,9 @@ class UserSearchViewSet(viewsets.ReadOnlyModelViewSet):
             is_active=True,
             account__isnull=False,
         ).exclude(id=self.request.user.id)
+        queryset = queryset.exclude(
+            account__person_id__in=blocked_person_ids(get_or_create_person_for_user(self.request.user).id)
+        )
 
         if '@' in query:
             queryset = queryset.filter(account__person__contact_email__iexact=query)
@@ -859,6 +877,7 @@ class UserMatchAPIView(APIView):
         users = (
             User.objects.filter(is_active=True, account__isnull=False)
             .exclude(id=request.user.id)
+            .exclude(account__person_id__in=blocked_person_ids(get_or_create_person_for_user(request.user).id))
             .annotate(contact_email_lower=Lower("account__person__contact_email"))
             .filter(contact_email_lower__in=emails)
             .select_related("account__person")
@@ -978,18 +997,7 @@ class ConnectionViewSet(viewsets.ModelViewSet):
         pair = (user_person.id, connection.target_id)
 
         with transaction.atomic():
-            Interaction.objects.filter(
-                actor=connection.owner, target=connection.target
-            ).update(shared=False)
-            Interaction.objects.filter(
-                actor=connection.target, target=connection.owner
-            ).update(shared=False)
-
-            Connection.objects.filter(
-                owner=connection.target, target=connection.owner
-            ).delete()
-
-            connection.delete()
+            disconnect_people(*pair)
 
             if delete_manual_person:
                 target_person.delete()
@@ -997,6 +1005,48 @@ class ConnectionViewSet(viewsets.ModelViewSet):
                 recompute_last_contact_date(pair[0], pair[1])
 
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class BlockViewSet(mixins.ListModelMixin,
+                   mixins.CreateModelMixin,
+                   mixins.DestroyModelMixin,
+                   viewsets.GenericViewSet):
+    """List, add, and remove the people the current user has blocked."""
+    serializer_class = BlockSerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        person = get_or_create_person_for_user(self.request.user)
+        return Block.objects.filter(blocker=person).select_related("blocked")
+
+    def perform_create(self, serializer):
+        blocker = get_or_create_person_for_user(self.request.user)
+        blocked = serializer.validated_data["person_id"]
+        with transaction.atomic():
+            serializer.instance, _ = Block.objects.get_or_create(blocker=blocker, blocked=blocked)
+            disconnect_people(blocker.id, blocked.id)
+
+
+class ReportAPIView(APIView):
+    """File a report about another user and tell support."""
+    permission_classes = [IsAuthenticated]
+    throttle_scope = "report"
+
+    def post(self, request):
+        get_or_create_person_for_user(request.user)
+        serializer = ReportSerializer(data=request.data, context={"request": request})
+        serializer.is_valid(raise_exception=True)
+        report = serializer.save()
+        message = (
+            f"Report #{report.id}: {report.get_reason_display()}\n"
+            f"Reported account: {report.content['reported_email']}\n\n"
+            "Review the saved content under Reports in the ops console or Django admin."
+        )
+        try:
+            send_mail(f"New report #{report.id}", message, settings.DEFAULT_FROM_EMAIL, [settings.SUPPORT_EMAIL])
+        except Exception:
+            logger.exception("Report email failed for report_id=%s", report.id)
+        return Response(serializer.data, status=status.HTTP_201_CREATED)
 
 
 class InteractionViewSet(viewsets.ModelViewSet):

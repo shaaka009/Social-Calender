@@ -277,6 +277,29 @@ class Account(models.Model):
         default="UTC",
         help_text="IANA name from the device. Used to decide which calendar day is today.",
     )
+    suspended = models.BooleanField(
+        default=False,
+        help_text="Deactivates the user and stops email verification from reactivating them.",
+    )
+    terms_version = models.CharField(max_length=20, blank=True, default="")
+    terms_accepted_at = models.DateTimeField(null=True, blank=True)
+
+    def save(self, *args, **kwargs):
+        fields = kwargs.get("update_fields")
+        if fields is not None and "suspended" not in fields:
+            return super().save(*args, **kwargs)
+        was_suspended = (
+            not self._state.adding
+            and Account.objects.filter(pk=self.pk, suspended=True).exists()
+        )
+        super().save(*args, **kwargs)
+        if self.suspended or was_suspended:
+            self.user.is_active = not self.suspended
+            User.objects.filter(pk=self.user_id).update(is_active=self.user.is_active)
+        if self.suspended:
+            from .views import _revoke_all_refresh_tokens
+
+            _revoke_all_refresh_tokens(self.user)
 
     def __str__(self):
         return str(self.user)
@@ -429,3 +452,78 @@ def recompute_last_contact_date(person_a_id, person_b_id):
 def _recompute_last_contact_after_interaction_delete(sender, instance, **kwargs):
     # Ids only: during a Person cascade the related rows may already be gone.
     recompute_last_contact_date(instance.actor_id, instance.target_id)
+
+
+def are_mutually_connected(person_a_id, person_b_id):
+    return Connection.objects.filter(
+        models.Q(owner_id=person_a_id, target_id=person_b_id)
+        | models.Q(owner_id=person_b_id, target_id=person_a_id),
+        status=Connection.ACCEPTED,
+    ).count() == 2
+
+
+def disconnect_people(person_a_id, person_b_id):
+    """Unshare the pair's interactions and remove the connection both ways."""
+    pair = models.Q(actor_id=person_a_id, target_id=person_b_id) | models.Q(
+        actor_id=person_b_id, target_id=person_a_id
+    )
+    Interaction.objects.filter(pair).update(shared=False)
+    Connection.objects.filter(
+        models.Q(owner_id=person_a_id, target_id=person_b_id)
+        | models.Q(owner_id=person_b_id, target_id=person_a_id)
+    ).delete()
+
+
+class Block(models.Model):
+    blocker = models.ForeignKey(Person, on_delete=models.CASCADE, related_name="blocks_made")
+    blocked = models.ForeignKey(Person, on_delete=models.CASCADE, related_name="blocks_received")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = ("blocker", "blocked")
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.blocker} blocked {self.blocked}"
+
+
+def blocked_person_ids(person_id):
+    """Ids of everyone this person blocked or was blocked by."""
+    rows = Block.objects.filter(
+        models.Q(blocker_id=person_id) | models.Q(blocked_id=person_id)
+    ).values_list("blocker_id", "blocked_id")
+    return {blocked if blocker == person_id else blocker for blocker, blocked in rows}
+
+
+class Report(models.Model):
+    REASON_CHOICES = [
+        ("harassment", "Harassment or bullying"),
+        ("inappropriate", "Inappropriate content"),
+        ("impersonation", "Impersonation"),
+        ("spam", "Spam or scam"),
+        ("other", "Something else"),
+    ]
+
+    # SET_NULL keeps the evidence in `content` after either account is deleted.
+    reporter = models.ForeignKey(
+        Person, null=True, blank=True, on_delete=models.SET_NULL, related_name="reports_made"
+    )
+    reported = models.ForeignKey(
+        Person, null=True, blank=True, on_delete=models.SET_NULL, related_name="reports_received"
+    )
+    reason = models.CharField(max_length=20, choices=REASON_CHOICES)
+    content = models.JSONField(default=dict, blank=True, help_text="Copy of what was reported.")
+    photo = models.ImageField(upload_to="report_photos/", null=True, blank=True)
+    resolved = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"Report {self.pk}: {self.get_reason_display()}"
+
+
+@receiver(pre_delete, sender=Report)
+def _delete_report_photo_from_storage(sender, instance, **kwargs):
+    _safe_delete_storage_file(instance.photo)

@@ -3,6 +3,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useRef, useState, useMemo } from 'react';
 import { ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import Toast from 'react-native-root-toast';
+import ReportModal from '../../../components/contacts/ReportModal';
 import CustomButton from '../../../components/CustomButton';
 import CustomInput from '../../../components/CustomInput';
 import MonthDayYearPicker from '../../../components/MonthDayYearPicker';
@@ -78,6 +79,7 @@ const LogInteractionScreen = () => {
   const deleteInteraction = useDeleteInteraction();
   const { isSubmitting, run } = useSubmitGuard();
   const goOnce = useOneShot();
+  const [reporting, setReporting] = useState(false);
 
   const [formData, setFormData] = useState(() => ({
     date: todayLocalISO(),
@@ -281,8 +283,20 @@ const LogInteractionScreen = () => {
               disabled={isSubmitting && !isDeleting}
             />
           ) : null}
+          {interaction?.shared && person.is_app_user ? (
+            <CustomButton
+              title="Report Interaction"
+              variant="text"
+              icon="flag-outline"
+              onPress={() => setReporting(true)}
+              disabled={isSubmitting}
+            />
+          ) : null}
         </View>
       </ScrollView>
+      {reporting && interaction ? (
+        <ReportModal person={person} interactionId={interaction.id} onClose={() => setReporting(false)} />
+      ) : null}
     </ScreenWrapper>
   );
 };

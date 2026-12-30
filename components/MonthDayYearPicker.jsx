@@ -48,6 +48,7 @@ export default function MonthDayYearPicker({
   showYear = true,
   allowClear = false,
   maxYear = new Date().getFullYear(),
+  clearWhenIncomplete = false,
 }) {
   const theme = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
@@ -77,13 +78,17 @@ export default function MonthDayYearPicker({
   };
 
   // Emit when month + day (+ year, unless optional/hidden) form a valid date.
+  const skip = () => {
+    if (clearWhenIncomplete && lastEmitted.current) emit(null);
+  };
+
   const tryEmit = (m, dStr, yStr) => {
-    if (m === null || !dStr) return;
+    if (m === null || !dStr) return skip();
     const day = Number(dStr);
     const hasYear = yStr.length === 4;
-    if (showYear && !hasYear && !yearOptional) return;
+    if (showYear && !hasYear && !yearOptional) return skip();
     const year = hasYear ? Number(yStr) : null;
-    if (day < 1 || day > daysInMonth(m, year)) return;
+    if (day < 1 || day > daysInMonth(m, year)) return skip();
     emit(`${year ? year : '0000'}-${pad(m + 1)}-${pad(day)}`);
   };
 
@@ -112,6 +117,8 @@ export default function MonthDayYearPicker({
     setYearStr(cleaned);
     if (cleaned.length === 4 || (yearOptional && cleaned.length === 0)) {
       tryEmit(month, dayStr, cleaned);
+    } else {
+      skip();
     }
   };
 
