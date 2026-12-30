@@ -98,8 +98,9 @@ app/
 │   ├── step1.jsx … step3.jsx   # Profile completion steps
 │   └── _layout.jsx
 ├── (tabs)/
-│   ├── _layout.jsx             # Bottom tabs: Contacts · Home · Events · Profile
+│   ├── _layout.jsx             # Bottom tabs: Map · Contacts · Home · Events · Profile
 │   ├── index.jsx               # Hidden tab redirect helper (href: null)
+│   ├── map.jsx                 # Contacts map, hidden where maps can't render
 │   ├── contacts.jsx
 │   ├── home.jsx
 │   ├── events.jsx
@@ -126,7 +127,7 @@ app/
 └── reset-password/[uid]/[token].jsx   # In-app password reset deep link
 ```
 
-**Tab bar:** Contacts, Home, Events, Profile (`app/(tabs)/_layout.jsx`). The `(tabs)/index` screen is not shown in the tab bar (`href: null`).
+**Tab bar:** Map, Contacts, Home, Events, Profile (`app/(tabs)/_layout.jsx`). The `(tabs)/index` screen is not shown in the tab bar (`href: null`).
 
 ### 3.3 Auth & route protection
 

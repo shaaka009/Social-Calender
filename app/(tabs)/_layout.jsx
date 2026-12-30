@@ -1,12 +1,15 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Tabs } from "expo-router";
 import { spacing, useTheme } from '../../constants/theme';
+import { canShowMap } from '../../helpers/maps';
+
+// Entering (tabs) without a path, as resetToHome does, opens Home.
+export const unstable_settings = { anchor: "home" };
 
 export default function TabsLayout() {
   const theme = useTheme();
   return (
     <Tabs
-      initialRouteName="home"
       screenOptions={{
         headerShown: false,
         tabBarStyle: {
@@ -26,6 +29,16 @@ export default function TabsLayout() {
         name="index"
         options={{
           href: null,
+        }}
+      />
+      <Tabs.Screen
+        name="map"
+        options={{
+          title: "Map",
+          ...(!canShowMap && { href: null }),
+          tabBarIcon: ({ color, size, focused }) => (
+            <Ionicons name={focused ? "map" : "map-outline"} size={size} color={color} />
+          ),
         }}
       />
       <Tabs.Screen
