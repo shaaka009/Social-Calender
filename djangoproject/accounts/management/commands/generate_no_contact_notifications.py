@@ -37,11 +37,10 @@ def refresh_notifications_for_user(user):
     connections = Connection.objects.filter(
         owner=person,
         status=Connection.ACCEPTED,
-        last_contact_date__isnull=False,
     ).select_related("target")
 
     for conn in connections:
-        days_since = (today - conn.last_contact_date).days
+        days_since = (today - conn.contact_since).days
         threshold = conn.no_contact_threshold
         existing = Notification.objects.filter(
             user=user, type=Notification.NO_CONTACT, person=conn.target
@@ -61,7 +60,7 @@ def refresh_notifications_for_user(user):
                     f"You haven't talked to {conn.target.first_name or 'them'} in {days_since} "
                     f"{'day' if days_since == 1 else 'days'} – reach out!"
                 ),
-                date=conn.last_contact_date,
+                date=conn.contact_since,
             )
             created += 1
         elif count > 1:

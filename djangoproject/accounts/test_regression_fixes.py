@@ -6,9 +6,11 @@ from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.test import SimpleTestCase, override_settings
 from django.urls import reverse
+from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APITestCase
 
+from .management.commands.generate_no_contact_notifications import refresh_notifications_for_user
 from .models import Connection, Event, Interaction, Notification, Person, Tag
 from .dates import today_for_person
 from .test_main import create_user_with_person
@@ -193,6 +195,25 @@ class NoContactReminderRegressionTests(APITestCase):
                 user=user, type=Notification.NO_CONTACT, person=contact
             ).exists()
         )
+
+    def test_counts_from_creation_when_nothing_is_logged(self):
+        user, person = create_user_with_person("owner@example.com")
+        contact = Person.objects.create(owner=person, first_name="Sam")
+        connection = Connection.objects.create(
+            owner=person, target=contact, status=Connection.ACCEPTED, no_contact_threshold=30
+        )
+        refresh_notifications_for_user(user)
+        self.assertFalse(user.notifications.exists())
+
+        Connection.objects.filter(pk=connection.pk).update(created_at=timezone.now() - timedelta(days=40))
+        refresh_notifications_for_user(user)
+        reminder = user.notifications.get()
+
+        self.client.force_authenticate(user)
+        self.client.patch(reverse("connection-detail", args=[connection.id]), {"notes": "Hi", "no_contact_threshold": 30}, format="json")
+        self.assertEqual(user.notifications.get(), reminder)
+        [shown] = self.client.get(reverse("dashboard")).data["notifications"]
+        self.assertEqual(shown["daysSince"], 40)
 
 
 class ManualContactDeleteRegressionTests(APITestCase):

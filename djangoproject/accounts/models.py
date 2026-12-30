@@ -420,6 +420,11 @@ class Connection(models.Model):
         return f"{self.owner} ➜ {self.target} ({self.status})"
 
     @property
+    def contact_since(self):
+        """Day the no-contact count starts: the last interaction, else when the contact was added."""
+        return self.last_contact_date or self.created_at.date()
+
+    @property
     def is_mutual(self):
         """Both sides marked as accepted."""
         return (

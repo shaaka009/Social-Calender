@@ -935,8 +935,7 @@ class ConnectionViewSet(viewsets.ModelViewSet):
         threshold = connection.no_contact_threshold
         still_due = (
             threshold is not None
-            and connection.last_contact_date is not None
-            and (today_for_person(user_person) - connection.last_contact_date).days >= threshold
+            and (today_for_person(user_person) - connection.contact_since).days >= threshold
         )
         if not still_due:
             Notification.objects.filter(
