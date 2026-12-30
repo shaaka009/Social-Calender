@@ -1,6 +1,6 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
-from .models import Account, Report, Event, Notification, Person, Connection, Interaction, User, delete_user_account
+from .models import Account, Report, Event, EventInvite, Notification, Person, Connection, Interaction, User, delete_user_account
 
 
 class DeletesWholeAccount:
@@ -30,6 +30,7 @@ admin.site.unregister(User)
 admin.site.register(User, AccountUserAdmin)
 
 admin.site.register(Event)
+admin.site.register(EventInvite)
 admin.site.register(Notification)
 admin.site.register(Person, PersonAdmin)
 admin.site.register(Connection)

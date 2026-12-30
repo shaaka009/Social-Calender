@@ -17,6 +17,7 @@ from .models import (
     Interaction,
     Report,
     Event,
+    EventInvite,
     Notification,
     Tag,
     are_mutually_connected,
@@ -681,6 +682,38 @@ class InteractionSerializer(serializers.ModelSerializer):
 # -------------------------------------------------------------------
 # Dashboard bits (existing)
 # -------------------------------------------------------------------
+class EventInviteSerializer(serializers.ModelSerializer):
+    person_id = serializers.IntegerField(source="invitee_id")
+
+    class Meta:
+        model = EventInvite
+        fields = ("person_id", "status")
+
+
+class GuestEventSerializer(serializers.ModelSerializer):
+    """What an invited guest sees. Never add the owner's notes, people, or tags."""
+
+    display_title = serializers.CharField(source="title", read_only=True)
+    host = serializers.SerializerMethodField()
+    invite_status = serializers.SerializerMethodField()
+
+    def get_host(self, obj):
+        host = obj.user.account.person
+        return {"id": host.id, "first_name": host.first_name, "last_name": host.last_name}
+
+    def get_invite_status(self, obj):
+        guest = get_requester_person(self.context)
+        return next(invite.status for invite in obj.invites.all() if invite.invitee_id == guest.id)
+
+    def to_representation(self, instance):
+        # Same keys as the owner's shape so event cards and the calendar render it.
+        return {**super().to_representation(instance), "notes": "", "people": [], "tags": []}
+
+    class Meta:
+        model = Event
+        fields = ("id", "start_date", "end_date", "type", "title", "display_title", "guest_note", "host", "invite_status")
+
+
 class EventSerializer(serializers.ModelSerializer):
     people = PersonSerializer(many=True, read_only=True)
     people_ids = serializers.ListField(
@@ -700,6 +733,18 @@ class EventSerializer(serializers.ModelSerializer):
     start_date = serializers.DateField()
     end_date = serializers.DateField(allow_null=True, required=False)
     display_title = serializers.CharField(source="title", read_only=True)
+    invites = EventInviteSerializer(many=True, read_only=True)
+
+    def to_representation(self, instance):
+        # Lists mix owned and invited events, so the guest shape is chosen here for every caller.
+        if instance.user_id != self.context["request"].user.id:
+            return GuestEventSerializer(instance, context=self.context).data
+        return super().to_representation(instance)
+
+    def validate_guest_note(self, value):
+        if has_blocked_terms(value):
+            raise serializers.ValidationError(BLOCKED_MESSAGE)
+        return value
 
     def _get_owner_person(self):
         request = self.context.get("request")
@@ -782,6 +827,8 @@ class EventSerializer(serializers.ModelSerializer):
             "title",
             "display_title",
             "notes",
+            "guest_note",
+            "invites",
             "people",  # nested read-only data
             "people_ids",
             "tags",
@@ -796,6 +843,8 @@ class EventSerializer(serializers.ModelSerializer):
         end = attrs.get("end_date", getattr(self.instance, "end_date", None) if self.instance else None)
         if end and start and end < start:
             raise serializers.ValidationError({"end_date": "End date cannot be before start_date"})
+        if self.instance and has_blocked_terms(attrs.get("title")) and self.instance.invites.exists():
+            raise serializers.ValidationError({"title": [BLOCKED_MESSAGE]})
         return super().validate(attrs)
 
 

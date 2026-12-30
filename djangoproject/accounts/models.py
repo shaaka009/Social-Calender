@@ -62,6 +62,8 @@ class Event(models.Model):
     type = models.CharField(max_length=32, choices=EVENT_TYPE_CHOICES, default=GENERAL)
     title = models.CharField(max_length=255)
     notes = models.TextField(blank=True)
+    # `notes`, `people`, and `tags` stay private to the owner. Guests see `guest_note`.
+    guest_note = models.TextField(blank=True)
     people = models.ManyToManyField(
         'Person',
         related_name='events_related',
@@ -96,6 +98,28 @@ class Event(models.Model):
         if self.end_date and self.end_date != self.start_date:
             return f"{self.title} ({self.start_date}–{self.end_date})"
         return f"{self.title} on {self.start_date}"
+
+
+class EventInvite(models.Model):
+    PENDING = "pending"
+    ACCEPTED = "accepted"
+    DECLINED = "declined"
+
+    STATUS_CHOICES = [
+        (PENDING, "Pending"),
+        (ACCEPTED, "Accepted"),
+        (DECLINED, "Declined"),
+    ]
+
+    event = models.ForeignKey(Event, on_delete=models.CASCADE, related_name="invites")
+    invitee = models.ForeignKey('Person', on_delete=models.CASCADE, related_name="event_invites")
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default=PENDING)
+
+    class Meta:
+        unique_together = ("event", "invitee")
+
+    def __str__(self):
+        return f"{self.invitee} invited to {self.event} ({self.status})"
 
 
 class Notification(models.Model):
