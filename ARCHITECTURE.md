@@ -233,7 +233,7 @@ auth.User ──1:1── Account ──1:1── Person (app user)
 | **Connection** | Directed relationship: `pending` / `accepted` / `declined`. Owner-scoped nickname, organization label, notes, tags, `last_contact_date`, `no_contact_threshold`. Unique `(owner, target)`. |
 | **Interaction** | Logged touchpoint (call, meeting, message, …). On save, updates `last_contact_date` on both connection directions when present. |
 | **ContactPhoto** | Photo in the gallery between an uploader and a contact, read in both directions. 20 per gallery, 500 per uploader. Deleted on disconnect or block. |
-| **Event** | User-owned calendar item with start/end dates, type enum, notes, M2M people & tags. |
+| **Event** | User-owned calendar item with start/end dates, type enum, notes, M2M people & tags. Disconnecting or blocking removes each person from the other's events. |
 | **Tag** | Owner-scoped name + hex color; attachable to connections and events. |
 | **Notification** | `UPCOMING_EVENT` or `NO_CONTACT`, optionally linked to event/person. |
 

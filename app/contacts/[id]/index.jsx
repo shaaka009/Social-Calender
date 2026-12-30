@@ -209,7 +209,7 @@ const ContactProfileScreen = () => {
         'Remove you from their contacts',
         'Delete the notes, nickname, tags, and reminders set on this contact',
         'Stop sharing interactions',
-        'Remove event invites between you',
+        "Remove each of you from the other's events, including past ones, and delete invites between you",
         'Delete all photos in your shared gallery for both of you',
       ]
       : [

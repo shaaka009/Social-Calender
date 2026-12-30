@@ -35,7 +35,7 @@ export const eventFormSnapshot = (form) => JSON.stringify({
 /**
  * Fields shared by the new/edit event screens. The screen owns `form` state and
  * submission; `extraPeople` keeps people already on the event selectable even if
- * they're no longer accepted connections.
+ * they aren't in the loaded contacts, such as the owner themself.
  */
 const EventForm = ({ form, setForm, extraPeople }) => {
   const theme = useTheme();

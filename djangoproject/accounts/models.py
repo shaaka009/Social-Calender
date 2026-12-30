@@ -590,7 +590,7 @@ def _delete_contact_photo_from_storage(sender, instance, **kwargs):
 
 
 def disconnect_people(person_a_id, person_b_id):
-    """Unshare the pair's interactions, drop their invites and photos, and remove the connection both ways."""
+    """Unshare the pair's interactions, drop their invites, photos, and places on each other's events, and remove the connection both ways."""
     pair = models.Q(actor_id=person_a_id, target_id=person_b_id) | models.Q(
         actor_id=person_b_id, target_id=person_a_id
     )
@@ -606,6 +606,10 @@ def disconnect_people(person_a_id, person_b_id):
     EventInvite.objects.filter(
         models.Q(event__user__account__person_id=person_a_id, invitee_id=person_b_id)
         | models.Q(event__user__account__person_id=person_b_id, invitee_id=person_a_id)
+    ).delete()
+    Event.people.through.objects.filter(
+        models.Q(event__user__account__person_id=person_a_id, person_id=person_b_id)
+        | models.Q(event__user__account__person_id=person_b_id, person_id=person_a_id)
     ).delete()
 
 
