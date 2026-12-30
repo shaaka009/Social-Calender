@@ -28,13 +28,20 @@ Check `support@join-social.com` and the open reports at least once a day, weeken
 
 Look only at what you need. Don't browse private notes or galleries unrelated to the report.
 
+### Reported gallery photos
+
+A photo report has a `gallery_photo` entry in its content, with the photo's id, the uploader's person id, and the upload time in UTC. The photo on the report is a copy of the reported photo. Other reports carry the reported person's profile photo there instead.
+
+Reporting removes the photo from the gallery for both people at once, so there's nothing left to take down. The copy on the report is the only one. It can't be restored to the gallery, even when there's no violation. Photos aren't screened automatically.
+
 ### How to act
 
-- **Suspend:** use Suspend account on the report, or uncheck `is_active`. This signs the user out. Use the console or admin, since raw SQL skips suspension.
+- **Suspend:** use Suspend account on the report, or uncheck `is_active`. This signs the user out and hides their gallery photos from other people while keeping the files. Use the console or admin, since raw SQL skips suspension.
 - **Remove profile text:** clear the field in the ops console.
 - **Remove a profile photo:** clear it on the Person in Django admin.
 - **Remove a shared interaction note:** clear the interaction's `notes` field in Django admin or the console's Data tab. Deleting the row also erases the reporter's private note.
-- **Remove an event or gallery photo:** delete the row in Django admin or the console's Data tab.
+- **Remove an event:** delete the row in Django admin or the console's Data tab.
+- **Remove a gallery photo:** delete it under Contact photos in Django admin, or in the console's Data tab if the console uses Django to delete. Search by the uploader's email in admin to find their other photos. Deleting through Django also deletes the stored file. Raw SQL leaves the file behind.
 - **Under 18:** delete the account, unless it's needed as evidence.
 - **Appeals:** reread the report and reply. Lift the suspension if it was a mistake.
 
@@ -46,7 +53,7 @@ This covers sexual images of minors, including AI-generated ones, and grooming o
 2. **Suspend the account** right away. Don't delete it, don't warn the user, and don't tell them why.
 3. **Don't copy it.** No downloads, screenshots, forwards, or email attachments. If someone emailed it, don't forward it, and tell NCMEC how you received it.
 4. **Report to NCMEC's CyberTipline** at https://report.cybertip.org/, or through the provider reporting account if registered. Include the account email, name, signup date, upload and report times with time zone, and how it came to light. The app doesn't log IP addresses.
-5. **Remove it from view.** The evidence copy on the report stays in private storage. If there's no report copy, take the content out of other users' reach without destroying it.
+5. **Remove it from view.** A reported gallery photo is already out of the gallery, and its evidence copy stays on the report in private storage. If there's no report copy, suspend the uploader, which hides their gallery photos without destroying them.
 6. **Preserve for one year** from the NCMEC report: the content, the account details, and related records. Keep the account suspended for that period so it can't be deleted from the app.
 7. Log the NCMEC report number and the date the year ends. After that, delete the material and the account unless law enforcement or a lawyer says to keep it.
 
@@ -59,15 +66,15 @@ Follow the TAKE IT DOWN Act process (47 U.S.C. § 223a) for every request, inclu
 1. Note when the request arrived. The 48 hours start then.
 2. A complete request has a signature, enough information to find the image, a good-faith statement that it was shared without consent, and contact details. If something is missing, ask right away. Remove clearly abusive images anyway.
 3. If the person shown may be a minor, follow the child safety section instead.
-4. Delete the image and suspend the uploader.
-5. Check the uploader's other photos for identical copies and delete those too.
+4. Suspend the uploader and delete the image. A photo reported in the app is already gone from the gallery.
+5. Search Contact photos in Django admin for the uploader's email, check their profile photo too, and delete identical copies.
 6. Confirm removal to the requester and log the time.
 
 Treat an in-app report of an intimate image the same way, without waiting for an email.
 
 ## Retention
 
-- Delete resolved reports within one year. Reports store only their creation date, so once a month delete resolved reports older than 11 months in the ops console's Data tab or admin.
+- Delete resolved reports within one year. Reports store only their creation date, so once a month delete resolved reports older than 11 months in Django admin, or in the console's Data tab if it uses Django to delete. That also deletes their photo copies.
 - Keep a report longer only for a legal hold, an open investigation, or an ongoing safety issue, and note why.
 - Delete support email threads two years after they end.
 
@@ -75,6 +82,6 @@ Treat an in-app report of an intimate image the same way, without waiting for an
 
 - Confirm a test report reaches the support inbox.
 - Register with NCMEC as an electronic service provider (https://esp.ncmec.org/).
-- Decide with a lawyer whether shared photo galleries need automated screening, such as PhotoDNA or Thorn's Safer. Adding one means updating the privacy policy.
+- Galleries launch without automated screening. Ask a lawyer whether that holds, or whether to add a service such as PhotoDNA or Thorn's Safer. Adding one means updating the privacy policy.
 - Consider registering a DMCA agent with the US Copyright Office.
-- Make sure the ops console can show and remove reported gallery photos and event invitations once those ship.
+- Make sure the ops console shows `gallery_photo` details and the photo copy on reports, and can handle event invitations. Check that deleting a photo or report there goes through Django, so the stored file goes too.
