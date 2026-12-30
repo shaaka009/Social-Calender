@@ -157,3 +157,19 @@ class GalleryTests(GalleryTestCase):
         self.add(self.other, self.person)
         Account.objects.filter(user=self.other_user).update(suspended=True)
         self.assertEqual(self.listed(connection), [mine.id])
+
+
+class GalleryDisconnectTests(GalleryTestCase):
+    def test_disconnect_and_block_delete_the_pairs_photos(self):
+        kept = self.add(contact=Person.objects.create(owner=self.person))
+        removals = (
+            lambda c: self.client.delete(reverse("connection-detail", args=[c.id])),
+            lambda c: self.client.post(reverse("block-list"), {"person_id": self.other.id}, format="json"),
+        )
+        for remove in removals:
+            connection = self.connect()
+            self.add()
+            self.add(self.other, self.person)
+            self.assertLess(remove(connection).status_code, 300)
+            self.assertEqual(list(ContactPhoto.objects.all()), [kept])
+            self.assertEqual(len(self.stored_files()), 1)

@@ -589,7 +589,7 @@ def _delete_contact_photo_from_storage(sender, instance, **kwargs):
 
 
 def disconnect_people(person_a_id, person_b_id):
-    """Unshare the pair's interactions, drop their event invites, and remove the connection both ways."""
+    """Unshare the pair's interactions, drop their invites and photos, and remove the connection both ways."""
     pair = models.Q(actor_id=person_a_id, target_id=person_b_id) | models.Q(
         actor_id=person_b_id, target_id=person_a_id
     )
@@ -600,7 +600,8 @@ def disconnect_people(person_a_id, person_b_id):
         models.Q(owner_id=person_a_id, target_id=person_b_id)
         | models.Q(owner_id=person_b_id, target_id=person_a_id)
     ).delete()
-    # After the connections, so an invite that was mid-creation is caught too.
+    # After the connections, so an invite or photo that was mid-creation is caught too.
+    ContactPhoto.between(person_a_id, person_b_id).delete()
     EventInvite.objects.filter(
         models.Q(event__user__account__person_id=person_a_id, invitee_id=person_b_id)
         | models.Q(event__user__account__person_id=person_b_id, invitee_id=person_a_id)
