@@ -443,7 +443,7 @@ DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "Social Calendar <hell
 SUPPORT_EMAIL = "support@join-social.com"
 
 # "Last updated" date of website/terms/index.html. Change both together.
-TERMS_VERSION = "2026-12-27"
+TERMS_VERSION = "2026-12-30"
 
 # ---------------------------------------------------------------------------
 # Logging
