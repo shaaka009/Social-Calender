@@ -127,7 +127,8 @@ const EditProfileScreen = () => {
       (form.profile_picture.startsWith("file://") ||
         form.profile_picture.startsWith("content://"));
 
-    delete payload.profile_picture;
+    // null clears the saved photo; leaving the key out keeps it.
+    if (form.profile_picture || !data?.profile_picture) delete payload.profile_picture;
 
     try {
       await updateMutation.mutateAsync(payload);
@@ -171,32 +172,44 @@ const EditProfileScreen = () => {
         keyboardDismissMode="interactive"
         automaticallyAdjustKeyboardInsets
       >
-        <Pressable
-          onPress={handleImagePick}
-          style={styles.imageContainer}
-          accessibilityRole="button"
-          accessibilityLabel="Change profile photo"
-        >
-          {form.profile_picture ? (
-            <Image
-              source={{ uri: form.profile_picture }}
-              style={styles.profileImage}
-              contentFit="cover"
-            />
-          ) : (
-            <View style={[styles.placeholderImage, { backgroundColor: avatarColors.bg }]}>
-              <Text
-                style={[styles.placeholderText, { color: avatarColors.fg }]}
-                maxFontSizeMultiplier={1.3}
-                adjustsFontSizeToFit
-                numberOfLines={1}
-              >
-                {initials}
-              </Text>
+        <View>
+          <Pressable
+            onPress={handleImagePick}
+            style={styles.imageContainer}
+            accessibilityRole="button"
+            accessibilityLabel="Change profile photo"
+          >
+            {form.profile_picture ? (
+              <Image
+                source={{ uri: form.profile_picture }}
+                style={styles.profileImage}
+                contentFit="cover"
+              />
+            ) : (
+              <View style={[styles.placeholderImage, { backgroundColor: avatarColors.bg }]}>
+                <Text
+                  style={[styles.placeholderText, { color: avatarColors.fg }]}
+                  maxFontSizeMultiplier={1.3}
+                  adjustsFontSizeToFit
+                  numberOfLines={1}
+                >
+                  {initials}
+                </Text>
             </View>
           )}
           <Text style={styles.changePhotoText}>Change Photo</Text>
         </Pressable>
+        {form.profile_picture ? (
+          <Pressable
+            onPress={() => handleChange("profile_picture", null)}
+            style={styles.removePhotoButton}
+            disabled={isSubmitting}
+            accessibilityRole="button"
+          >
+            <Text style={styles.removePhotoText}>Remove Photo</Text>
+          </Pressable>
+        ) : null}
+        </View>
 
         <Text style={styles.hint}>
           Anyone on Social Calendar can see your name and photo in search.
@@ -377,6 +390,17 @@ const createStyles = (theme) => StyleSheet.create({
     marginTop: spacing.sm,
     paddingVertical: spacing.xs,
     color: theme.colors.primaryDark,
+    fontSize: theme.fontSize.sm,
+    fontWeight: "600",
+  },
+  removePhotoButton: {
+    alignSelf: "center",
+    minHeight: theme.hitTarget,
+    justifyContent: "center",
+    paddingHorizontal: spacing.sm,
+  },
+  removePhotoText: {
+    color: theme.colors.dangerText,
     fontSize: theme.fontSize.sm,
     fontWeight: "600",
   },
