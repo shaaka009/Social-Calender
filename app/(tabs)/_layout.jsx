@@ -2,12 +2,14 @@ import { Ionicons } from '@expo/vector-icons';
 import { Tabs } from "expo-router";
 import { spacing, useTheme } from '../../constants/theme';
 import { canShowMap } from '../../helpers/maps';
+import { usePushNotifications } from '../../helpers/push';
 
 // Entering (tabs) without a path, as resetToHome does, opens Home.
 export const unstable_settings = { anchor: "home" };
 
 export default function TabsLayout() {
   const theme = useTheme();
+  usePushNotifications();
   return (
     <Tabs
       screenOptions={{
