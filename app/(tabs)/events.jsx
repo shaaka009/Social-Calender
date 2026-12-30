@@ -535,7 +535,12 @@ const Events = () => {
                   </View>
                 )}
               </View>
-              <HeaderTextButton title="Select" onPress={handleEnterSelectionMode} />
+              <IconButton
+                name="checkbox-outline"
+                size={26}
+                onPress={handleEnterSelectionMode}
+                accessibilityLabel="Select events"
+              />
             </>
           )}
         />
