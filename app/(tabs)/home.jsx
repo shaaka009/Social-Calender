@@ -28,7 +28,7 @@ const Home = () => {
       if (eventId) {
         router.push(`/events/${eventId}`);
       }
-    } else if (notification.type === 'NO_CONTACT') {
+    } else if (notification.type === 'NO_CONTACT' || notification.type === 'BIRTHDAY') {
       const connId = notification.connection_id;
       if (connId) {
         router.push(`/contacts/${connId}`);

@@ -136,11 +136,13 @@ class Notification(models.Model):
     UPCOMING_EVENT = "UPCOMING_EVENT"
     NO_CONTACT = "NO_CONTACT"
     EVENT_INVITE = "EVENT_INVITE"
+    BIRTHDAY = "BIRTHDAY"
 
     NOTIFICATION_TYPE_CHOICES = [
         (UPCOMING_EVENT, "Upcoming Event"),
         (NO_CONTACT, "No Contact"),
         (EVENT_INVITE, "Event Invite"),
+        (BIRTHDAY, "Birthday"),
     ]
 
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="notifications")
