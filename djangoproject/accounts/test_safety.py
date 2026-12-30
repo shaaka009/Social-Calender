@@ -163,3 +163,29 @@ class ReportTests(PairTestCase):
         self.assertEqual(self.report(interaction_id=private.id).status_code, status.HTTP_400_BAD_REQUEST)
         self.assertEqual(self.report().status_code, status.HTTP_201_CREATED)
         self.assertEqual(Report.objects.get().content["profile"]["phone"], "")
+
+
+class ContentFilterTests(PairTestCase):
+    def test_signup_and_profile_reject_abusive_names(self):
+        resp = self.client.post(reverse("signup"), {
+            "email": "new@example.com", "first_name": "Sh1t", "last_name": "User",
+            "password1": "Passw0rd!", "password2": "Passw0rd!",
+        }, format="json")
+        self.assertIn("first_name", resp.data["errors"])
+        resp = self.client.patch(reverse("user_profile"), {"last_name": "Faggot"}, format="json")
+        self.assertIn("last_name", resp.data)
+        resp = self.client.patch(reverse("user_profile"), {"last_name": "Scunthorpe"}, format="json")
+        self.assertEqual(resp.status_code, status.HTTP_200_OK)
+
+    def test_only_shared_notes_are_filtered(self):
+        self.connect()
+        body = {"target_person_id": self.bob.id, "date": timezone.localdate().isoformat(),
+                "type": "call", "notes": "Go kill  yourself"}
+        resp = self.client.post(reverse("interaction-list"), {**body, "shared": True}, format="json")
+        self.assertIn("notes", resp.data)
+        resp = self.client.post(reverse("interaction-list"), body, format="json")
+        self.assertEqual(resp.status_code, status.HTTP_201_CREATED)
+        resp = self.client.patch(
+            reverse("interaction-detail", args=[resp.data["id"]]), {"shared": True}, format="json"
+        )
+        self.assertIn("notes", resp.data)

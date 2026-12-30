@@ -2,6 +2,8 @@ from django import forms
 from django.contrib.auth.forms import UserCreationForm
 from django.contrib.auth.models import User
 
+from .content_filter import BLOCKED_MESSAGE, has_blocked_terms
+
 
 class UserRegistrationForm(UserCreationForm):
     email = forms.EmailField(required=True)
@@ -25,6 +27,10 @@ class UserRegistrationForm(UserCreationForm):
         # "Jo" + "L" is enough. "A" + "B" is not. Spaces and punctuation do not count.
         if first and last and sum(ch.isalpha() for ch in f"{first}{last}") < 3:
             self.add_error("last_name", "First and last name together need at least 3 letters.")
+        if has_blocked_terms(first, name=True):
+            self.add_error("first_name", BLOCKED_MESSAGE)
+        elif has_blocked_terms(f"{first or ''} {last or ''}", name=True):
+            self.add_error("last_name", BLOCKED_MESSAGE)
         return cleaned
 
     def save(self, commit=True):

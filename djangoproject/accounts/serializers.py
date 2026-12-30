@@ -22,6 +22,7 @@ from .models import (
     are_mutually_connected,
     blocked_person_ids,
 )
+from .content_filter import BLOCKED_MESSAGE, has_blocked_terms
 from .dates import UTC, today_for_request
 from .image_utils import validate_image_upload
 
@@ -589,6 +590,10 @@ class InteractionSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError("Interaction date cannot be in the future.")
         return value
 
+    def _check_shared_notes(self, notes):
+        if has_blocked_terms(notes):
+            raise serializers.ValidationError({"notes": [BLOCKED_MESSAGE]})
+
     def _check_can_share(self, actor_id, target_id):
         if not are_mutually_connected(actor_id, target_id) or target_id in blocked_person_ids(actor_id):
             raise serializers.ValidationError("You can only share interactions with a connected contact.")
@@ -600,6 +605,7 @@ class InteractionSerializer(serializers.ModelSerializer):
             attrs.pop("target_person_id", None)
             if attrs.get("shared", self.instance.shared):
                 self._check_can_share(self.instance.actor_id, self.instance.target_id)
+                self._check_shared_notes(attrs.get("notes", self.instance.notes))
             return attrs
 
         if "target_person_id" not in attrs:
@@ -623,6 +629,7 @@ class InteractionSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError("You need an accepted connection before logging an interaction.")
         if attrs.get("shared"):
             self._check_can_share(actor_person.id, target_id)
+            self._check_shared_notes(attrs.get("notes", ""))
         return attrs
 
     def create(self, validated_data):
@@ -931,6 +938,16 @@ class UserProfileSerializer(serializers.Serializer):
             return normalize_location(value)
         except ValueError as exc:
             raise serializers.ValidationError(str(exc)) from exc
+
+    def validate(self, attrs):
+        # The app resends unchanged names on every save, so only check edits.
+        for field in ("first_name", "last_name"):
+            value = attrs.get(field)
+            current = getattr(self.instance, field, None)
+            if value != current and has_blocked_terms(value, name=True):
+                raise serializers.ValidationError({field: [BLOCKED_MESSAGE]})
+        return attrs
+
     extra_contacts = serializers.ListField(child=serializers.DictField(), required=False)
     profile_picture = serializers.ImageField(
         required=False, allow_null=True, validators=[validate_image_upload]
