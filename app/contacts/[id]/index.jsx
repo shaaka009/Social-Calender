@@ -3,8 +3,9 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useMemo, useRef, useState } from 'react';
-import { Alert, Animated, Linking, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Animated, Linking, Modal, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Toast from 'react-native-root-toast';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import ContactGallery from '../../../components/contacts/ContactGallery';
 import ReportModal from '../../../components/contacts/ReportModal';
 import CustomButton from '../../../components/CustomButton';
@@ -74,6 +75,9 @@ const ContactProfileScreen = () => {
   const { isSubmitting: isDeleting, run } = useSubmitGuard();
   const { blockPerson, isBlocking } = useBlockPerson();
   const [reporting, setReporting] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const pendingMenuAction = useRef(null);
+  const insets = useSafeAreaInsets();
   const goOnce = useOneShot();
 
   const hasGallery = Boolean(contact) && (!person.is_app_user || Boolean(contact.is_mutual));
@@ -230,41 +234,25 @@ const ContactProfileScreen = () => {
     if (await blockPerson(person)) goOnce(() => router.dismissTo('/contacts'));
   };
 
-  const contactActions = (
-    <View style={styles.contactActions}>
-      {person.is_app_user ? (
-        <>
-          <CustomButton
-            title="Report"
-            variant="text"
-            icon="flag-outline"
-            onPress={() => setReporting(true)}
-            disabled={isDeleting || isBlocking}
-            textStyle={styles.deleteText}
-          />
-          <CustomButton
-            title="Block"
-            variant="text"
-            icon="ban-outline"
-            onPress={handleBlock}
-            loading={isBlocking}
-            disabled={isDeleting}
-            textStyle={styles.deleteText}
-          />
-        </>
-      ) : null}
-      <CustomButton
-        title="Delete Contact"
-        variant="text"
-        icon="trash-outline"
-        onPress={handleDeleteContact}
-        loading={isDeleting}
-        disabled={isBlocking}
-        style={styles.deleteButton}
-        textStyle={styles.deleteText}
-      />
-    </View>
-  );
+  const menuActions = [
+    ...(person.is_app_user ? [
+      { label: 'Report', icon: 'flag-outline', onPress: () => setReporting(true) },
+      { label: 'Block', icon: 'ban-outline', onPress: handleBlock },
+    ] : []),
+    { label: 'Delete Contact', icon: 'trash-outline', onPress: handleDeleteContact },
+  ];
+  const closeMenu = () => setMenuOpen(false);
+  const runMenuAction = () => {
+    const action = pendingMenuAction.current;
+    pendingMenuAction.current = null;
+    action?.();
+  };
+  const chooseMenuAction = (action) => {
+    pendingMenuAction.current = action;
+    closeMenu();
+    // iOS drops an alert or modal presented while this one is still closing.
+    if (Platform.OS !== 'ios') runMenuAction();
+  };
 
   const renderTab = (index, label) => {
     const selected = selectedIndex === index;
@@ -286,12 +274,21 @@ const ContactProfileScreen = () => {
       <ScreenHeader
         title="Contact"
         right={
-          <IconButton
-            name="pencil"
-            size={22}
-            onPress={() => router.push(`/contacts/${id}/edit`)}
-            accessibilityLabel="Edit contact"
-          />
+          <>
+            <IconButton
+              name="pencil"
+              size={22}
+              onPress={() => router.push(`/contacts/${id}/edit`)}
+              accessibilityLabel="Edit contact"
+            />
+            <IconButton
+              name="ellipsis-horizontal-circle-outline"
+              size={24}
+              onPress={() => setMenuOpen(true)}
+              disabled={isDeleting || isBlocking}
+              accessibilityLabel="More options"
+            />
+          </>
         }
       />
       <View style={styles.page}>
@@ -518,7 +515,6 @@ const ContactProfileScreen = () => {
               )}
             </View>
           </View>
-          {contactActions}
                 </ScrollView>
               </View>
               <View style={[styles.pagerPage, pagerWidth ? { width: pagerWidth } : null]}>
@@ -584,7 +580,6 @@ const ContactProfileScreen = () => {
               />
             )}
           </View>
-          {contactActions}
                 </ScrollView>
               </View>
               {hasGallery ? (
@@ -600,14 +595,38 @@ const ContactProfileScreen = () => {
                         canSwipe.current = !open;
                       }}
                     />
-                    {contactActions}
-                  </ScrollView>
+                            </ScrollView>
                 </View>
               ) : null}
             </Animated.View>
           </View>
         </View>
       </View>
+      <Modal visible={menuOpen} transparent animationType="fade" onRequestClose={closeMenu} onDismiss={runMenuAction}>
+        <View style={styles.page} accessibilityViewIsModal>
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            onPress={closeMenu}
+            accessibilityRole="button"
+            accessibilityLabel="Dismiss"
+          />
+          {/* Just below the 52pt header. */}
+          <View style={[styles.menu, { top: insets.top + 52 }]}>
+            {menuActions.map((action) => (
+              <Pressable
+                key={action.label}
+                style={({ pressed }) => [styles.menuOption, pressed && styles.pressed]}
+                onPress={() => chooseMenuAction(action.onPress)}
+                accessibilityRole="button"
+                accessibilityLabel={action.label}
+              >
+                <Ionicons name={action.icon} size={20} color={theme.colors.dangerText} />
+                <Text style={styles.menuOptionText}>{action.label}</Text>
+              </Pressable>
+            ))}
+          </View>
+        </View>
+      </Modal>
       {reporting ? <ReportModal person={person} onClose={() => setReporting(false)} /> : null}
     </ScreenWrapper>
   );
@@ -903,14 +922,26 @@ const createStyles = (theme) => StyleSheet.create({
     color: theme.colors.textLight,
     fontStyle: 'italic',
   },
-  contactActions: {
+  menu: {
+    position: 'absolute',
+    right: spacing.md,
+    minWidth: 200,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.xs,
+    backgroundColor: theme.colors.elevated,
+    borderRadius: theme.radius.md,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    ...theme.shadows.medium,
+  },
+  menuOption: {
+    flexDirection: 'row',
     alignItems: 'center',
-    marginTop: spacing.xxl,
+    gap: spacing.md,
+    minHeight: theme.hitTarget,
   },
-  deleteButton: {
-    paddingHorizontal: spacing.xxl,
-  },
-  deleteText: {
+  menuOptionText: {
+    ...theme.typography.body,
     color: theme.colors.dangerText,
   },
 });
