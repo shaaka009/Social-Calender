@@ -80,11 +80,6 @@ const Events = () => {
     enabled: selectedIndex === 1,
   });
   const eventsData = upcomingData;
-  const events = useMemo(() => {
-    const upcoming = Array.isArray(upcomingData) ? upcomingData : [];
-    const past = Array.isArray(pastData) ? pastData : [];
-    return [...upcoming, ...past];
-  }, [upcomingData, pastData]);
 
   /* --------------------------------------------------
    * Tag filtering (event types)
@@ -129,8 +124,10 @@ const Events = () => {
    * -------------------------------------------------- */
   const eventsByType = useMemo(() => {
     const today = parseDateLocal(todayIso);
-    const buildEventsForType = (typeIndex) => {
-      const timeFilteredEvents = events.filter(event => {
+    // Keep the two responses separate. Concatenating repeats an event when both include it.
+    const buildEventsForType = (source, typeIndex) => {
+      const list = Array.isArray(source) ? source : [];
+      const timeFilteredEvents = list.filter(event => {
         const eventEndDate = getEnd(event);
         return typeIndex === 0 ? eventEndDate >= today : eventEndDate < today;
       });
@@ -155,8 +152,8 @@ const Events = () => {
       });
     };
 
-    return [buildEventsForType(0), buildEventsForType(1)];
-  }, [events, selectedTags, todayIso]);
+    return [buildEventsForType(upcomingData, 0), buildEventsForType(pastData, 1)];
+  }, [upcomingData, pastData, selectedTags, todayIso]);
 
   const getEventId = useCallback((event) => (
     event?.id != null ? String(event.id) : null
@@ -511,7 +508,7 @@ const Events = () => {
       <EmptyState
         icon="calendar-outline"
         title="No upcoming events"
-        message={events.length === 0
+        message={(Array.isArray(upcomingData) ? upcomingData.length : 0) + (Array.isArray(pastData) ? pastData.length : 0) === 0
           ? 'Add your first event to start tracking important dates'
           : 'Add an event to see it here'}
         actionLabel="Add event"
