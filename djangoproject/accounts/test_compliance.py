@@ -122,6 +122,31 @@ class ImageHandlingTests(MediaTestCase):
         self.assertIn("profile_picture", resp.data)
         self.assertEqual(self.stored_files(), before)
 
+    def test_iphone_heic_upload_is_rejected_as_not_an_image(self):
+        # Tiny real HEIC. Pillow has no HEIF decoder, so ImageField uses this message.
+        heic = bytes.fromhex(
+            "000000246674797068656963000000006d6966314d6950726d6961664d694842"
+            "68656963000001866d657461000000000000002168646c720000000000000000"
+            "70696374000000000000000000000000000000002464696e660000001c647265"
+            "6600000000000000010000000c75726c20000000010000000e7069746d000000"
+            "0000010000002369696e6600000000000100000015696e666502000000000100"
+            "006876633100000000e669707270000000c56970636f00000013636f6c726e63"
+            "6c78000200020006800000000c636c6c6900cb00400000001469737065000000"
+            "0000000020000000200000000969726f74000000001070697869000000000308"
+            "08080000007168766343010370000000b000000000001ef000fcfdf8f800000b"
+            "03a00001001740010c01ffff037000000300b0000003000003001e7024a10001"
+            "0023420101037000000300b0000003000003001ea0142041c08308e21ee45954"
+            "dc08081802a2000100094401c06172c84453640000001969706d610000000000"
+            "0000010001068102030586840000001e696c6f63000000004400000100010000"
+            "0001000001ba0000003f000000016d646174000000000000004f0000003b2801"
+            "afa2fa46817cfffed9ebebff38efffedf7bd57ffd769ffff76fd9fde48f74cb2"
+            "67fa20f9c239edf0e7fdd20fbc8f422f615f82b70849b22b80"
+        )
+        image = SimpleUploadedFile("IMG_0001.heic", heic, "image/heic")
+        resp = self.client.patch(reverse("user_profile"), {"profile_picture": image}, format="multipart")
+        self.assertEqual(resp.status_code, 400)
+        self.assertIn("not an image", str(resp.data["profile_picture"]))
+
     def test_files_are_deleted_on_replace_clear_and_account_deletion(self):
         self.upload()
         [first] = self.stored_files()

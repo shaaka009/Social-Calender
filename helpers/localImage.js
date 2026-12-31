@@ -27,7 +27,8 @@ export async function pickSquareImage() {
       quality: 0.8,
     });
     if (result.canceled) return null;
-    return result.assets[0].uri;
+    // iPhone library photos stay HEIC; the server rejects those as not an image.
+    return resizeGalleryImage(result.assets[0].uri);
   } catch {
     Alert.alert('Error', 'Failed to pick image');
     return null;
