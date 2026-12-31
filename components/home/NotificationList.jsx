@@ -5,10 +5,12 @@ import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { spacing, useTheme } from '../../constants/theme';
 import { getPersonAvatarColors, getPersonInitials } from '../../helpers/avatar';
 import { formatDate } from '../../helpers/common';
+import { notificationHostName, sortHomeNotifications } from '../../helpers/homeNotifications';
 import EmptyState from '../EmptyState';
 import { formatListDateRange } from '../events/eventDates';
 
 const AVATAR_SIZE = 40;
+const EVENT_PHOTO_SIZE = 26;
 
 const formatTimeAgo = (dateString) => {
   if (!dateString) return '';
@@ -43,16 +45,16 @@ const peopleForNotification = (notification, events) => {
   const event = eventId == null ? null : events.find((item) => String(item.id) === String(eventId));
   const aboutEvent = notification.type === 'UPCOMING_EVENT' || notification.type === 'EVENT_INVITE';
   if (aboutEvent && event) {
-    if (Array.isArray(event.people) && event.people.length) return { people: event.people, hostId: null };
-    if (event.host?.id) return { people: [event.host, ...(event.guests || [])], hostId: event.host.id };
-    if (event.person?.id) return { people: [event.person], hostId: null };
+    if (Array.isArray(event.people) && event.people.length) return event.people;
+    if (event.host?.id) return [event.host, ...(event.guests || [])];
+    if (event.person?.id) return [event.person];
   }
   // An invite names the host even before that event is on the dashboard.
   if (notification.type === 'EVENT_INVITE' && notification.person?.id) {
-    return { people: [notification.person], hostId: notification.person.id };
+    return [notification.person];
   }
-  if (notification.person?.id) return { people: [notification.person], hostId: null };
-  return { people: [], hostId: null };
+  if (notification.person?.id) return [notification.person];
+  return [];
 };
 
 const PersonAvatar = ({ person, size, style }) => {
@@ -87,8 +89,10 @@ const NotificationCard = React.memo(({ notification, events, onPress }) => {
     }
   };
 
-  const { people, hostId } = peopleForNotification(notification, events);
+  const people = peopleForNotification(notification, events);
   const aboutEvent = notification.type === 'UPCOMING_EVENT' || notification.type === 'EVENT_INVITE';
+  const hostName = aboutEvent ? notificationHostName(notification, events) : null;
+  const fromHost = hostName ? ` - from ${hostName}` : '';
   const visiblePeople = people.slice(0, 3);
   const remainingPeopleCount = Math.max(0, people.length - 3);
 
@@ -108,17 +112,14 @@ const NotificationCard = React.memo(({ notification, events, onPress }) => {
     if (!aboutEvent || !visiblePeople.length) return null;
     return (
       <View style={styles.peopleRow}>
-        {visiblePeople.map((person, index) => {
-          const emphasize = hostId != null && person.id === hostId;
-          return (
-            <View
-              key={`${person.id}-${index}`}
-              style={[styles.personAvatarWrap, index > 0 && styles.personAvatarOverlap]}
-            >
-              <PersonAvatar person={person} size={emphasize ? 40 : 26} />
-            </View>
-          );
-        })}
+        {visiblePeople.map((person, index) => (
+          <View
+            key={`${person.id}-${index}`}
+            style={[styles.personAvatarWrap, index > 0 && styles.personAvatarOverlap]}
+          >
+            <PersonAvatar person={person} size={EVENT_PHOTO_SIZE} />
+          </View>
+        ))}
         {remainingPeopleCount > 0 ? (
           <View style={[styles.personAvatarWrap, styles.personAvatarOverlap]}>
             <View style={[styles.countBadge, styles.avatarPlaceholder]}>
@@ -146,13 +147,16 @@ const NotificationCard = React.memo(({ notification, events, onPress }) => {
       style={({ pressed }) => [styles.card, pressed && styles.pressed]}
       onPress={handlePress}
       accessibilityRole="button"
-      accessibilityLabel={[notification.message, details, timeAgo && timeAgo !== 'now' ? `${timeAgo} ago` : timeAgo]
+      accessibilityLabel={[`${notification.message}${fromHost}`, details, timeAgo && timeAgo !== 'now' ? `${timeAgo} ago` : timeAgo]
         .filter(Boolean)
         .join(', ')}
     >
       {renderLeading()}
       <View style={styles.content}>
-        <Text style={styles.message}>{notification.message}</Text>
+        <Text style={styles.message}>
+          {notification.message}
+          {fromHost ? <Text style={styles.fromHost}>{fromHost}</Text> : null}
+        </Text>
         {details ? <Text style={styles.details}>{details}</Text> : null}
       </View>
       {renderEventPhotos()}
@@ -165,6 +169,10 @@ NotificationCard.displayName = 'NotificationCard';
 const NotificationList = ({ notifications = [], events = [], onNotificationPress }) => {
   const theme = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
+  const sortedNotifications = useMemo(
+    () => sortHomeNotifications(notifications, events),
+    [notifications, events],
+  );
   const renderNotificationItem = React.useCallback(({ item }) => (
     <NotificationCard notification={item} events={events} onPress={onNotificationPress} />
   ), [events, onNotificationPress]);
@@ -174,9 +182,9 @@ const NotificationList = ({ notifications = [], events = [], onNotificationPress
   return (
     <View style={styles.container}>
       <Text style={styles.title} accessibilityRole="header">Notifications</Text>
-      {notifications.length ? (
+      {sortedNotifications.length ? (
         <FlatList
-          data={notifications}
+          data={sortedNotifications}
           keyExtractor={notificationKeyExtractor}
           renderItem={renderNotificationItem}
           scrollEnabled={false}
@@ -231,7 +239,7 @@ const createStyles = (theme) => StyleSheet.create({
     marginLeft: spacing.sm,
   },
   personAvatarWrap: {
-    borderRadius: 20,
+    borderRadius: EVENT_PHOTO_SIZE / 2,
     borderWidth: 1.5,
     borderColor: theme.colors.primaryLight,
   },
@@ -270,6 +278,10 @@ const createStyles = (theme) => StyleSheet.create({
   },
   details: {
     ...theme.typography.bodySmall,
+    color: theme.colors.textLight,
+  },
+  fromHost: {
+    fontWeight: '400',
     color: theme.colors.textLight,
   },
   timeAgo: {
