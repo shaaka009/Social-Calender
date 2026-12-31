@@ -178,7 +178,7 @@ const ProfileScreen = () => {
 
   if (isLoading) return <ProfileSkeleton />;
   if (!data) {
-    return <ScreenState error={isError ? error : null} onRetry={refetch} showBack={false} title="Profile" />;
+    return <ScreenState error={isError ? error : null} onRetry={refetch} showBack={false} showSettings title="Profile" />;
   }
 
   const mapStatusTitle = data.location ? "Map unavailable" : "No location added";

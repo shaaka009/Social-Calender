@@ -17,10 +17,10 @@ const Home = () => {
   const { refreshing, onRefresh } = useRefresh(refetch);
 
   if (isLoading) {
-    return <ScreenState loading showBack={false} />;
+    return <ScreenState loading showBack={false} showSettings />;
   }
   if (error && !dashboard) {
-    return <ScreenState error={error} onRetry={refetch} showBack={false} />;
+    return <ScreenState error={error} onRetry={refetch} showBack={false} showSettings />;
   }
 
   return (

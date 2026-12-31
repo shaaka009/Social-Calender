@@ -1,7 +1,11 @@
 """Regression tests for backend bug fixes (connections, events, tags, seeds)."""
 
 from datetime import date, timedelta
+from types import SimpleNamespace
+from unittest import mock
+
 from django.contrib.auth import get_user_model
+from django.db import IntegrityError
 from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.test import SimpleTestCase, override_settings
@@ -12,6 +16,7 @@ from rest_framework.test import APITestCase
 
 from .management.commands.generate_no_contact_notifications import refresh_notifications_for_user
 from .models import Connection, Event, Interaction, Notification, Person, Tag
+from .serializers import ConnectionSerializer
 from .dates import today_for_person
 from .test_main import create_user_with_person
 
@@ -257,6 +262,64 @@ class TagValidationRegressionTests(APITestCase):
         )
         self.assertEqual(resp.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertEqual(Tag.objects.filter(owner=self.person).count(), 0)
+
+
+class ConnectionCreateRaceTests(APITestCase):
+    def setUp(self):
+        self.alice_user, self.alice = create_user_with_person("alice-race@example.com")
+        self.bob_user, self.bob = create_user_with_person("bob-race@example.com")
+        self.existing = Connection.objects.create(
+            owner=self.alice,
+            target=self.bob,
+            status=Connection.PENDING,
+        )
+
+    def test_lost_create_race_returns_the_existing_connection(self):
+        serializer = ConnectionSerializer(
+            data={"target_person_id": self.bob.id},
+            context={"request": SimpleNamespace(user=self.alice_user)},
+        )
+        self.assertTrue(serializer.is_valid(), serializer.errors)
+        with mock.patch(
+            "accounts.serializers.Connection.objects.get_or_create",
+            side_effect=IntegrityError("duplicate"),
+        ):
+            connection = serializer.save()
+        self.assertEqual(connection.id, self.existing.id)
+        self.assertEqual(connection.status, Connection.PENDING)
+        self.assertEqual(Connection.objects.filter(owner=self.alice, target=self.bob).count(), 1)
+
+
+class EventListWindowTests(APITestCase):
+    def setUp(self):
+        self.user, self.person = create_user_with_person("events-window@example.com")
+        self.client.force_authenticate(user=self.user)
+        today = today_for_person(self.person)
+        Event.objects.create(
+            user=self.user,
+            start_date=today,
+            end_date=today,
+            type="general",
+            title="Today",
+        )
+        Event.objects.create(
+            user=self.user,
+            start_date=today - timedelta(days=3),
+            end_date=today - timedelta(days=2),
+            type="general",
+            title="Past",
+        )
+
+    def test_when_splits_upcoming_and_past(self):
+        url = reverse("event-list")
+        upcoming = self.client.get(url, {"when": "upcoming"})
+        past = self.client.get(url, {"when": "past"})
+        self.assertEqual({event["title"] for event in upcoming.data}, {"Today"})
+        self.assertEqual({event["title"] for event in past.data}, {"Past"})
+        self.assertEqual(
+            {event["title"] for event in self.client.get(url).data},
+            {"Today", "Past"},
+        )
 
 
 class SeedCommandGuardTests(SimpleTestCase):

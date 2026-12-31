@@ -1273,6 +1273,13 @@ class EventViewSet(viewsets.ModelViewSet):
         )
 
         merged_events = list(serialized_events) + birthday_events
+        when = request.query_params.get("when")
+        if when in ("upcoming", "past"):
+            today_iso = today.isoformat()
+            merged_events = [
+                item for item in merged_events
+                if ((item.get("end_date") or item.get("start_date") or "") < today_iso) == (when == "past")
+            ]
         merged_events.sort(key=lambda item: (item.get("start_date") or "", str(item.get("id"))))
         return Response(merged_events)
 

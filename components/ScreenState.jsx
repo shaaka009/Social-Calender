@@ -20,6 +20,7 @@ const goBack = () => {
  *   if (!contact) return <ScreenState message="This contact no longer exists." />;
  *
  * Tab screens (no stack to pop) should pass `showBack={false}`.
+ * Profile, home, and map also pass `showSettings` so a failed load still reaches Sign Out.
  */
 const ScreenState = ({
   loading = false,
@@ -27,6 +28,7 @@ const ScreenState = ({
   message,
   onRetry,
   showBack = true,
+  showSettings = false,
   title,
 }) => {
   const theme = useTheme();
@@ -48,7 +50,15 @@ const ScreenState = ({
             {title}
           </Text>
         ) : null}
-        <View style={styles.backButton} />
+        {showSettings ? (
+          <IconButton
+            name="settings-outline"
+            onPress={() => router.push("/profile/settings")}
+            accessibilityLabel="Settings"
+          />
+        ) : (
+          <View style={styles.backButton} />
+        )}
       </View>
 
       <View style={styles.body}>

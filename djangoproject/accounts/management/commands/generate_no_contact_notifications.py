@@ -41,20 +41,21 @@ def refresh_notifications_for_user(user):
         owner=person,
         status=Connection.ACCEPTED,
     ).select_related("target")
+    no_contact = {}
+    for note in Notification.objects.filter(user=user, type=Notification.NO_CONTACT).order_by("-created_at"):
+        no_contact.setdefault(note.person_id, []).append(note)
 
     for conn in connections:
         days_since = (today - conn.contact_since).days
         threshold = conn.no_contact_threshold
-        existing = Notification.objects.filter(
-            user=user, type=Notification.NO_CONTACT, person=conn.target
-        )
+        existing = no_contact.get(conn.target_id, [])
         if threshold is None or days_since < threshold:
-            deleted, _ = existing.delete()
-            removed += deleted
+            if existing:
+                deleted, _ = Notification.objects.filter(id__in=[note.id for note in existing]).delete()
+                removed += deleted
             continue
 
-        count = existing.count()
-        if count == 0:
+        if not existing:
             Notification.objects.create(
                 user=user,
                 type=Notification.NO_CONTACT,
@@ -66,9 +67,8 @@ def refresh_notifications_for_user(user):
                 date=conn.contact_since,
             )
             created += 1
-        elif count > 1:
-            keep = existing.order_by("-created_at").first()
-            deleted, _ = existing.exclude(id=keep.id).delete()
+        elif len(existing) > 1:
+            deleted, _ = Notification.objects.filter(id__in=[note.id for note in existing[1:]]).delete()
             removed += deleted
 
     deleted, _ = Notification.objects.filter(
@@ -82,12 +82,12 @@ def refresh_notifications_for_user(user):
         start_date__gte=today,
         start_date__lte=today + timedelta(days=7),
     )
+    upcoming_notes = {}
+    for note in Notification.objects.filter(user=user, type=Notification.UPCOMING_EVENT).order_by("-created_at"):
+        upcoming_notes.setdefault(note.event_id, []).append(note)
     for event in upcoming:
-        existing = Notification.objects.filter(
-            user=user, type=Notification.UPCOMING_EVENT, event=event
-        )
-        count = existing.count()
-        if count == 0:
+        existing = upcoming_notes.get(event.id, [])
+        if not existing:
             days_until = (event.start_date - today).days
             Notification.objects.create(
                 user=user,
@@ -100,9 +100,8 @@ def refresh_notifications_for_user(user):
                 date=event.start_date,
             )
             created += 1
-        elif count > 1:
-            keep = existing.order_by("-created_at").first()
-            deleted, _ = existing.exclude(id=keep.id).delete()
+        elif len(existing) > 1:
+            deleted, _ = Notification.objects.filter(id__in=[note.id for note in existing[1:]]).delete()
             removed += deleted
 
     celebrating = birthday_contacts_on(user, today)

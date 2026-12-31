@@ -1,5 +1,6 @@
 import Constants from 'expo-constants';
 import { clearTokens, getAccessToken, getPushToken, getRefreshToken, isTokenExpired, storeTokens } from './auth';
+import { shouldEndSession } from './sessionExpiry';
 
 // Callback invoked when a session definitively expires (refresh token rejected).
 // Registered by the root layout to redirect to /welcome and clear cached data.
@@ -123,7 +124,11 @@ async function _refreshAccessToken() {
 
   _refreshPromise = (async () => {
     const refreshToken = await getRefreshToken();
-    if (!refreshToken) return false;
+    if (!refreshToken) {
+      await clearTokens();
+      _onSessionExpired?.();
+      return false;
+    }
 
     try {
       const res = await fetch(ENDPOINTS.TOKEN_REFRESH, {
@@ -132,7 +137,7 @@ async function _refreshAccessToken() {
         body: JSON.stringify({ refresh: refreshToken }),
       });
 
-      if (res.status === 400 || res.status === 401) {
+      if (shouldEndSession({ status: res.status, refreshToken })) {
         // Refresh token expired, revoked, or invalid → force logout
         await clearTokens();
         _onSessionExpired?.();

@@ -435,11 +435,17 @@ class ConnectionSerializer(serializers.ModelSerializer):
         ):
             validated_data.pop(key, None)
 
-        conn, created = Connection.objects.get_or_create(
-            owner=owner_person,
-            target=target_person,
-            defaults=conn_defaults,
-        )
+        try:
+            with transaction.atomic():
+                conn, created = Connection.objects.get_or_create(
+                    owner=owner_person,
+                    target=target_person,
+                    defaults=conn_defaults,
+                )
+        except IntegrityError:
+            # A second request for the same pair lost the race. Use the row that won.
+            conn = Connection.objects.get(owner=owner_person, target=target_person)
+            created = False
         # Only new requests push, so reopening a declined one can't be used to pester.
         if created and conn.status == Connection.PENDING:
             push.notify_connection_request(target_person.account.user_id)

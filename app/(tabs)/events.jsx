@@ -45,17 +45,6 @@ const Events = () => {
   const theme = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
   const queryClient = useQueryClient();
-  const {
-    data: eventsData,
-    isLoading,
-    error: eventsError,
-    refetch: refetchEvents,
-  } = useQuery({
-    queryKey: ['events'],
-    queryFn: () => apiFetch(ENDPOINTS.EVENTS),
-    staleTime: 60 * 1000,
-  });
-  const events = useMemo(() => (Array.isArray(eventsData) ? eventsData : []), [eventsData]);
   const todayIso = useTodayISO();
 
   /* --------------------------------------------------
@@ -70,6 +59,32 @@ const Events = () => {
     snapToIndex,
     onPagerLayout,
   } = useSwipePager(eventTypes.length, { moveThreshold: 10, moveBias: 4 });
+  const {
+    data: upcomingData,
+    isLoading,
+    error: eventsError,
+    refetch: refetchEvents,
+  } = useQuery({
+    queryKey: ['events', 'upcoming'],
+    queryFn: () => apiFetch(`${ENDPOINTS.EVENTS}?when=upcoming`),
+    staleTime: 60 * 1000,
+  });
+  const {
+    data: pastData,
+    error: pastError,
+    refetch: refetchPast,
+  } = useQuery({
+    queryKey: ['events', 'past'],
+    queryFn: () => apiFetch(`${ENDPOINTS.EVENTS}?when=past`),
+    staleTime: 60 * 1000,
+    enabled: selectedIndex === 1,
+  });
+  const eventsData = upcomingData;
+  const events = useMemo(() => {
+    const upcoming = Array.isArray(upcomingData) ? upcomingData : [];
+    const past = Array.isArray(pastData) ? pastData : [];
+    return [...upcoming, ...past];
+  }, [upcomingData, pastData]);
 
   /* --------------------------------------------------
    * Tag filtering (event types)
@@ -78,7 +93,7 @@ const Events = () => {
 
   const { data: tags = [], refetch: refetchTags } = useTags();
   const { data: invites = [], refetch: refetchInvites } = useEventInvites();
-  const { refreshing, onRefresh } = useRefresh(refetchEvents, refetchTags, refetchInvites);
+  const { refreshing, onRefresh } = useRefresh(refetchEvents, refetchPast, refetchTags, refetchInvites);
   const { isSubmitting: isBulkDeleting, run: runBulkDelete } = useSubmitGuard();
 
   const [modalVisible, setModalVisible] = useState(false);
@@ -450,22 +465,25 @@ const Events = () => {
   const clearTagFilters = useCallback(() => setSelectedTags([]), []);
 
   const renderEmptyState = (pageIndex) => {
-    if (isLoading) {
+    const pageLoading = pageIndex === 1 ? !pastError && pastData == null : isLoading;
+    const pageError = pageIndex === 1 ? pastError : eventsError;
+    const pageData = pageIndex === 1 ? pastData : eventsData;
+    if (pageLoading) {
       return (
         <View style={styles.loadingState}>
           <ActivityIndicator color={theme.colors.primaryDark} accessibilityLabel="Loading events" />
         </View>
       );
     }
-    if (eventsError && !eventsData) {
+    if (pageError && !pageData) {
       return (
         <EmptyState
           icon="cloud-offline-outline"
           title="Couldn't load events"
-          message={eventsError.message || 'Something went wrong. Please try again.'}
+          message={pageError.message || 'Something went wrong. Please try again.'}
           actionLabel="Try again"
           actionVariant="outline"
-          onAction={() => refetchEvents()}
+          onAction={() => (pageIndex === 1 ? refetchPast() : refetchEvents())}
         />
       );
     }

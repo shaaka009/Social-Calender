@@ -15,8 +15,8 @@ const MapTab = () => {
   const { data: contacts, isLoading, error, refetch } = useContacts();
   const filters = useContactFilters(contacts || NO_CONTACTS);
 
-  if (isLoading) return <ScreenState loading showBack={false} />;
-  if (error && !contacts) return <ScreenState error={error} onRetry={refetch} showBack={false} />;
+  if (isLoading) return <ScreenState loading showBack={false} showSettings />;
+  if (error && !contacts) return <ScreenState error={error} onRetry={refetch} showBack={false} showSettings />;
 
   return (
     <ScreenWrapper>
