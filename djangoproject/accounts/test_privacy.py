@@ -290,6 +290,22 @@ class UserSearchPrivacyTests(PrivacyTestBase):
         self.assertEqual([r["person_id"] for r in self.search("jo l")], [jo.id])
         self.assertEqual([r["person_id"] for r in self.search("Bob Test")], [self.bob.id])
 
+    def test_initial_and_last_name_match(self):
+        gokul_user, gokul = create_user_with_person(
+            "gokul@example.com",
+            first_name="M",
+            last_name="Gokul",
+            contact_email="gokul.public@example.com",
+        )
+        gokul_user.first_name, gokul_user.last_name = "M", "Gokul"
+        gokul_user.save()
+        self.assertEqual([r["person_id"] for r in self.search("m gokul")], [gokul.id])
+        self.assertEqual([r["person_id"] for r in self.search("gokul")], [gokul.id])
+        self.assertEqual(
+            [r["person_id"] for r in self.search("gokul.public@example.com")],
+            [gokul.id],
+        )
+
     def test_search_includes_profile_picture(self):
         self.bob.profile_picture.save(
             "bob.png",
