@@ -7,7 +7,6 @@ import { Alert, Animated, Linking, Pressable, RefreshControl, ScrollView, StyleS
 import Toast from 'react-native-root-toast';
 import ContactGallery from '../../../components/contacts/ContactGallery';
 import ReportModal from '../../../components/contacts/ReportModal';
-import CustomButton from '../../../components/CustomButton';
 import LocationMap from '../../../components/LocationMap';
 import EmptyState from '../../../components/EmptyState';
 import IconButton from '../../../components/IconButton';
@@ -495,13 +494,16 @@ const ContactProfileScreen = () => {
           <View style={styles.infoSection}>
             <View style={styles.interactionsHeaderRow}>
               <Text style={[styles.subSectionTitle, styles.flexShrink]}>Recent interactions</Text>
-              <CustomButton
-                title="Log interaction"
-                variant="outline"
+              <Pressable
                 onPress={handleLogInteraction}
-                style={styles.quickActionButton}
-                icon="add-circle-outline"
-              />
+                accessibilityRole="button"
+                accessibilityLabel="Log interaction"
+                hitSlop={10}
+                style={({ pressed }) => [styles.logInteraction, pressed && styles.pressed]}
+              >
+                <Ionicons name="add" size={theme.fontSize.lg} color={theme.colors.primaryDark} />
+                <Text style={styles.logInteractionLabel}>Log interaction</Text>
+              </Pressable>
             </View>
 
             {interactions.length > 0 ? (
@@ -817,9 +819,15 @@ const createStyles = (theme) => StyleSheet.create({
     color: theme.colors.textSecondary,
     textAlign: 'center',
   },
-  quickActionButton: {
-    paddingVertical: spacing.sm,
-    paddingHorizontal: spacing.md,
+  logInteraction: {
+    height: theme.typography.subheading.lineHeight,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+  },
+  logInteractionLabel: {
+    ...theme.typography.subheading,
+    color: theme.colors.primaryDark,
   },
   interactionsHeaderRow: {
     flexDirection: 'row',
