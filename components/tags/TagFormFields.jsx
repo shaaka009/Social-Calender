@@ -14,6 +14,11 @@ const COLOR_NAMES = {
   "#007974": "Teal",
   "#1666aa": "Blue",
   "#5d55a9": "Purple",
+  "#9a3d62": "Rose",
+  "#3d4f96": "Indigo",
+  "#556820": "Olive",
+  "#6d4a30": "Brown",
+  "#0d6e82": "Cyan",
 };
 
 const TagFormFields = ({
