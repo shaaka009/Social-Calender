@@ -32,7 +32,9 @@ const OnboardingStep3 = () => {
       <View style={styles.container}>
         <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
           <Image
-            source={require("../../assets/images/logo.svg")}
+            source={theme.dark
+              ? require("../../assets/images/logoV2Dark.svg")
+              : require("../../assets/images/logoV2.svg")}
             style={styles.logo}
             contentFit="contain"
             accessible={false}
