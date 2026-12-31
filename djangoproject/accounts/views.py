@@ -1244,6 +1244,29 @@ class EventViewSet(viewsets.ModelViewSet):
             'people', 'tags', 'invites__invitee__account', 'invites__tags'
         ).order_by('start_date')
 
+    def _invite_person(self, event, owner, person_id):
+        """Send one invite. Returns an error message, or None when the invite was created."""
+        with transaction.atomic():
+            # Lock the connection so a concurrent disconnect or block can't miss this invite.
+            list(Connection.objects.select_for_update().filter(owner=owner, target_id=person_id))
+            invitee = event.people.filter(id=person_id, account__isnull=False).select_related("account").first()
+            if (
+                invitee is None
+                or not are_mutually_connected(owner.id, invitee.id)
+                or invitee.id in blocked_person_ids(owner.id)
+            ):
+                return "You can only invite connected contacts who are on this event."
+            _, created = EventInvite.objects.get_or_create(event=event, invitee=invitee)
+            if not created:
+                return "This person has already been invited."
+            notification = Notification(
+                user_id=invitee.account.user_id, type=Notification.EVENT_INVITE, event=event, person=owner
+            )
+            notification.message = notification.invite_message()
+            notification.save()
+            push.notify_invite(notification.user_id, owner, event)
+        return None
+
     @action(detail=True, methods=['post'], throttle_scope="event_invite")
     def invite(self, request, pk=None):
         event = self.get_object()
@@ -1254,25 +1277,9 @@ class EventViewSet(viewsets.ModelViewSet):
         if has_blocked_terms(event.title) or has_blocked_terms(event.guest_note):
             return Response({"message": f"{BLOCKED_MESSAGE} Edit the event before inviting guests."}, status=status.HTTP_400_BAD_REQUEST)
 
-        with transaction.atomic():
-            # Lock the connection so a concurrent disconnect or block can't miss this invite.
-            list(Connection.objects.select_for_update().filter(owner=owner, target_id=person_id))
-            invitee = event.people.filter(id=person_id, account__isnull=False).first()
-            if (
-                invitee is None
-                or not are_mutually_connected(owner.id, invitee.id)
-                or invitee.id in blocked_person_ids(owner.id)
-            ):
-                return Response({"message": "You can only invite connected contacts who are on this event."}, status=status.HTTP_400_BAD_REQUEST)
-            _, created = EventInvite.objects.get_or_create(event=event, invitee=invitee)
-            if not created:
-                return Response({"message": "This person has already been invited."}, status=status.HTTP_400_BAD_REQUEST)
-            notification = Notification(
-                user_id=invitee.account.user_id, type=Notification.EVENT_INVITE, event=event, person=owner
-            )
-            notification.message = notification.invite_message()
-            notification.save()
-            push.notify_invite(notification.user_id, owner, event)
+        error = self._invite_person(event, owner, person_id)
+        if error:
+            return Response({"message": error}, status=status.HTTP_400_BAD_REQUEST)
         return Response(self.get_serializer(self.get_object()).data, status=status.HTTP_201_CREATED)
 
     def _respond(self, request, new_status):
@@ -1325,7 +1332,14 @@ class EventViewSet(viewsets.ModelViewSet):
         return self._respond(request, EventInvite.DECLINED)
 
     def perform_create(self, serializer):
-        serializer.save(user=self.request.user)
+        event = serializer.save(user=self.request.user)
+        # shortcut: create sends every eligible invite at once, so this skips the per-invite rate limit.
+        if has_blocked_terms(event.title) or has_blocked_terms(event.guest_note):
+            return
+        owner = get_or_create_person_for_user(self.request.user)
+        for person_id in event.people.values_list("id", flat=True):
+            if person_id != owner.id:
+                self._invite_person(event, owner, person_id)
 
     def perform_destroy(self, instance):
         if instance.user_id == self.request.user.id:

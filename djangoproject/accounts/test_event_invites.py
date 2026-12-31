@@ -81,6 +81,20 @@ class EventInviteTests(EventInviteTestCase):
         self.client.force_authenticate(self.alice_user)
         self.assertEqual([tag.name for tag in self.event.tags.all()], ["secret tag"])
 
+    def test_creating_an_event_invites_selected_connections(self):
+        manual = Person.objects.create(owner=self.alice, first_name="Manual")
+        Connection.objects.create(owner=self.alice, target=manual, status=Connection.ACCEPTED)
+        resp = self.client.post(reverse("event-list"), {
+            "title": "Picnic",
+            "start_date": timezone.localdate().isoformat(),
+            "people_ids": [self.bob.id, manual.id],
+        }, format="json")
+        self.assertEqual(resp.status_code, 201, resp.data)
+        self.assertEqual(resp.data["invites"], [{"person_id": self.bob.id, "status": "pending"}])
+        self.client.force_authenticate(self.bob_user)
+        invited = self.client.get(reverse("event-detail", args=[resp.data["id"]]))
+        self.assertEqual(invited.data["invite_status"], "pending")
+
     def test_decline_sticks(self):
         self.invite()
         self.client.force_authenticate(self.bob_user)

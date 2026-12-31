@@ -38,7 +38,7 @@ export const eventFormSnapshot = (form) => JSON.stringify({
  * submission; `extraPeople` keeps people already on the event selectable even if
  * they aren't in the loaded contacts, such as the owner themself.
  */
-const EventForm = ({ form, setForm, extraPeople, autoTag = false }) => {
+const EventForm = ({ form, setForm, extraPeople, autoTag = false, inviteWhenCreated = false }) => {
   const theme = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
   const { height: screenHeight } = useWindowDimensions();
@@ -178,7 +178,11 @@ const EventForm = ({ form, setForm, extraPeople, autoTag = false }) => {
 
         <View style={styles.section}>
           <Text style={styles.sectionTitle} accessibilityRole="header">People</Text>
-          <Text style={styles.sectionSubtitle}>Optional. Only accepted connections. Invite them after saving.</Text>
+          <Text style={styles.sectionSubtitle}>
+            {inviteWhenCreated
+              ? 'Optional. Only accepted connections. Invites are sent when the event is created.'
+              : 'Optional. Only accepted connections. Invite them after saving.'}
+          </Text>
           <TextInput
             style={styles.searchInput}
             placeholder="Search contacts"
