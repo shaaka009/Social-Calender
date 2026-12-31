@@ -78,6 +78,7 @@ const NotificationCard = React.memo(({ notification, events, onPress }) => {
   const getIcon = () => {
     switch (notification.type) {
       case 'UPCOMING_EVENT':
+      case 'EVENT_INVITE':
         return 'calendar';
       case 'NO_CONTACT':
         return 'chatbubble-ellipses-outline';
@@ -91,37 +92,40 @@ const NotificationCard = React.memo(({ notification, events, onPress }) => {
   const visiblePeople = people.slice(0, 3);
   const remainingPeopleCount = Math.max(0, people.length - 3);
 
-  const renderAvatar = () => {
-    if (aboutEvent && visiblePeople.length) {
-      return (
-        <View style={styles.peopleRow}>
-          {visiblePeople.map((person, index) => {
-            const emphasize = hostId != null && person.id === hostId;
-            return (
-              <View
-                key={`${person.id}-${index}`}
-                style={[styles.personAvatarWrap, index > 0 && styles.personAvatarOverlap]}
-              >
-                <PersonAvatar person={person} size={emphasize ? 40 : 26} />
-              </View>
-            );
-          })}
-          {remainingPeopleCount > 0 ? (
-            <View style={[styles.personAvatarWrap, styles.personAvatarOverlap]}>
-              <View style={[styles.countBadge, styles.avatarPlaceholder]}>
-                <Text style={styles.countText}>+{remainingPeopleCount}</Text>
-              </View>
-            </View>
-          ) : null}
-        </View>
-      );
-    }
-    if (visiblePeople.length === 1) {
+  const renderLeading = () => {
+    // Person rows have no event symbol, so the photo stays on the left.
+    if (!aboutEvent && visiblePeople.length === 1) {
       return <PersonAvatar person={visiblePeople[0]} size={AVATAR_SIZE} style={styles.avatarGap} />;
     }
     return (
       <View style={[styles.avatar, styles.avatarGap, styles.avatarPlaceholder, styles.iconContainer]}>
         <Ionicons name={getIcon()} size={24} color={theme.colors.primaryDark} />
+      </View>
+    );
+  };
+
+  const renderEventPhotos = () => {
+    if (!aboutEvent || !visiblePeople.length) return null;
+    return (
+      <View style={styles.peopleRow}>
+        {visiblePeople.map((person, index) => {
+          const emphasize = hostId != null && person.id === hostId;
+          return (
+            <View
+              key={`${person.id}-${index}`}
+              style={[styles.personAvatarWrap, index > 0 && styles.personAvatarOverlap]}
+            >
+              <PersonAvatar person={person} size={emphasize ? 40 : 26} />
+            </View>
+          );
+        })}
+        {remainingPeopleCount > 0 ? (
+          <View style={[styles.personAvatarWrap, styles.personAvatarOverlap]}>
+            <View style={[styles.countBadge, styles.avatarPlaceholder]}>
+              <Text style={styles.countText}>+{remainingPeopleCount}</Text>
+            </View>
+          </View>
+        ) : null}
       </View>
     );
   };
@@ -146,11 +150,12 @@ const NotificationCard = React.memo(({ notification, events, onPress }) => {
         .filter(Boolean)
         .join(', ')}
     >
-      {renderAvatar()}
+      {renderLeading()}
       <View style={styles.content}>
         <Text style={styles.message}>{notification.message}</Text>
         {details ? <Text style={styles.details}>{details}</Text> : null}
       </View>
+      {renderEventPhotos()}
       {timeAgo ? <Text style={styles.timeAgo}>{timeAgo}</Text> : null}
     </Pressable>
   );
@@ -223,7 +228,7 @@ const createStyles = (theme) => StyleSheet.create({
   peopleRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginRight: spacing.md,
+    marginLeft: spacing.sm,
   },
   personAvatarWrap: {
     borderRadius: 20,
