@@ -1,10 +1,11 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Animated, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { EVENT_TYPES } from '../../constants/eventTypes';
 import { screenPadding, spacing, tagPill, useTheme } from '../../constants/theme';
 import { getPersonAvatarColors, getPersonInitials } from '../../helpers/avatar';
+import { suggestedEventTag } from '../../helpers/eventTags';
 import { readableTextOn } from '../../helpers/color';
 import useContacts from '../../helpers/useContacts';
 import { useTags } from '../../helpers/useTags';
@@ -37,7 +38,7 @@ export const eventFormSnapshot = (form) => JSON.stringify({
  * submission; `extraPeople` keeps people already on the event selectable even if
  * they aren't in the loaded contacts, such as the owner themself.
  */
-const EventForm = ({ form, setForm, extraPeople }) => {
+const EventForm = ({ form, setForm, extraPeople, autoTag = false }) => {
   const theme = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
   const { height: screenHeight } = useWindowDimensions();
@@ -80,7 +81,25 @@ const EventForm = ({ form, setForm, extraPeople }) => {
     }));
   }, [setForm]);
 
+  const [tagTouched, setTagTouched] = useState(false);
+  const tagSuggestion = useMemo(() => {
+    if (!autoTag || form.people_ids.length === 0) return null;
+    const selected = contacts.filter((conn) => form.people_ids.includes(conn?.target?.id));
+    return suggestedEventTag(selected.map((conn) => conn.tags || []));
+  }, [autoTag, contacts, form.people_ids]);
+
+  useEffect(() => {
+    if (!autoTag || tagTouched) return;
+    const match = tagSuggestion ? tags.find((tag) => tag.name === tagSuggestion.name) : null;
+    const nextIds = match ? [match.id] : [];
+    setForm((prev) => {
+      if (prev.tag_ids.length === nextIds.length && prev.tag_ids.every((id, index) => id === nextIds[index])) return prev;
+      return { ...prev, tag_ids: nextIds };
+    });
+  }, [autoTag, tagTouched, tagSuggestion, tags, setForm]);
+
   const toggleTag = useCallback((tagId) => {
+    setTagTouched(true);
     setForm((prev) => ({
       ...prev,
       tag_ids: prev.tag_ids.includes(tagId)
@@ -92,6 +111,7 @@ const EventForm = ({ form, setForm, extraPeople }) => {
   const [tagModalVisible, setTagModalVisible] = useState(false);
   const handleTagCreated = useCallback((tag) => {
     if (tag?.id == null) return;
+    setTagTouched(true);
     setForm((prev) => (
       prev.tag_ids.includes(tag.id) ? prev : { ...prev, tag_ids: [...prev.tag_ids, tag.id] }
     ));
@@ -212,7 +232,13 @@ const EventForm = ({ form, setForm, extraPeople }) => {
 
         <View style={styles.section}>
           <Text style={styles.sectionTitle} accessibilityRole="header">Tags</Text>
-          <Text style={styles.sectionSubtitle}>Add tags to help organize your events</Text>
+          <Text style={styles.sectionSubtitle}>
+            {autoTag && !tagTouched && form.people_ids.length > 0
+              ? (tagSuggestion
+                ? `Tagged ${tagSuggestion.name} because ${tagSuggestion.reason === 'shared' ? 'the selected people share that tag' : 'more of the selected people are under that tag'}. You can change it.`
+                : 'Left the tag unset because none of the selected people have a tag.')
+              : 'Add tags to help organize your events'}
+          </Text>
           <View style={styles.tagsRow}>
             <Pressable
               style={({ pressed }) => [styles.plusButton, pressed && styles.pressed]}

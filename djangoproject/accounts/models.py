@@ -117,6 +117,8 @@ class EventInvite(models.Model):
     event = models.ForeignKey(Event, on_delete=models.CASCADE, related_name="invites")
     invitee = models.ForeignKey('Person', on_delete=models.CASCADE, related_name="event_invites")
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default=PENDING)
+    # The guest's own tags for this event. The host's event tags stay private.
+    tags = models.ManyToManyField("Tag", related_name="event_invites", blank=True)
 
     class Meta:
         unique_together = ("event", "invitee")

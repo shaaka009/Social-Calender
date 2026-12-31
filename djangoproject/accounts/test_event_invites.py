@@ -61,6 +61,26 @@ class EventInviteTests(EventInviteTestCase):
         self.assertEqual(self.act("accept").data["invite_status"], "accepted")
         self.assertEqual(self.act("decline").status_code, 400)
 
+    def test_accept_defaults_the_guest_tag_from_the_host_contact(self):
+        fam = Tag.objects.create(owner=self.bob, name="Fam")
+        college = Tag.objects.create(owner=self.bob, name="College")
+        connection = Connection.objects.get(owner=self.bob, target=self.alice)
+        connection.tags.add(fam, college)
+        self.invite()
+        self.client.force_authenticate(self.bob_user)
+        accepted = self.act("accept")
+        self.assertEqual(accepted.status_code, 200, accepted.data)
+        self.assertEqual([tag["name"] for tag in accepted.data["tags"]], ["College"])
+        self.assertNotIn("secret tag", str(accepted.data))
+
+        other = Tag.objects.create(owner=self.bob, name="Work")
+        changed = self.client.patch(self.url, {"tag_ids": [other.id]}, format="json")
+        self.assertEqual(changed.status_code, 200, changed.data)
+        self.assertEqual([tag["name"] for tag in changed.data["tags"]], ["Work"])
+        self.assertEqual(self.client.patch(self.url, {"title": "Mine"}, format="json").status_code, 403)
+        self.client.force_authenticate(self.alice_user)
+        self.assertEqual([tag.name for tag in self.event.tags.all()], ["secret tag"])
+
     def test_decline_sticks(self):
         self.invite()
         self.client.force_authenticate(self.bob_user)

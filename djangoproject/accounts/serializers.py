@@ -746,7 +746,11 @@ class GuestEventSerializer(serializers.ModelSerializer):
 
     def to_representation(self, instance):
         # Same keys as the owner's shape so event cards and the calendar render it.
-        return {**super().to_representation(instance), "notes": "", "people": [], "tags": []}
+        # Tags here are the guest's own, never the host's.
+        guest = get_requester_person(self.context)
+        invite = next(invite for invite in instance.invites.all() if invite.invitee_id == guest.id)
+        tags = TagSerializer(invite.tags.all(), many=True, context=self.context).data
+        return {**super().to_representation(instance), "notes": "", "people": [], "tags": tags}
 
     class Meta:
         model = Event

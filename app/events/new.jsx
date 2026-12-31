@@ -90,7 +90,7 @@ const AddEventScreen = () => {
         }}
         right={<HeaderTextButton title="Save" onPress={handleSave} loading={isSubmitting} />}
       />
-      <EventForm form={form} setForm={setForm} />
+      <EventForm form={form} setForm={setForm} autoTag />
     </ScreenWrapper>
   );
 };

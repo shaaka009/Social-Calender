@@ -2,6 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import React, { useMemo, useState } from 'react';
 import { Alert, FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import Toast from 'react-native-root-toast';
 import ContactAvatar from '../../components/contacts/ContactAvatar';
 import ReportModal from '../../components/contacts/ReportModal';
 import CustomButton from '../../components/CustomButton';
@@ -34,6 +35,14 @@ const EventInvitesScreen = () => {
       if (updated) queryClient.setQueryData(eventDetailKey(invite.event), updated);
       else queryClient.removeQueries({ queryKey: eventDetailKey(invite.event) });
       queryClient.invalidateQueries({ queryKey: ['events'] });
+      const tagName = updated?.tags?.[0]?.name;
+      if (action === 'accept' && tagName) {
+        const host = invite.person?.first_name || 'the host';
+        Toast.show(`Tagged ${tagName} because ${host} is under that tag. You can change it.`, {
+          duration: Toast.durations.LONG,
+          position: Toast.positions.BOTTOM,
+        });
+      }
     } catch (err) {
       Alert.alert('Error', err.message || 'Something went wrong. Please try again.');
     }

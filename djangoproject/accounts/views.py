@@ -790,7 +790,7 @@ class DashboardAPIView(APIView):
         window_end = today + timedelta(days=365)
 
         # Keep a trip that started before the window if it is still going.
-        persisted_events = events_for_user(request.user).prefetch_related('invites__invitee__account').filter(
+        persisted_events = events_for_user(request.user).prefetch_related('invites__invitee__account', 'invites__tags').filter(
             Q(end_date__gte=window_start, start_date__lte=window_end)
             | Q(end_date__isnull=True, start_date__gte=window_start, start_date__lte=window_end)
         ).order_by('start_date')
@@ -1198,6 +1198,33 @@ class InteractionViewSet(viewsets.ModelViewSet):
         instance.delete()
 
 
+def _suggested_tag_name(people_tag_names):
+    counts = {}
+    for names in people_tag_names:
+        for name in set(names or []):
+            if name:
+                counts[name] = counts.get(name, 0) + 1
+    if not counts:
+        return None
+    return sorted(counts, key=lambda name: (-counts[name], name))[0]
+
+
+def _default_guest_event_tag(request, event):
+    """When a guest accepts, tag the event from the host contact if that contact has a tag."""
+    guest = get_or_create_person_for_user(request.user)
+    invite = event.invites.filter(invitee=guest, status=EventInvite.ACCEPTED).first()
+    if invite is None or invite.tags.exists():
+        return
+    host = event.user.account.person
+    connection = Connection.objects.filter(owner=guest, target=host).prefetch_related("tags").first()
+    if connection is None:
+        return
+    chosen = _suggested_tag_name([list(connection.tags.values_list("name", flat=True))])
+    tag = connection.tags.filter(name=chosen).first() if chosen else None
+    if tag:
+        invite.tags.set([tag])
+
+
 class EventViewSet(viewsets.ModelViewSet):
     """Manage events."""
     serializer_class = EventSerializer
@@ -1211,7 +1238,11 @@ class EventViewSet(viewsets.ModelViewSet):
             statuses = (EventInvite.ACCEPTED,)
         elif self.action in ('retrieve', 'accept', 'decline', 'destroy'):
             statuses = (EventInvite.PENDING, EventInvite.ACCEPTED)
-        return events_for_user(self.request.user, statuses).prefetch_related('people', 'tags', 'invites__invitee__account').order_by('start_date')
+        elif self.action in ('update', 'partial_update'):
+            statuses = (EventInvite.ACCEPTED,)
+        return events_for_user(self.request.user, statuses).prefetch_related(
+            'people', 'tags', 'invites__invitee__account', 'invites__tags'
+        ).order_by('start_date')
 
     @action(detail=True, methods=['post'], throttle_scope="event_invite")
     def invite(self, request, pk=None):
@@ -1254,7 +1285,36 @@ class EventViewSet(viewsets.ModelViewSet):
         event.notifications.filter(user=request.user, type=Notification.EVENT_INVITE).delete()
         if new_status == EventInvite.DECLINED:
             return Response(status=status.HTTP_204_NO_CONTENT)
+        _default_guest_event_tag(request, event)
         return Response(self.get_serializer(self.get_object()).data)
+
+    def update(self, request, *args, **kwargs):
+        event = self.get_object()
+        if event.user_id != request.user.id:
+            return self._update_guest_tags(request, event)
+        return super().update(request, *args, **kwargs)
+
+    def partial_update(self, request, *args, **kwargs):
+        event = self.get_object()
+        if event.user_id != request.user.id:
+            return self._update_guest_tags(request, event)
+        return super().partial_update(request, *args, **kwargs)
+
+    def _update_guest_tags(self, request, event):
+        # Guests may change only their own tags. The host's event stays otherwise read-only.
+        if set(request.data) - {"tag_ids"}:
+            return Response({"message": "Guests can only change their own tags."}, status=status.HTTP_403_FORBIDDEN)
+        tag_ids = request.data.get("tag_ids")
+        if not isinstance(tag_ids, list) or any(not isinstance(tag_id, int) for tag_id in tag_ids):
+            return Response({"tag_ids": "Choose your own tags."}, status=status.HTTP_400_BAD_REQUEST)
+        guest = get_or_create_person_for_user(request.user)
+        tags = list(Tag.objects.filter(owner=guest, id__in=tag_ids))
+        if len(tags) != len(set(tag_ids)):
+            return Response({"tag_ids": "One or more tags are not valid for this user."}, status=status.HTTP_400_BAD_REQUEST)
+        invite = event.invites.get(invitee=guest, status=EventInvite.ACCEPTED)
+        invite.tags.set(tags)
+        event = self.get_queryset().get(pk=event.pk)
+        return Response(self.get_serializer(event).data)
 
     @action(detail=True, methods=['post'])
     def accept(self, request, pk=None):

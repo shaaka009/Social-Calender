@@ -35,6 +35,6 @@ jobs:
       - name: Install dependencies
         run: npm ci
       - name: Session expiry test
-        run: node --test helpers/sessionExpiry.test.js helpers/addLink.test.js helpers/contactMethods.test.js
+        run: node --test helpers/sessionExpiry.test.js helpers/addLink.test.js helpers/contactMethods.test.js helpers/eventTags.test.js
       - name: Expo lint
         run: npx expo lint

@@ -23,6 +23,7 @@ import { readableTextOn } from '../../../helpers/color';
 import { confirmDestructive } from '../../../helpers/confirm';
 import { useBlockPerson } from '../../../helpers/useBlocks';
 import useContacts from '../../../helpers/useContacts';
+import { useTags } from '../../../helpers/useTags';
 import { useOneShot, useSubmitGuard } from '../../../helpers/useSubmitGuard';
 
 const PERSON_AVATAR = 64;
@@ -55,6 +56,7 @@ const EventDetailsScreen = () => {
 
   const hasPeople = Boolean(event?.people?.length || event?.person || event?.host);
   const { data: contacts = [] } = useContacts({ enabled: hasPeople });
+  const { data: allTags = [] } = useTags();
 
   const connectionByPersonId = React.useMemo(() => {
     const map = {};
@@ -136,7 +138,9 @@ const EventDetailsScreen = () => {
       queryClient.setQueryData(eventDetailKey(eventId), updated);
       queryClient.invalidateQueries({ queryKey: ['events'] });
       queryClient.invalidateQueries({ queryKey: ['dashboard'] });
-      Toast.show(success, {
+      const tagName = action === 'accept' ? updated?.tags?.[0]?.name : null;
+      const host = event.host?.first_name || 'the host';
+      Toast.show(tagName ? `Tagged ${tagName} because ${host} is under that tag. You can change it.` : success, {
         duration: Toast.durations.LONG,
         position: Toast.positions.BOTTOM,
         backgroundColor: theme.colors.success,
@@ -397,7 +401,50 @@ const EventDetailsScreen = () => {
           </View>
         ) : null}
 
-        {event.tags?.length ? (
+        {isGuest && !isPending ? (
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle} accessibilityRole="header">Tags</Text>
+            <Text style={styles.hint}>Your tags for this event. You can change them.</Text>
+            <View style={styles.chipContainer}>
+              {allTags.map((tag) => {
+                const selected = (event.tags || []).some((item) => item.id === tag.id);
+                const tagColor = tag.color || theme.colors.textLight;
+                return (
+                  <Pressable
+                    key={tag.id}
+                    onPress={() => {
+                      const next = selected
+                        ? (event.tags || []).filter((item) => item.id !== tag.id).map((item) => item.id)
+                        : [...(event.tags || []).map((item) => item.id), tag.id];
+                      runInvite(async () => {
+                        try {
+                          const updated = await apiFetch(ENDPOINTS.EVENT_DETAIL(eventId), {
+                            method: 'PATCH',
+                            body: JSON.stringify({ tag_ids: next }),
+                          });
+                          queryClient.setQueryData(eventDetailKey(eventId), updated);
+                          queryClient.invalidateQueries({ queryKey: ['events'] });
+                        } catch (err) {
+                          Toast.show(err.message || 'Could not update tags', {
+                            duration: Toast.durations.LONG,
+                            position: Toast.positions.BOTTOM,
+                            backgroundColor: theme.colors.error,
+                          });
+                        }
+                      });
+                    }}
+                    accessibilityRole="checkbox"
+                    accessibilityState={{ checked: selected }}
+                    accessibilityLabel={`Tag ${tag.name}`}
+                    style={[styles.tag, { backgroundColor: selected ? tagColor : 'transparent', borderWidth: 1, borderColor: tagColor }]}
+                  >
+                    <Text style={[styles.tagText, { color: selected ? readableTextOn(tagColor) : theme.colors.textLight }]}>{tag.name}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
+        ) : event.tags?.length ? (
           <View style={styles.section}>
             <Text style={styles.sectionTitle} accessibilityRole="header">Tags</Text>
             <View style={styles.chipContainer}>
