@@ -8,7 +8,7 @@ import { screenPadding, spacing, useTheme } from '../../constants/theme';
 import { ENDPOINTS, apiFetch } from '../../helpers/api';
 import { formatDate } from '../../helpers/common';
 import { confirmDestructive } from '../../helpers/confirm';
-import { appendLocalImage, pickSquareImage, resizeGalleryImage } from '../../helpers/localImage';
+import { appendLocalImage, pickSquareImage } from '../../helpers/localImage';
 import { useSubmitGuard } from '../../helpers/useSubmitGuard';
 import CustomButton from '../CustomButton';
 import IconButton from '../IconButton';
@@ -57,7 +57,7 @@ const ContactGallery = ({ contact, onViewerChange }) => {
     if (!uri) return;
     try {
       const body = new FormData();
-      appendLocalImage(body, 'image', await resizeGalleryImage(uri));
+      appendLocalImage(body, 'image', uri);
       const photo = await apiFetch(url, { method: 'POST', body });
       queryClient.setQueryData(queryKey, (list = []) => [photo, ...list]);
     } catch (err) {
