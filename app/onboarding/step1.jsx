@@ -117,7 +117,7 @@ const OnboardingStep1 = () => {
               Only people you connect with can see these details, including your full birthday. You can skip this and complete it later.
             </Text>
             <Text style={styles.description}>
-              Your sign-in email is also your contact email for now. People who have it can find you, and your connections can see it. You can change or clear it in Edit Profile.
+              Your sign-in email is also your contact email for now. Connections can see it, and people who have it can find you. Change or clear it in Edit Profile.
             </Text>
 
             <View style={styles.form}>

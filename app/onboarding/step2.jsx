@@ -76,7 +76,7 @@ const OnboardingStep2 = () => {
           <Text style={styles.stepText}>Step 2 of 3</Text>
           <Text style={styles.title} accessibilityRole="header">Add a Profile Picture</Text>
           <Text style={styles.description}>
-            Anyone on Social Calendar can see your name and photo when they search for you. You can always change this later.
+            Anyone on Social Calendar can see your name and photo in search.
           </Text>
 
           <Pressable

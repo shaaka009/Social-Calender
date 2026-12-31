@@ -80,7 +80,7 @@ const NotificationSettingsScreen = () => {
           These choices apply to all your devices. Reminders still appear on Home.
         </Text>
         <Text style={styles.hint}>
-          To hide notification previews until your phone is unlocked, open iOS Settings → Notifications → Show Previews and choose When Unlocked.
+          Hide lock-screen previews in iOS Settings → Notifications → Show Previews.
         </Text>
       </ScrollView>
     </ScreenWrapper>

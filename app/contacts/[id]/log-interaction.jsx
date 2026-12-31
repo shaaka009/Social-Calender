@@ -160,7 +160,7 @@ const LogInteractionScreen = () => {
     const confirmed = await confirmDestructive({
       title: 'Delete interaction?',
       message: interaction?.shared
-        ? `This removes the shared interaction and your private note. ${person.first_name || 'The other person'} keeps any private note they added. This cannot be undone.`
+        ? `This removes the shared interaction. ${person.first_name || 'The other person'} keeps any private note they added. This cannot be undone.`
         : 'This interaction will be permanently removed. This cannot be undone.',
       confirmLabel: 'Delete',
     });

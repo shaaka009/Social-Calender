@@ -158,7 +158,7 @@ const EventForm = ({ form, setForm, extraPeople }) => {
 
         <View style={styles.section}>
           <Text style={styles.sectionTitle} accessibilityRole="header">People</Text>
-          <Text style={styles.sectionSubtitle}>Optional. Only accepted connections can be added. You can invite them from the event after saving.</Text>
+          <Text style={styles.sectionSubtitle}>Optional. Only accepted connections. Invite them after saving.</Text>
           <TextInput
             style={styles.searchInput}
             placeholder="Search contacts"
@@ -275,7 +275,7 @@ const EventForm = ({ form, setForm, extraPeople }) => {
             value={form.guest_note}
             onChangeText={(text) => setForm((prev) => ({ ...prev, guest_note: text }))}
             placeholder="Add details for invited guests"
-            helper="Optional. Guests you invite see this note with the title, type, and dates. Guests who accept also see each other's names and photos."
+            helper="Optional. Invited guests can see this note."
             autoCapitalize="sentences"
             multiline
             numberOfLines={3}
