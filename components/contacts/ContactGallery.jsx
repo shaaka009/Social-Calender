@@ -91,7 +91,7 @@ const ContactGallery = ({ contact, onViewerChange }) => {
           <Text style={styles.title} accessibilityRole="header">Photos</Text>
           <View style={styles.audience}>
             <Ionicons name={shared ? 'people-outline' : 'lock-closed-outline'} size={14} color={theme.colors.textSecondary} />
-            <Text style={styles.meta}>{shared ? `Shared with ${name}` : 'Only you'}</Text>
+            <Text style={styles.meta}>{shared ? 'Shared' : 'Only you'}</Text>
           </View>
         </View>
         <Pressable
