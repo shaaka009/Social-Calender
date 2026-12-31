@@ -20,7 +20,7 @@ const AddEventScreen = () => {
 
   const [form, setForm] = useState({
     title: '',
-    start_date: new Date(),
+    start_date: null,
     end_date: null,
     type: 'general',
     people_ids: [],
@@ -35,6 +35,10 @@ const AddEventScreen = () => {
   const handleSave = () => run(async () => {
     if (!form.title.trim()) {
       Alert.alert('Error', 'Please enter a title for the event');
+      return;
+    }
+    if (!form.start_date) {
+      Alert.alert('Error', 'Please select a date for the event');
       return;
     }
 

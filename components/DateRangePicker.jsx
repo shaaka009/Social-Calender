@@ -7,7 +7,7 @@ import { formatDateRange } from './events/eventDates';
 
 export default function DateRangePicker({
   label = 'Date',
-  startDate = new Date(),
+  startDate = null,
   endDate = null,
   onChange, // ({start_date, end_date})
   containerStyle,

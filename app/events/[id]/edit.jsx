@@ -24,7 +24,7 @@ const EditEventScreen = () => {
 
   const [formData, setFormData] = useState({
     title: '',
-    start_date: new Date(),
+    start_date: null,
     end_date: null,
     type: 'general',
     people_ids: [],
@@ -43,7 +43,7 @@ const EditEventScreen = () => {
     initializedForId.current = String(event.id);
     const initial = {
       title: event.title || '',
-      start_date: parseDateLocal(event.start_date) || new Date(),
+      start_date: parseDateLocal(event.start_date),
       end_date: event.end_date ? parseDateLocal(event.end_date) : null,
       type: event.type || 'general',
       people_ids: (event.people || []).map((p) => p?.id).filter((pid) => pid != null),
@@ -61,6 +61,14 @@ const EditEventScreen = () => {
   const handleSave = () => run(async () => {
     if (!formData.title.trim()) {
       Toast.show('Please enter a title', {
+        duration: Toast.durations.LONG,
+        position: Toast.positions.BOTTOM,
+        backgroundColor: theme.colors.error,
+      });
+      return;
+    }
+    if (!formData.start_date) {
+      Toast.show('Please select a date', {
         duration: Toast.durations.LONG,
         position: Toast.positions.BOTTOM,
         backgroundColor: theme.colors.error,
@@ -128,6 +136,9 @@ const EditEventScreen = () => {
   }
   if (event.invite_status) {
     return <ScreenState title="Edit Event" message="Only the host can edit this event." />;
+  }
+  if (initialSnapshot === null) {
+    return <ScreenState loading title="Edit Event" />;
   }
   if (event.is_virtual || isVirtualEventId(eventId)) {
     return (
