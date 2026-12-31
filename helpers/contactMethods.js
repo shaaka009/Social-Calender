@@ -1,4 +1,4 @@
-import { isPhoneContactType } from "./common";
+import { isPhoneContactType } from "./common.js";
 
 /**
  * Default contact-method types. Aliases match what people type (`inst`, `ig`)
@@ -9,14 +9,17 @@ export const CONTACT_TYPES = [
   { label: "Email", aliases: ["email", "e-mail", "mail", "contact email"], kind: "email", placeholder: "name@example.com" },
   { label: "WhatsApp", aliases: ["whatsapp", "whats app", "wa"], kind: "whatsapp", placeholder: "Phone number" },
   { label: "Website", aliases: ["website", "url", "site", "web"], kind: "website", placeholder: "example.com" },
-  { label: "Instagram", aliases: ["instagram", "insta", "ig"], kind: "instagram", placeholder: "@username or URL" },
+  { label: "Instagram", aliases: ["instagram", "insta", "ig"], kind: "instagram", placeholder: "username or URL" },
   { label: "Snapchat", aliases: ["snapchat", "snap"], kind: "snapchat", placeholder: "Username or URL" },
   { label: "LinkedIn", aliases: ["linkedin", "linked in"], kind: "linkedin", placeholder: "Username or URL" },
-  { label: "X", aliases: ["x", "twitter"], kind: "x", placeholder: "@username or URL" },
-  { label: "TikTok", aliases: ["tiktok", "tik tok"], kind: "tiktok", placeholder: "@username or URL" },
+  { label: "X", aliases: ["x", "twitter"], kind: "x", placeholder: "username or URL" },
+  { label: "TikTok", aliases: ["tiktok", "tik tok"], kind: "tiktok", placeholder: "username or URL" },
   { label: "Facebook", aliases: ["facebook", "fb"], kind: "facebook", placeholder: "Username or URL" },
-  { label: "Telegram", aliases: ["telegram", "tg"], kind: "telegram", placeholder: "@username or URL" },
+  { label: "Telegram", aliases: ["telegram", "tg"], kind: "telegram", placeholder: "username or URL" },
 ];
+
+/** Kinds people write with a leading @. LinkedIn and Facebook usernames are not. */
+const HANDLE_KINDS = new Set(["instagram", "snapchat", "x", "tiktok", "telegram"]);
 
 const fold = (value) => String(value || "").trim().toLowerCase();
 
@@ -89,6 +92,36 @@ const asHttpUrl = (value) => {
 };
 
 const handleOf = (value) => String(value || "").trim().replace(/^@+/, "").replace(/^\/+/, "");
+
+const looksLikeTelegramPhone = (type, value) => (
+  resolveContactType(type)?.kind === "telegram"
+  && /^\+?\d{8,}$/.test(String(value || "").replace(/[\s()-]/g, ""))
+);
+
+/** True when this contact method should show a fixed, uneditable @. */
+export function showsHandlePrefix(type, value) {
+  if (!HANDLE_KINDS.has(resolveContactType(type)?.kind)) return false;
+  const raw = String(value || "").trim();
+  if (!raw) return true;
+  if (asHttpUrl(raw)) return false;
+  if (looksLikeTelegramPhone(type, raw)) return false;
+  return true;
+}
+
+/** Handle text for the edit field: drop a typed or pasted leading @. */
+export function handleFieldValue(type, value) {
+  const raw = String(value ?? "");
+  if (!showsHandlePrefix(type, raw)) return raw;
+  return raw.replace(/^\s*@+/, "");
+}
+
+/** Read-only contact text, with one @ in front of a social handle. */
+export function displayContactValue(type, value) {
+  const raw = String(value || "").trim();
+  if (!raw || !showsHandlePrefix(type, raw)) return raw;
+  const handle = raw.replace(/^@+/, "");
+  return handle ? `@${handle}` : "";
+}
 
 const digitsOf = (value) => String(value || "").replace(/[^\d+]/g, "");
 

@@ -15,7 +15,7 @@ import { screenPadding, spacing, useTheme } from '../../../constants/theme';
 import { ENDPOINTS, apiFetch } from '../../../helpers/api';
 import { appendLocalImage } from '../../../helpers/localImage';
 import { formatDate, formatPhone, isPhoneContactType } from '../../../helpers/common';
-import { contactHref } from '../../../helpers/contactMethods';
+import { contactHref, displayContactValue } from '../../../helpers/contactMethods';
 import useConnection from '../../../helpers/useConnection';
 import useDiscardGuard from '../../../helpers/useDiscardGuard';
 import { useOneShot, useSubmitGuard } from '../../../helpers/useSubmitGuard';
@@ -292,7 +292,7 @@ const EditContactScreen = () => {
             {Array.isArray(person.extra_contacts) && person.extra_contacts.map((c, idx) => {
               if (!c?.value) return null;
               const label = c.type || 'Other Contact';
-              const value = isPhoneContactType(c.type) ? formatPhone(c.value) : c.value;
+              const value = isPhoneContactType(c.type) ? formatPhone(c.value) : displayContactValue(c.type, c.value);
               return (
                 <View key={`extra_${idx}`} style={styles.readOnlyField}>
                   <Text style={styles.label}>{label}</Text>

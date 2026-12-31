@@ -7,10 +7,12 @@ import { textInputKeyboardProps } from "./KeyboardDoneAccessory";
 import { formatPhone, isPhoneContactType } from "../helpers/common";
 import {
   canonicalContactType,
+  handleFieldValue,
   keyboardForContactType,
   matchContactTypes,
   placeholderForContactType,
   resolveContactType,
+  showsHandlePrefix,
 } from "../helpers/contactMethods";
 
 let nextRowKey = 0;
@@ -23,7 +25,7 @@ export function contactRowsFrom(phone, extraContacts) {
     ...(Array.isArray(extraContacts) ? extraContacts : []).map((c) => ({
       _key: newRowKey(),
       type: c?.type || "",
-      value: isPhoneContactType(c?.type) ? formatPhone(c?.value) : (c?.value || ""),
+      value: isPhoneContactType(c?.type) ? formatPhone(c?.value) : handleFieldValue(c?.type, c?.value || ""),
     })),
   ];
 }
@@ -38,7 +40,7 @@ export function contactPayloadFrom(rows) {
   const extra = [];
   rows.forEach(({ type, value }) => {
     const t = canonicalContactType(type);
-    const v = (value || "").trim();
+    const v = handleFieldValue(t, value || "").trim();
     if (!v) return;
     if (!phone && t.toLowerCase() === "phone") phone = formatPhone(v);
     else extra.push({ type: t || "Other", value: isPhoneContactType(t) ? formatPhone(v) : v });
@@ -111,6 +113,10 @@ const ContactMethodsEditor = ({ rows, onChange, fixedRows = [], addLabel = "Add 
       {rows.map((row, index) => {
         const suggestions = focusedIndex === index ? matchContactTypes(row.type) : [];
         const keyboardType = keyboardForContactType(row.type);
+        const handleType = showsHandlePrefix(row.type, "");
+        const prefix = showsHandlePrefix(row.type, row.value);
+        const fieldValue = handleType ? handleFieldValue(row.type, row.value) : row.value;
+        const valueLabel = row.type || `Contact method ${index + 1}`;
         return (
           <View key={row._key ?? index} style={styles.rowBlock}>
             <View style={styles.row}>
@@ -127,17 +133,38 @@ const ContactMethodsEditor = ({ rows, onChange, fixedRows = [], addLabel = "Add 
                 accessibilityLabel={`Contact method ${index + 1} type`}
                 {...textInputKeyboardProps()}
               />
-              <TextInput
-                style={styles.valueInput}
-                value={row.value}
-                onChangeText={(text) => update(index, { value: text })}
-                onFocus={() => setFocusedIndex(null)}
-                placeholder={placeholderForContactType(row.type)}
-                placeholderTextColor={theme.colors.placeholder}
-                autoCapitalize={keyboardType === "default" && !resolveContactType(row.type) ? "sentences" : "none"}
-                accessibilityLabel={row.type || `Contact method ${index + 1}`}
-                {...textInputKeyboardProps({ keyboardType })}
-              />
+              {handleType ? (
+                <View style={styles.handleField}>
+                  {prefix ? (
+                    <Text style={styles.atPrefix} accessibilityElementsHidden importantForAccessibility="no">
+                      @
+                    </Text>
+                  ) : null}
+                  <TextInput
+                    style={styles.handleInput}
+                    value={fieldValue}
+                    onChangeText={(text) => update(index, { value: handleFieldValue(row.type, text) })}
+                    onFocus={() => setFocusedIndex(null)}
+                    placeholder={placeholderForContactType(row.type)}
+                    placeholderTextColor={theme.colors.placeholder}
+                    autoCapitalize="none"
+                    accessibilityLabel={prefix ? `${valueLabel}, @` : valueLabel}
+                    {...textInputKeyboardProps({ keyboardType })}
+                  />
+                </View>
+              ) : (
+                <TextInput
+                  style={styles.valueInput}
+                  value={row.value}
+                  onChangeText={(text) => update(index, { value: text })}
+                  onFocus={() => setFocusedIndex(null)}
+                  placeholder={placeholderForContactType(row.type)}
+                  placeholderTextColor={theme.colors.placeholder}
+                  autoCapitalize={keyboardType === "default" && !resolveContactType(row.type) ? "sentences" : "none"}
+                  accessibilityLabel={valueLabel}
+                  {...textInputKeyboardProps({ keyboardType })}
+                />
+              )}
               <IconButton
                 name="remove-circle-outline"
                 color={theme.colors.dangerText}
@@ -154,7 +181,7 @@ const ContactMethodsEditor = ({ rows, onChange, fixedRows = [], addLabel = "Add 
                     style={styles.suggestion}
                     onPressIn={() => {
                       clearTimeout(blurTimer.current);
-                      update(index, { type: label });
+                      update(index, { type: label, value: handleFieldValue(label, row.value) });
                       setFocusedIndex(null);
                     }}
                     accessibilityRole="button"
@@ -220,6 +247,27 @@ const createStyles = (theme) => {
   valueInput: {
     ...inputBase,
     flex: 1,
+  },
+  handleField: {
+    ...inputBase,
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    paddingVertical: 0,
+    paddingHorizontal: 0,
+  },
+  atPrefix: {
+    paddingLeft: spacing.md,
+    fontSize: theme.fontSize.md,
+    color: theme.colors.text,
+  },
+  handleInput: {
+    flex: 1,
+    minHeight: theme.hitTarget,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.sm,
+    fontSize: theme.fontSize.md,
+    color: theme.colors.text,
   },
   removeSpacer: {
     width: theme.hitTarget,

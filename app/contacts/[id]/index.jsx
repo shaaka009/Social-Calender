@@ -21,7 +21,7 @@ import { getPersonAvatarColors, getPersonInitials } from '../../../helpers/avata
 import { cityRegion } from '../../../helpers/cities';
 import { readableTextOn } from '../../../helpers/color';
 import { daysSinceLocal, formatDate, formatPhone, isPhoneContactType } from '../../../helpers/common';
-import { contactHref } from '../../../helpers/contactMethods';
+import { contactHref, displayContactValue } from '../../../helpers/contactMethods';
 import { confirmDestructive } from '../../../helpers/confirm';
 import { canShowMap } from '../../../helpers/maps';
 import { useBlockPerson } from '../../../helpers/useBlocks';
@@ -130,7 +130,7 @@ const ContactProfileScreen = () => {
     ];
     if (Array.isArray(p.extra_contacts)) {
       p.extra_contacts.forEach((c, idx) => {
-        const value = isPhoneContactType(c?.type) ? formatPhone(c?.value) : (c?.value || '');
+        const value = isPhoneContactType(c?.type) ? formatPhone(c?.value) : displayContactValue(c?.type, c?.value);
         rows.push({
           id: `extra_${idx}`,
           label: c?.type || 'Other Contact',

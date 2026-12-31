@@ -17,7 +17,7 @@ import { apiFetch, ENDPOINTS } from "../../helpers/api";
 import { getPersonAvatarColors, getPersonInitials } from "../../helpers/avatar";
 import { cityRegion } from "../../helpers/cities";
 import { formatDate, formatPhone, isPhoneContactType } from "../../helpers/common";
-import { contactHref } from "../../helpers/contactMethods";
+import { contactHref, displayContactValue } from "../../helpers/contactMethods";
 import { canShowMap } from "../../helpers/maps";
 import useContacts from "../../helpers/useContacts";
 import useDashboard from "../../helpers/useDashboard";
@@ -145,7 +145,7 @@ const ProfileScreen = () => {
         items.push({
           id: `extra_${idx}`,
           label: c?.type || "Other Contact",
-          value: c?.value ? (isPhoneContactType(c?.type) ? formatPhone(c.value) : c.value) : "-",
+          value: c?.value ? (isPhoneContactType(c?.type) ? formatPhone(c.value) : displayContactValue(c?.type, c.value)) : "-",
         });
       });
     }
