@@ -94,25 +94,16 @@ const ContactGallery = ({ contact, onViewerChange }) => {
             <Text style={styles.meta}>{shared ? `Shared with ${name}` : 'Only you'}</Text>
           </View>
         </View>
-        {isAdding ? (
-          <View
-            style={styles.addBusy}
-            accessibilityRole="button"
-            accessibilityLabel="Add photo"
-            accessibilityState={{ disabled: true, busy: true }}
-          >
-            <ActivityIndicator color={theme.colors.primaryDark} />
-          </View>
-        ) : (
-          <IconButton
-            name="add"
-            size={28}
-            color={theme.colors.primaryDark}
-            onPress={handleAdd}
-            accessibilityLabel="Add photo"
-            disabled={!photos}
-          />
-        )}
+        <CustomButton
+          title="Add"
+          variant="text"
+          size="sm"
+          icon="add"
+          onPress={handleAdd}
+          loading={isAdding}
+          disabled={!photos}
+          accessibilityLabel="Add photo"
+        />
       </View>
 
       {photos ? (
@@ -234,12 +225,6 @@ const createStyles = (theme) => StyleSheet.create({
   },
   error: {
     alignItems: 'flex-start',
-  },
-  addBusy: {
-    minWidth: theme.hitTarget,
-    minHeight: theme.hitTarget,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   grid: {
     flexDirection: 'row',
