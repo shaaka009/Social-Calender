@@ -203,25 +203,12 @@ const ContactProfileScreen = () => {
 
   const handleDeleteContact = async () => {
     if (isDeleting) return;
-    const consequences = person.is_app_user
-      ? [
-        `Remove ${person.first_name || 'them'} from your contacts`,
-        'Remove you from their contacts',
-        'Delete the notes, nickname, tags, and reminders set on this contact',
-        'Stop sharing interactions',
-        "Remove each of you from the other's events, including past ones, and delete invites between you",
-        'Delete all photos in your shared gallery for both of you',
-      ]
-      : [
-        'Remove this contact from your list',
-        'Delete all associated notes, photos, and reminders',
-      ];
-    const kept = person.is_app_user
-      ? "Each of you keeps your own interactions and private notes. Shared notes stay with whoever logged them. Find yours in Settings → Past interactions.\n\n"
-      : '';
+    const message = person.is_app_user
+      ? "Shared gallery photos and invites between you are deleted.\nYour interactions and private notes stay in Settings → Past interactions.\nThis cannot be undone."
+      : "This removes the contact and their notes, photos, and reminders.\nThis cannot be undone.";
     const confirmed = await confirmDestructive({
       title: `Delete ${displayName || 'contact'}?`,
-      message: `This will:\n${consequences.map((line) => `\u2022 ${line}`).join('\n')}\n\n${kept}This cannot be undone.`,
+      message,
       confirmLabel: 'Delete',
     });
     if (confirmed) await deleteContact();

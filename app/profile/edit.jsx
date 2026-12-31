@@ -329,7 +329,7 @@ const EditProfileScreen = () => {
           <View style={styles.modalCard} accessibilityRole="summary">
             <Text style={styles.modalTitle} accessibilityRole="header">Contact email</Text>
             <Text style={styles.modalBody}>
-              Your connections see this email. Anyone on Social Calendar who has it can also find you through search or their phone contacts. Clear it to stop that. Changing it will not affect how you sign in.
+              Connections see this email. Anyone who has it can find you. Clear it to hide it. Sign-in is unaffected.
             </Text>
             <Pressable
               style={styles.modalCloseButton}

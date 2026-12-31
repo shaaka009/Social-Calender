@@ -351,7 +351,7 @@ const EventDetailsScreen = () => {
               ) : null}
             </View>
             <Text style={styles.hint}>
-              Guests see the title, type, dates, and note for guests. Guests who accept can see each other&apos;s names and photos. Your notes, tags, and anyone who hasn&apos;t accepted stay private. To remove a guest, take them off the event.
+              Guests see the event and who&apos;s coming. Your notes and tags stay private.
             </Text>
             {guests.map((p) => {
               const name = displayNameFor(p);
