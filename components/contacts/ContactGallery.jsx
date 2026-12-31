@@ -100,13 +100,14 @@ const ContactGallery = ({ contact, onViewerChange }) => {
           accessibilityRole="button"
           accessibilityLabel="Add photo"
           accessibilityState={{ disabled: !photos || isAdding, busy: isAdding }}
+          hitSlop={10}
           style={({ pressed }) => [styles.add, pressed && styles.pressed, (!photos || isAdding) && styles.addDisabled]}
         >
           {isAdding ? (
             <ActivityIndicator color={theme.colors.primaryDark} />
           ) : (
             <>
-              <Ionicons name="add" size={28} color={theme.colors.primaryDark} />
+              <Ionicons name="add" size={theme.fontSize.lg} color={theme.colors.primaryDark} />
               <Text style={styles.addLabel}>Add</Text>
             </>
           )}
@@ -209,7 +210,7 @@ const createStyles = (theme) => StyleSheet.create({
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     flexWrap: 'wrap',
     gap: spacing.sm,
   },
@@ -234,7 +235,7 @@ const createStyles = (theme) => StyleSheet.create({
     alignItems: 'flex-start',
   },
   add: {
-    minHeight: theme.hitTarget,
+    height: theme.typography.subheading.lineHeight,
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.xs,
