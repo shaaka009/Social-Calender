@@ -33,7 +33,46 @@ const formatTimeAgo = (dateString) => {
   return formatDate(past, 'medium');
 };
 
-const NotificationCard = React.memo(({ notification, onPress }) => {
+const eventIdOf = (notification) => {
+  const event = notification?.event;
+  return event && typeof event === 'object' ? event.id : event;
+};
+
+const peopleForNotification = (notification, events) => {
+  const eventId = eventIdOf(notification);
+  const event = eventId == null ? null : events.find((item) => String(item.id) === String(eventId));
+  const aboutEvent = notification.type === 'UPCOMING_EVENT' || notification.type === 'EVENT_INVITE';
+  if (aboutEvent && event) {
+    if (Array.isArray(event.people) && event.people.length) return { people: event.people, hostId: null };
+    if (event.host?.id) return { people: [event.host, ...(event.guests || [])], hostId: event.host.id };
+    if (event.person?.id) return { people: [event.person], hostId: null };
+  }
+  // An invite names the host even before that event is on the dashboard.
+  if (notification.type === 'EVENT_INVITE' && notification.person?.id) {
+    return { people: [notification.person], hostId: notification.person.id };
+  }
+  if (notification.person?.id) return { people: [notification.person], hostId: null };
+  return { people: [], hostId: null };
+};
+
+const PersonAvatar = ({ person, size, style }) => {
+  const theme = useTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
+  const box = { width: size, height: size, borderRadius: size / 2 };
+  if (person.profile_picture_url) {
+    return <Image source={{ uri: person.profile_picture_url }} style={[styles.avatar, box, style]} />;
+  }
+  const avatarColors = getPersonAvatarColors(person);
+  return (
+    <View style={[styles.avatar, box, styles.avatarPlaceholder, { backgroundColor: avatarColors.bg }, style]}>
+      <Text style={[styles.avatarText, { color: avatarColors.fg, fontSize: size > 40 ? theme.fontSize.md : theme.fontSize.sm }]} maxFontSizeMultiplier={1.2}>
+        {getPersonInitials(person)}
+      </Text>
+    </View>
+  );
+};
+
+const NotificationCard = React.memo(({ notification, events, onPress }) => {
   const theme = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
   const getIcon = () => {
@@ -47,26 +86,41 @@ const NotificationCard = React.memo(({ notification, onPress }) => {
     }
   };
 
-  const person = notification.person;
-  const hasProfilePic = person && person.profile_picture_url;
-  const hasPerson = person && person.first_name;
+  const { people, hostId } = peopleForNotification(notification, events);
+  const aboutEvent = notification.type === 'UPCOMING_EVENT' || notification.type === 'EVENT_INVITE';
+  const visiblePeople = people.slice(0, 3);
+  const remainingPeopleCount = Math.max(0, people.length - 3);
 
   const renderAvatar = () => {
-    if (hasProfilePic) {
-      return <Image source={{ uri: person.profile_picture_url }} style={styles.avatar} />;
-    }
-    if (hasPerson) {
-      const avatarColors = getPersonAvatarColors(person);
+    if (aboutEvent && visiblePeople.length) {
       return (
-        <View style={[styles.avatar, styles.avatarPlaceholder, { backgroundColor: avatarColors.bg }]}>
-          <Text style={[styles.avatarText, { color: avatarColors.fg }]} maxFontSizeMultiplier={1.2}>
-            {getPersonInitials(person)}
-          </Text>
+        <View style={styles.peopleRow}>
+          {visiblePeople.map((person, index) => {
+            const emphasize = hostId != null && person.id === hostId;
+            return (
+              <View
+                key={`${person.id}-${index}`}
+                style={[styles.personAvatarWrap, index > 0 && styles.personAvatarOverlap]}
+              >
+                <PersonAvatar person={person} size={emphasize ? 40 : 26} />
+              </View>
+            );
+          })}
+          {remainingPeopleCount > 0 ? (
+            <View style={[styles.personAvatarWrap, styles.personAvatarOverlap]}>
+              <View style={[styles.countBadge, styles.avatarPlaceholder]}>
+                <Text style={styles.countText}>+{remainingPeopleCount}</Text>
+              </View>
+            </View>
+          ) : null}
         </View>
       );
     }
+    if (visiblePeople.length === 1) {
+      return <PersonAvatar person={visiblePeople[0]} size={AVATAR_SIZE} style={styles.avatarGap} />;
+    }
     return (
-      <View style={[styles.avatar, styles.avatarPlaceholder, styles.iconContainer]}>
+      <View style={[styles.avatar, styles.avatarGap, styles.avatarPlaceholder, styles.iconContainer]}>
         <Ionicons name={getIcon()} size={24} color={theme.colors.primaryDark} />
       </View>
     );
@@ -103,12 +157,12 @@ const NotificationCard = React.memo(({ notification, onPress }) => {
 });
 NotificationCard.displayName = 'NotificationCard';
 
-const NotificationList = ({ notifications = [], onNotificationPress }) => {
+const NotificationList = ({ notifications = [], events = [], onNotificationPress }) => {
   const theme = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
   const renderNotificationItem = React.useCallback(({ item }) => (
-    <NotificationCard notification={item} onPress={onNotificationPress} />
-  ), [onNotificationPress]);
+    <NotificationCard notification={item} events={events} onPress={onNotificationPress} />
+  ), [events, onNotificationPress]);
 
   const notificationKeyExtractor = React.useCallback((item) => String(item.id), []);
 
@@ -149,7 +203,7 @@ const createStyles = (theme) => StyleSheet.create({
   },
   card: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
+    alignItems: 'center',
     minHeight: theme.hitTarget,
     padding: spacing.md,
     backgroundColor: theme.colors.primaryLight,
@@ -162,7 +216,33 @@ const createStyles = (theme) => StyleSheet.create({
     width: AVATAR_SIZE,
     height: AVATAR_SIZE,
     borderRadius: AVATAR_SIZE / 2,
+  },
+  avatarGap: {
     marginRight: spacing.md,
+  },
+  peopleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginRight: spacing.md,
+  },
+  personAvatarWrap: {
+    borderRadius: 20,
+    borderWidth: 1.5,
+    borderColor: theme.colors.primaryLight,
+  },
+  personAvatarOverlap: {
+    marginLeft: -10,
+  },
+  countBadge: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    backgroundColor: theme.colors.backgroundSecondary,
+  },
+  countText: {
+    fontSize: theme.fontSize.xs,
+    fontWeight: theme.fonts.bold,
+    color: theme.colors.text,
   },
   avatarPlaceholder: {
     alignItems: 'center',

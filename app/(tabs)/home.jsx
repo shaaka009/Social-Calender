@@ -40,6 +40,7 @@ const Home = () => {
         <CalendarPreview events={dashboard?.events || []} />
         <NotificationList
           notifications={dashboard?.notifications || []}
+          events={dashboard?.events || []}
           onNotificationPress={handleNotificationPress}
         />
       </ScrollView>
