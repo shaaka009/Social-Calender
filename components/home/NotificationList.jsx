@@ -67,7 +67,14 @@ const PersonAvatar = ({ person, size, style }) => {
   const avatarColors = getPersonAvatarColors(person);
   return (
     <View style={[styles.avatar, box, styles.avatarPlaceholder, { backgroundColor: avatarColors.bg }, style]}>
-      <Text style={[styles.avatarText, { color: avatarColors.fg, fontSize: size > 40 ? theme.fontSize.md : theme.fontSize.sm }]} maxFontSizeMultiplier={1.2}>
+      <Text
+        style={[
+          styles.avatarText,
+          { color: avatarColors.fg, fontSize: size === EVENT_PHOTO_SIZE ? theme.fontSize.xs : theme.fontSize.sm },
+          size === EVENT_PHOTO_SIZE && styles.eventPhotoInitials,
+        ]}
+        maxFontSizeMultiplier={1.2}
+      >
         {getPersonInitials(person)}
       </Text>
     </View>
@@ -241,21 +248,21 @@ const createStyles = (theme) => StyleSheet.create({
   personAvatarWrap: {
     borderRadius: EVENT_PHOTO_SIZE / 2,
     borderWidth: 1.5,
-    borderColor: theme.colors.primaryLight,
+    borderColor: theme.colors.backgroundSecondary,
   },
   personAvatarOverlap: {
     marginLeft: -10,
   },
   countBadge: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    backgroundColor: theme.colors.backgroundSecondary,
+    width: EVENT_PHOTO_SIZE,
+    height: EVENT_PHOTO_SIZE,
+    borderRadius: EVENT_PHOTO_SIZE / 2,
+    backgroundColor: theme.colors.border,
   },
   countText: {
     fontSize: theme.fontSize.xs,
     fontWeight: theme.fonts.bold,
-    color: theme.colors.text,
+    color: theme.colors.textLight,
   },
   avatarPlaceholder: {
     alignItems: 'center',
@@ -267,6 +274,9 @@ const createStyles = (theme) => StyleSheet.create({
   avatarText: {
     fontSize: theme.fontSize.md,
     fontWeight: theme.fonts.semibold,
+  },
+  eventPhotoInitials: {
+    fontWeight: theme.fonts.bold,
   },
   content: {
     flex: 1,
