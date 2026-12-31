@@ -94,16 +94,23 @@ const ContactGallery = ({ contact, onViewerChange }) => {
             <Text style={styles.meta}>{shared ? `Shared with ${name}` : 'Only you'}</Text>
           </View>
         </View>
-        <CustomButton
-          title="Add"
-          variant="text"
-          size="sm"
-          icon="add"
+        <Pressable
           onPress={handleAdd}
-          loading={isAdding}
-          disabled={!photos}
+          disabled={!photos || isAdding}
+          accessibilityRole="button"
           accessibilityLabel="Add photo"
-        />
+          accessibilityState={{ disabled: !photos || isAdding, busy: isAdding }}
+          style={({ pressed }) => [styles.add, pressed && styles.pressed, (!photos || isAdding) && styles.addDisabled]}
+        >
+          {isAdding ? (
+            <ActivityIndicator color={theme.colors.primaryDark} />
+          ) : (
+            <>
+              <Ionicons name="add" size={28} color={theme.colors.primaryDark} />
+              <Text style={styles.addLabel}>Add</Text>
+            </>
+          )}
+        </Pressable>
       </View>
 
       {photos ? (
@@ -225,6 +232,19 @@ const createStyles = (theme) => StyleSheet.create({
   },
   error: {
     alignItems: 'flex-start',
+  },
+  add: {
+    minHeight: theme.hitTarget,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+  },
+  addLabel: {
+    ...theme.typography.subheading,
+    color: theme.colors.primaryDark,
+  },
+  addDisabled: {
+    opacity: 0.4,
   },
   grid: {
     flexDirection: 'row',
