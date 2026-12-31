@@ -7,8 +7,8 @@ from django.contrib.auth import authenticate, get_user_model
 from django.contrib.auth.tokens import default_token_generator
 from django.db import IntegrityError
 from django.db import models
-from django.db.models import Q
-from django.db.models.functions import Lower
+from django.db.models import Q, Value
+from django.db.models.functions import Concat, Lower
 from django.db import transaction
 from django.core.mail import send_mail
 from django.shortcuts import get_object_or_404
@@ -848,12 +848,11 @@ class UserSearchViewSet(viewsets.ReadOnlyModelViewSet):
         if '@' in query:
             queryset = queryset.filter(account__person__contact_email__iexact=query)
         else:
-            queryset = queryset.filter(
-                Q(first_name__icontains=query) |
-                Q(last_name__icontains=query) |
-                Q(account__person__first_name__icontains=query) |
-                Q(account__person__last_name__icontains=query)
-            )
+            # Signup counts first and last name together toward the 3-letter minimum.
+            queryset = queryset.alias(
+                full_name=Concat("first_name", Value(" "), "last_name"),
+                person_full_name=Concat("account__person__first_name", Value(" "), "account__person__last_name"),
+            ).filter(Q(full_name__icontains=query) | Q(person_full_name__icontains=query))
 
         return queryset.select_related("account__person").order_by(
             "account__person__first_name", "account__person__last_name", "id"

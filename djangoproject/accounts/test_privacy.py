@@ -283,6 +283,13 @@ class UserSearchPrivacyTests(PrivacyTestBase):
         self.assertNotIn("email", results[0])
         self.assertNotIn("bob@example.com", str(results))
 
+    def test_full_name_match(self):
+        jo_user, jo = create_user_with_person("jo@example.com", first_name="", last_name="")
+        jo_user.first_name, jo_user.last_name = "Jo", "L"
+        jo_user.save()
+        self.assertEqual([r["person_id"] for r in self.search("jo l")], [jo.id])
+        self.assertEqual([r["person_id"] for r in self.search("Bob Test")], [self.bob.id])
+
     def test_search_includes_profile_picture(self):
         self.bob.profile_picture.save(
             "bob.png",
