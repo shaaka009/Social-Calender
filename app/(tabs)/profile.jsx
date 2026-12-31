@@ -12,6 +12,7 @@ import SkeletonBlock from "../../components/SkeletonBlock";
 import ScreenState from "../../components/ScreenState";
 import ScreenWrapper from "../../components/ScreenWrapper";
 import { screenPadding, spacing, TAG_PILL_HEIGHT, tagPill, useTheme } from "../../constants/theme";
+import { addContactUrl } from "../../helpers/addLink";
 import { apiFetch, ENDPOINTS } from "../../helpers/api";
 import { getPersonAvatarColors, getPersonInitials } from "../../helpers/avatar";
 import { cityRegion } from "../../helpers/cities";
@@ -184,11 +185,10 @@ const ProfileScreen = () => {
   const mapStatusTitle = data.location ? "Map unavailable" : "No location added";
 
   const shareProfile = () => {
-    // Name only: the contact email is usually the sign-in email and is meant for connections.
-    const name = `${data.first_name || ""} ${data.last_name || ""}`.trim();
-    const target = name.length >= 3 ? `"${name}"` : "my name";
+    const link = addContactUrl(data.id);
+    if (!link) return;
     Share.share({
-      message: `Join me on Social Calendar! To find me in the app, open Contacts, tap +, and search for ${target}.\nhttps://join-social.com`,
+      message: `Add me on Social Calendar.\n${link}`,
     }).catch(() => {});
   };
 

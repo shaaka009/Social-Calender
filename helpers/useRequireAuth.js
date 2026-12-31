@@ -1,5 +1,6 @@
-import { router, useSegments } from 'expo-router';
+import { router, usePathname, useSegments } from 'expo-router';
 import { useEffect, useState } from 'react';
+import { rememberAddLink } from './addLink';
 import { hasLikelySession } from './api';
 import { ignorePushTaps } from './push';
 
@@ -17,6 +18,7 @@ const PUBLIC_SEGMENTS = new Set([
  */
 export default function useRequireAuth() {
   const segments = useSegments();
+  const pathname = usePathname();
   const [checking, setChecking] = useState(true);
 
   useEffect(() => {
@@ -38,6 +40,7 @@ export default function useRequireAuth() {
       const ok = await hasLikelySession();
       if (cancelled) return;
       if (!ok) {
+        if (root === 'add') rememberAddLink(pathname.split('/')[2]);
         router.replace('/welcome');
       }
       setChecking(false);
@@ -46,7 +49,7 @@ export default function useRequireAuth() {
     return () => {
       cancelled = true;
     };
-  }, [segments]);
+  }, [segments, pathname]);
 
   return checking;
 }

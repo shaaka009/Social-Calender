@@ -1,3 +1,6 @@
+import { router } from "expo-router";
+import { takeAddLink } from "./addLink";
+
 /**
  * Home becomes the only screen. Welcome, sign-in, and onboarding are dropped
  * so the back gesture has nothing behind the tabs.
@@ -13,4 +16,6 @@ export function resetToHome(navigation) {
     index: 0,
     routes: [{ name: "(tabs)" }],
   });
+  const addId = takeAddLink();
+  if (addId) router.push(`/add/${addId}`);
 }

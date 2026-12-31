@@ -4,7 +4,7 @@
     "details": [
       {
         "appID": "P6R3GJTPJM.com.joinsocial.calendar",
-        "paths": ["/reset.html", "/reset", "/reset-password/*"]
+        "paths": ["/reset.html", "/reset", "/reset-password/*", "/add/*"]
       }
     ]
   }

@@ -13,6 +13,7 @@
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "com.joinsocial.calendar",
+      "associatedDomains": ["applinks:join-social.com"],
       "buildNumber": "1",
       "infoPlist": {
         "LSApplicationQueriesSchemes": [
@@ -31,6 +32,21 @@
           "data": [
             {
               "scheme": "socialcalendar"
+            }
+          ],
+          "category": [
+            "BROWSABLE",
+            "DEFAULT"
+          ]
+        },
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [
+            {
+              "scheme": "https",
+              "host": "join-social.com",
+              "pathPrefix": "/add/"
             }
           ],
           "category": [

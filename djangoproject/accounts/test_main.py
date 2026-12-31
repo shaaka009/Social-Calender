@@ -1128,6 +1128,18 @@ class UserSearchAPITests(APITestCase):
         self.assertTrue(resp.data[0]["connection_status"]["is_mutual"])
         self.assertEqual(resp.data[0]["connection_status"]["status"], Connection.ACCEPTED)
 
+    def test_lookup_by_person_id(self):
+        resp = self.client.get(reverse("user-search-detail", args=[self.alice_person.id]))
+        self.assertEqual(resp.status_code, status.HTTP_200_OK)
+        self.assertEqual(resp.data["person_id"], self.alice_person.id)
+        self.assertEqual(resp.data["connection_status"]["status"], "none")
+
+    def test_lookup_hides_self_and_unknown_people(self):
+        own = self.client.get(reverse("user-search-detail", args=[self.bob_person.id]))
+        missing = self.client.get(reverse("user-search-detail", args=[999999]))
+        self.assertEqual(own.status_code, status.HTTP_404_NOT_FOUND)
+        self.assertEqual(missing.status_code, status.HTTP_404_NOT_FOUND)
+
 
 class PasswordResetFlowTests(APITestCase):
     """Ensure password reset confirm endpoint resets the password successfully."""

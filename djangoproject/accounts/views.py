@@ -831,19 +831,24 @@ class UserSearchViewSet(viewsets.ReadOnlyModelViewSet):
     MIN_QUERY_LENGTH = 3
     MAX_RESULTS = 20
 
-    def get_queryset(self):
+    def visible_users(self):
         User = get_user_model()
-        query = self.request.query_params.get('q', '').strip()
-        if len(query) < self.MIN_QUERY_LENGTH:
-            return User.objects.none()
-
         queryset = User.objects.filter(
             is_active=True,
             account__isnull=False,
         ).exclude(id=self.request.user.id)
-        queryset = queryset.exclude(
+        return queryset.exclude(
             account__person_id__in=blocked_person_ids(get_or_create_person_for_user(self.request.user).id)
-        )
+        ).select_related("account__person")
+
+    def get_queryset(self):
+        query = self.request.query_params.get('q', '').strip()
+        if self.action != "retrieve" and len(query) < self.MIN_QUERY_LENGTH:
+            return get_user_model().objects.none()
+
+        queryset = self.visible_users()
+        if self.action == "retrieve":
+            return queryset
 
         if '@' in query:
             queryset = queryset.filter(account__person__contact_email__iexact=query)
@@ -854,7 +859,7 @@ class UserSearchViewSet(viewsets.ReadOnlyModelViewSet):
                 person_full_name=Concat("account__person__first_name", Value(" "), "account__person__last_name"),
             ).filter(Q(full_name__icontains=query) | Q(person_full_name__icontains=query))
 
-        return queryset.select_related("account__person").order_by(
+        return queryset.order_by(
             "account__person__first_name", "account__person__last_name", "id"
         )
 
@@ -862,6 +867,14 @@ class UserSearchViewSet(viewsets.ReadOnlyModelViewSet):
         queryset = self.filter_queryset(self.get_queryset())[:self.MAX_RESULTS]
         serializer = self.get_serializer(queryset, many=True)
         return Response(serializer.data)
+
+    def retrieve(self, request, *args, **kwargs):
+        # Share links use the person id, which is what Add contact posts.
+        person_id = str(kwargs.get("pk", ""))
+        if not person_id.isdigit():
+            return Response(status=status.HTTP_404_NOT_FOUND)
+        user = get_object_or_404(self.get_queryset(), account__person_id=int(person_id))
+        return Response(self.get_serializer(user).data)
 
 
 class UserMatchAPIView(APIView):
