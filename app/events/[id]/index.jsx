@@ -45,6 +45,7 @@ const EventDetailsScreen = () => {
 
   // Snapshot kept after deletion so the screen doesn't refetch/flip to "not found" while popping.
   const [deletedEvent, setDeletedEvent] = React.useState(null);
+  const [selectedIds, setSelectedIds] = React.useState([]);
   const [reporting, setReporting] = React.useState(false);
   const [reportedGuest, setReportedGuest] = React.useState(null);
   const { blockPerson, isBlocking } = useBlockPerson();
@@ -149,12 +150,18 @@ const EventDetailsScreen = () => {
     }
   });
 
+  const selected = uninvited.filter((person) => selectedIds.includes(person.id));
+  const allSelected = uninvited.length > 0 && selected.length === uninvited.length;
+  const toggleSelected = (personId) => {
+    setSelectedIds((ids) => (ids.includes(personId) ? ids.filter((id) => id !== personId) : [...ids, personId]));
+  };
+
   // One request per person, so each invite counts against the server's rate limit.
-  const inviteAll = () => runInvite(async () => {
+  const inviteSelected = () => runInvite(async () => {
     let sent = 0;
     let failure = null;
     try {
-      for (const person of uninvited) {
+      for (const person of selected) {
         const updated = await apiFetch(`${ENDPOINTS.EVENT_DETAIL(eventId)}invite/`, {
           method: 'POST',
           body: JSON.stringify({ person_id: person.id }),
@@ -166,10 +173,14 @@ const EventDetailsScreen = () => {
       failure = err.message || 'Something went wrong. Please try again.';
       queryClient.invalidateQueries({ queryKey: eventDetailKey(eventId) });
     }
-    if (sent) queryClient.invalidateQueries({ queryKey: ['events'] });
+    if (sent) {
+      const invited = new Set(selected.slice(0, sent).map((person) => person.id));
+      setSelectedIds((ids) => ids.filter((id) => !invited.has(id)));
+      queryClient.invalidateQueries({ queryKey: ['events'] });
+    }
     Toast.show(
       failure
-        ? `Invited ${sent} of ${uninvited.length}. ${failure}`
+        ? `Invited ${sent} of ${selected.length}. ${failure}`
         : `Invited ${sent} ${sent === 1 ? 'person' : 'people'}`,
       {
         duration: Toast.durations.LONG,
@@ -340,13 +351,11 @@ const EventDetailsScreen = () => {
           <View style={styles.section}>
             <View style={styles.sectionHeader}>
               <Text style={styles.sectionTitle} accessibilityRole="header">Invitations</Text>
-              {uninvited.length ? (
-                <CustomButton
-                  title="Invite all"
-                  variant="outline"
-                  size="sm"
+              {uninvited.length > 1 ? (
+                <HeaderTextButton
+                  title={allSelected ? 'Clear' : 'Select all'}
                   disabled={isResponding}
-                  onPress={inviteAll}
+                  onPress={() => setSelectedIds(allSelected ? [] : uninvited.map((person) => person.id))}
                 />
               ) : null}
             </View>
@@ -357,20 +366,34 @@ const EventDetailsScreen = () => {
               const name = displayNameFor(p);
               const status = inviteStatus[p.id];
               if (status) return <InfoRow key={p.id} label={name} value={INVITE_LABELS[status]} />;
+              const checked = selectedIds.includes(p.id);
               return (
-                <View key={p.id} style={[styles.infoRow, styles.inviteRow]}>
+                <Pressable
+                  key={p.id}
+                  style={({ pressed }) => [styles.infoRow, styles.inviteRow, pressed && styles.pressed]}
+                  onPress={() => toggleSelected(p.id)}
+                  disabled={isResponding}
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked, disabled: isResponding }}
+                  accessibilityLabel={name}
+                >
                   <Text style={styles.inviteName}>{name}</Text>
-                  <CustomButton
-                    title="Invite"
-                    variant="outline"
-                    size="sm"
-                    disabled={isResponding}
-                    accessibilityLabel={`Invite ${name}`}
-                    onPress={() => sendInviteAction('invite', { person_id: p.id }, `Invited ${name}`)}
+                  <Ionicons
+                    name={checked ? 'checkmark-circle' : 'ellipse-outline'}
+                    size={24}
+                    color={checked ? theme.colors.primaryDark : theme.colors.textLight}
                   />
-                </View>
+                </Pressable>
               );
             })}
+            {uninvited.length ? (
+              <CustomButton
+                title={selected.length > 1 ? `Invite ${selected.length}` : 'Invite'}
+                onPress={inviteSelected}
+                loading={isResponding}
+                disabled={!selected.length}
+              />
+            ) : null}
           </View>
         ) : null}
 
