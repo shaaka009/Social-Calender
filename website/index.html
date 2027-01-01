@@ -23,12 +23,14 @@
       </header>
 
       <main class="page landing" id="content">
-        <h1>Social Calendar</h1>
-        <p class="lede">
-          Social Calendar is a calendar and contacts app for keeping up with
-          people. You keep a list of contacts, see birthdays and events on a
-          calendar, and get reminders when it has been a while since you talked.
-        </p>
+        <div class="intro">
+          <h1>Social Calendar</h1>
+          <p class="lede">
+            Social Calendar is a calendar and contacts app for keeping up with
+            people. You keep a list of contacts, see birthdays and events on a
+            calendar, and get reminders when it has been a while since you talked.
+          </p>
+        </div>
 
         <section class="feature">
           <div class="feature-copy">
@@ -49,108 +51,112 @@
           />
         </section>
 
-        <section class="feature">
-          <div class="feature-copy">
-            <h2>Contacts and tags</h2>
-            <p>
-              Contacts is the list of people you keep. You can search by name
-              or tag, and filter the list with tags. On this screen the tag
-              filters are Anjali’s Friends, College, DE, and Family.
-            </p>
-          </div>
-          <img
-            class="shot"
-            src="/screenshot-contacts.png"
-            width="660"
-            height="1434"
-            alt="Contacts list with a search box and tag filters for Anjali’s Friends, College, DE, and Family."
-          />
-        </section>
-
-        <section class="feature">
-          <div class="feature-copy">
-            <h2>A contact’s page</h2>
-            <p>
-              A contact’s page shows that person’s tags, how many interactions
-              you have logged, and how many days it has been since you last
-              talked. Anj’s page shows 7 interactions, 2 tags, Anjali’s Friends
-              and Family, and 460 days since last contact.
-            </p>
-          </div>
-          <img
-            class="shot"
-            src="/screenshot-contact.png"
-            width="660"
-            height="590"
-            alt="Anj’s contact page showing 7 interactions, 2 tags, 460 days since last contact, and tags Anjali’s Friends and Family."
-          />
-        </section>
-
-        <section class="feature">
-          <div class="feature-copy">
-            <h2>Birthdays</h2>
-            <p>
-              A birthday saved on a contact appears as an event. Mishu San’s
-              birthday is on January 1, 2027. The event is created from the
-              birthday on the contact profile.
-            </p>
-          </div>
-          <img
-            class="shot"
-            src="/screenshot-birthday.png"
-            width="660"
-            height="1434"
-            alt="Event details for Mishu San’s Birthday on January 1, 2027, noting that the birthday is generated from the contact."
-          />
-        </section>
-
-        <section class="feature">
-          <div class="feature-copy">
-            <h2>Events and invitations</h2>
-            <p>
-              The Events tab lists upcoming plans. You can invite people to an
-              event, and a guest can accept. In this example, New Year Brunch
-              is from Maya Patel, the invite is Accepted, and the note for
-              guests says “I’ll book a table for 11.”
-            </p>
-          </div>
-          <div class="shots">
+        <div class="feature-group" role="group" aria-label="Contacts">
+          <section class="feature feature-flip">
+            <div class="feature-copy">
+              <h2>Contacts and tags</h2>
+              <p>
+                Contacts is the list of people you keep. You can search by name
+                or tag, and filter the list with tags. On this screen the tag
+                filters are Anjali’s Friends, College, DE, and Family.
+              </p>
+            </div>
             <img
               class="shot"
-              src="/screenshot-events.png"
+              src="/screenshot-contacts.png"
               width="660"
               height="1434"
-              alt="Events list with Mishu’s 27th birthday today, New Year Brunch from Maya, and Catch-up Lunch from Ethan."
+              alt="Contacts list with a search box and tag filters for Anjali’s Friends, College, DE, and Family."
             />
+          </section>
+
+          <section class="feature">
+            <div class="feature-copy">
+              <h2>A contact’s page</h2>
+              <p>
+                A contact’s page shows that person’s tags, how many interactions
+                you have logged, and how many days it has been since you last
+                talked. Anj’s page shows 7 interactions, 2 tags, Anjali’s Friends
+                and Family, and 460 days since last contact.
+              </p>
+            </div>
             <img
               class="shot"
-              src="/screenshot-invite.png"
+              src="/screenshot-contact.png"
+              width="660"
+              height="590"
+              alt="Anj’s contact page showing 7 interactions, 2 tags, 460 days since last contact, and tags Anjali’s Friends and Family."
+            />
+          </section>
+
+          <section class="feature feature-flip">
+            <div class="feature-copy">
+              <h2>Reminders to stay in touch</h2>
+              <p>
+                The contacts list can show how long it has been since you last
+                talked to someone, so you can see who you have not reached in a
+                while. On this list, Anj shows 460 days since last contact.
+              </p>
+            </div>
+            <img
+              class="shot"
+              src="/screenshot-contacts.png"
               width="660"
               height="1434"
-              alt="New Year Brunch event details: January 2, 2027, host Maya Patel, invite accepted, and a note for guests."
+              alt="Contacts list showing days since last contact, including 460 days for Anj and 4 days for Lines."
             />
-          </div>
-        </section>
+          </section>
+        </div>
 
-        <section class="feature">
-          <div class="feature-copy">
-            <h2>Reminders to stay in touch</h2>
-            <p>
-              The contacts list can show how long it has been since you last
-              talked to someone, so you can see who you have not reached in a
-              while. On this list, Anj shows 460 days since last contact.
-            </p>
-          </div>
-          <img
-            class="shot"
-            src="/screenshot-contacts.png"
-            width="660"
-            height="1434"
-            alt="Contacts list showing days since last contact, including 460 days for Anj and 4 days for Lines."
-          />
-        </section>
+        <div class="feature-group" role="group" aria-label="Plans">
+          <section class="feature">
+            <div class="feature-copy">
+              <h2>Birthdays</h2>
+              <p>
+                A birthday saved on a contact appears as an event. Mishu San’s
+                birthday is on January 1, 2027. The event is created from the
+                birthday on the contact profile.
+              </p>
+            </div>
+            <img
+              class="shot"
+              src="/screenshot-birthday.png"
+              width="660"
+              height="1434"
+              alt="Event details for Mishu San’s Birthday on January 1, 2027, noting that the birthday is generated from the contact."
+            />
+          </section>
 
-        <section class="feature">
+          <section class="feature feature-stack">
+            <div class="feature-copy">
+              <h2>Events and invitations</h2>
+              <p>
+                The Events tab lists upcoming plans. You can invite people to an
+                event, and a guest can accept. In this example, New Year Brunch
+                is from Maya Patel, the invite is Accepted, and the note for
+                guests says “I’ll book a table for 11.”
+              </p>
+            </div>
+            <div class="shots">
+              <img
+                class="shot"
+                src="/screenshot-events.png"
+                width="660"
+                height="1434"
+                alt="Events list with Mishu’s 27th birthday today, New Year Brunch from Maya, and Catch-up Lunch from Ethan."
+              />
+              <img
+                class="shot"
+                src="/screenshot-invite.png"
+                width="660"
+                height="1434"
+                alt="New Year Brunch event details: January 2, 2027, host Maya Patel, invite accepted, and a note for guests."
+              />
+            </div>
+          </section>
+        </div>
+
+        <section class="feature feature-flip">
           <div class="feature-copy">
             <h2>Photo galleries</h2>
             <p>

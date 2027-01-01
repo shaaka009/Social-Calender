@@ -221,6 +221,24 @@ a:hover {
   max-width: var(--max);
 }
 
+.landing .intro {
+  padding: 0.5rem 0 0.75rem;
+}
+
+.landing .intro h1 {
+  font-size: clamp(2.25rem, 6vw, 3.25rem);
+}
+
+.landing .intro .lede {
+  margin-bottom: 2.75rem;
+  max-width: 36rem;
+  font-size: 1.125rem;
+}
+
+.landing .feature-group {
+  margin: 0 0 0.5rem;
+}
+
 .landing .feature {
   display: flex;
   flex-wrap: wrap;
@@ -229,6 +247,15 @@ a:hover {
   margin: 0 0 2.5rem;
   padding-top: 1.5rem;
   border-top: 1px solid var(--line);
+}
+
+.landing .feature-group .feature {
+  margin-bottom: 1.75rem;
+}
+
+.landing .feature-group .feature + .feature {
+  border-top-color: transparent;
+  padding-top: 0.25rem;
 }
 
 .landing .feature-copy {
@@ -254,12 +281,27 @@ a:hover {
   gap: 1rem;
 }
 
+.landing .feature-stack {
+  flex-direction: column;
+}
+
+.landing .feature-stack .feature-copy {
+  max-width: var(--max);
+}
+
 .landing .shot {
   display: block;
   width: min(100%, 16.5rem);
   height: auto;
   border: 1px solid var(--line);
   border-radius: 0.75rem;
+}
+
+@media (min-width: 720px) {
+  .landing .feature-flip .shot,
+  .landing .feature-flip .shots {
+    order: -1;
+  }
 }
 
 .prose {
