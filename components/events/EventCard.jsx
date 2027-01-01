@@ -4,8 +4,9 @@ import React, { useMemo } from 'react';
 import { Image } from 'expo-image';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { EVENT_TYPES } from '../../constants/eventTypes';
-import { screenPadding, spacing, useTheme } from '../../constants/theme';
+import { screenPadding, spacing, tagPill, useTheme } from '../../constants/theme';
 import { getPersonAvatarColors, getPersonInitials } from '../../helpers/avatar';
+import { readableTextOn } from '../../helpers/color';
 import { parseDateLocal } from '../../helpers/common';
 import { formatEventListDate } from './eventDates';
 
@@ -88,6 +89,9 @@ const EventCard = React.memo(({
   isSelectionDisabled = false,
   onToggleSelect = null,
   onSelectionDisabledPress = null,
+  // Day popup: the modal title already has the date, and notes crowd out rows.
+  compact = false,
+  onPress = null,
 }) => {
   const theme = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
@@ -152,14 +156,31 @@ const EventCard = React.memo(({
       onToggleSelect(event);
       return;
     }
+    if (onPress) {
+      onPress(event);
+      return;
+    }
     router.push(`/events/${event.id}`);
-  }, [event, isSelectionDisabled, isSelectionMode, onSelectionDisabledPress, onToggleSelect]);
+  }, [event, isSelectionDisabled, isSelectionMode, onPress, onSelectionDisabledPress, onToggleSelect]);
 
   const hostName = event.host?.first_name || event.host?.last_name;
   const fromHost = hostName ? ` - from ${hostName}` : '';
   // Shorten very long titles so the host's name isn't cut off.
   const shownTitle = fromHost && displayTitle?.length > 60 ? `${displayTitle.slice(0, 60).replace(/\s+\S*$/, '').trimEnd()}…` : displayTitle;
-  const a11yLabel = `${displayTitle}${fromHost}, ${formattedRange}${isToday ? ', today' : ''}`;
+  const tagNames = (event.tags || []).map((tag) => tag.name).filter(Boolean).join(', ');
+  const a11yLabel = `${displayTitle}${fromHost}${compact ? '' : `, ${formattedRange}`}${isToday ? ', today' : ''}${compact && tagNames ? `, ${tagNames}` : ''}`;
+  const tags = compact && event.tags?.length > 0 ? (
+    <View style={styles.tagContainer}>
+      {event.tags.map((tag) => {
+        const tagColor = tag.color || theme.colors.textLight;
+        return (
+          <View key={tag.id} style={[styles.tag, { backgroundColor: tagColor }]}>
+            <Text style={[styles.tagText, { color: readableTextOn(tagColor) }]}>{tag.name}</Text>
+          </View>
+        );
+      })}
+    </View>
+  ) : null;
   const a11yProps = isSelectionMode
     ? {
       accessibilityRole: 'checkbox',
@@ -198,7 +219,7 @@ const EventCard = React.memo(({
             ) : (
               <Text style={styles.eventTitle} numberOfLines={2}>{displayTitle}</Text>
             )}
-            <Text style={styles.eventDate}>{formattedRange}</Text>
+            {!compact && <Text style={styles.eventDate}>{formattedRange}</Text>}
             {visiblePeople.length > 0 && (
               <View style={styles.peopleRow}>
                 {visiblePeople.map((person, index) => {
@@ -267,11 +288,12 @@ const EventCard = React.memo(({
                 )}
               </View>
             )}
-            {event.notes && (
+            {!compact && event.notes ? (
               <Text style={styles.eventNotes} numberOfLines={2}>
                 {event.notes}
               </Text>
-            )}
+            ) : null}
+            {tags}
           </View>
         ) : (
           <View style={styles.mainRow}>
@@ -324,12 +346,13 @@ const EventCard = React.memo(({
               ) : (
                 <Text style={styles.eventTitle} numberOfLines={2}>{displayTitle}</Text>
               )}
-              <Text style={styles.eventDate}>{formattedRange}</Text>
-              {event.notes && (
+              {!compact && <Text style={styles.eventDate}>{formattedRange}</Text>}
+              {!compact && event.notes ? (
                 <Text style={styles.eventNotes} numberOfLines={2}>
                   {event.notes}
                 </Text>
-              )}
+              ) : null}
+              {tags}
             </View>
           </View>
         )}
@@ -497,6 +520,19 @@ const createStyles = (theme) => StyleSheet.create({
   eventNotes: {
     ...theme.typography.caption,
     color: theme.colors.textLight,
+  },
+  tagContainer: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.xs,
+    marginTop: spacing.xs,
+  },
+  tag: {
+    ...tagPill,
+  },
+  tagText: {
+    fontSize: theme.fontSize.caption,
+    fontWeight: theme.fonts.medium,
   },
 });
 
