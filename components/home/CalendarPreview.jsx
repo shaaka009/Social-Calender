@@ -545,7 +545,7 @@ const CalendarPreview = ({ events = [] }) => {
                 name="close"
                 onPress={closeEventModal}
                 accessibilityLabel="Close"
-                color={theme.colors.textLight}
+                color={theme.colors.onPrimary}
               />
             </View>
             <ScrollView style={styles.eventList}>
@@ -662,7 +662,8 @@ const createStyles = (theme) => StyleSheet.create({
     backgroundColor: theme.colors.elevated,
     borderRadius: theme.radius.lg,
     borderWidth: 1,
-    borderColor: theme.colors.primary,
+    // Darker shade of primary; the fill purple is too bright as a 1px edge.
+    borderColor: '#7f2e80',
     overflow: 'hidden',
     width: '100%',
     maxHeight: '80%',
@@ -675,13 +676,14 @@ const createStyles = (theme) => StyleSheet.create({
     paddingLeft: spacing.lg,
     paddingRight: spacing.xs,
     paddingVertical: spacing.xs,
+    backgroundColor: theme.colors.primary,
     borderBottomWidth: 1,
     borderBottomColor: theme.colors.border,
   },
   modalTitle: {
     ...theme.typography.subheading,
     flex: 1,
-    color: theme.colors.text,
+    color: theme.colors.onPrimary,
   },
   eventList: {
     paddingVertical: spacing.xs,
