@@ -1,6 +1,18 @@
 import { Contact, ContactField, getPermissionsAsync, requestPermissionsAsync } from 'expo-contacts';
 import { Platform } from 'react-native';
 
+const APPLE_IMPORT_FIELDS = [
+  ContactField.GIVEN_NAME,
+  ContactField.FAMILY_NAME,
+  ContactField.FULL_NAME,
+  ContactField.COMPANY,
+  ContactField.EMAILS,
+  ContactField.PHONES,
+  ContactField.BIRTHDAY,
+  ContactField.IMAGE,
+  ContactField.NOTE,
+];
+
 export const MAX_CONTACT_EMAILS = 500;
 
 export async function getContactPermission() {
@@ -28,4 +40,13 @@ export async function readContactEmails() {
     }
   }
   return emails;
+}
+
+/** Open the iOS contact picker and read the fields the manual form stores. */
+export async function pickAppleContact() {
+  if (Platform.OS !== 'ios') return null;
+  const contact = await Contact.presentPicker();
+  if (!contact) return null;
+  // shortcut: iOS notes stay empty until Apple grants the contacts-notes entitlement
+  return contact.getDetails(APPLE_IMPORT_FIELDS);
 }
