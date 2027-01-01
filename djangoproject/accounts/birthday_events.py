@@ -7,7 +7,7 @@ from typing import Dict, Iterable, List
 
 from .dates import today_for_person
 from .models import Connection, Person
-from .serializers import PersonSerializer, can_view_person_details
+from .serializers import PersonSerializer, TagSerializer, can_view_person_details
 
 
 def add_months(value: date, months: int) -> date:
@@ -54,7 +54,29 @@ def _birthday_title(name: str) -> str:
     return f"{name}'s Birthday"
 
 
-def _build_virtual_birthday_event(person: Person, occurrence: date, source_today: date, person_data: Dict) -> Dict:
+def _birthday_tags_by_person_id(user_person: Person, context: Dict) -> Dict[int, list]:
+    """One tag per contact, using the same pick as guest event tags."""
+    # views imports this module, so the shared picker is loaded here.
+    from .views import _suggested_tag_name
+
+    tags_by_person: Dict[int, list] = {}
+    connections = (
+        Connection.objects.filter(owner=user_person, status=Connection.ACCEPTED)
+        .prefetch_related("tags")
+    )
+    for conn in connections:
+        tags = list(conn.tags.all())
+        chosen = _suggested_tag_name([[tag.name for tag in tags]])
+        tag = next((item for item in tags if item.name == chosen), None) if chosen else None
+        tags_by_person[conn.target_id] = (
+            TagSerializer([tag], many=True, context=context).data if tag else []
+        )
+    return tags_by_person
+
+
+def _build_virtual_birthday_event(
+    person: Person, occurrence: date, source_today: date, person_data: Dict, tags: list
+) -> Dict:
     name = _display_name(person_data, person.id)
     title = _birthday_title(name)
     display_title = title
@@ -75,7 +97,7 @@ def _build_virtual_birthday_event(person: Person, occurrence: date, source_today
         "notes": "",
         "people": [person_data],
         "person": person_data,
-        "tags": [],
+        "tags": tags,
         "created_at": None,
         "updated_at": None,
         "is_virtual": True,
@@ -120,12 +142,14 @@ def build_virtual_birthday_events(user_person: Person, today: date | None = None
     window_start = add_months(today, -6)
     window_end = add_months(today, 6)
     context = {"request": request}
+    tags_by_person = _birthday_tags_by_person_id(user_person, context)
 
     result: List[Dict] = []
     for person in birthday_people_for_user(user_person):
         if not person.birthday or not can_view_person_details(context, person):
             continue
         person_data = PersonSerializer(person, context=context).data
+        tags = tags_by_person.get(person.id, [])
 
         last_occurrence, next_occurrence = _birthday_occurrences_around_today(person.birthday, today)
         candidates = [last_occurrence, next_occurrence]
@@ -137,7 +161,7 @@ def build_virtual_birthday_events(user_person: Person, today: date | None = None
             seen_dates.add(occurrence)
 
             if window_start <= occurrence <= window_end:
-                result.append(_build_virtual_birthday_event(person, occurrence, today, person_data))
+                result.append(_build_virtual_birthday_event(person, occurrence, today, person_data, tags))
 
     result.sort(key=lambda item: item["start_date"])
     return result

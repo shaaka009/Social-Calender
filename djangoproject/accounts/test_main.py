@@ -28,6 +28,7 @@ from .models import (
     Interaction,
     Event,
     Notification,
+    Tag,
 )
 from .birthday_events import add_months
 from .dates import today_for_person
@@ -762,6 +763,53 @@ class EventAPITests(APITestCase):
 
         self.assertEqual(patch_resp.status_code, status.HTTP_404_NOT_FOUND)
         self.assertEqual(delete_resp.status_code, status.HTTP_404_NOT_FOUND)
+
+    def test_virtual_birthday_uses_the_contact_tag(self):
+        today = date.today()
+        tagged_day = add_months(today, 1)
+        plain_day = add_months(today, 2)
+
+        _, tagged_person = create_user_with_person(
+            "tagged-bday@example.com",
+            first_name="Tagged",
+            birthday=date(1992, tagged_day.month, tagged_day.day),
+        )
+        _, plain_person = create_user_with_person(
+            "plain-bday@example.com",
+            first_name="Plain",
+            birthday=date(1993, plain_day.month, plain_day.day),
+        )
+        tagged_conn = Connection.objects.create(
+            owner=self.person, target=tagged_person, status=Connection.ACCEPTED
+        )
+        Connection.objects.create(owner=tagged_person, target=self.person, status=Connection.ACCEPTED)
+        Connection.objects.create(owner=self.person, target=plain_person, status=Connection.ACCEPTED)
+        Connection.objects.create(owner=plain_person, target=self.person, status=Connection.ACCEPTED)
+
+        fam = Tag.objects.create(owner=self.person, name="Fam", color="#111111")
+        college = Tag.objects.create(owner=self.person, name="College", color="#222222")
+        tagged_conn.tags.add(fam, college)
+
+        resp = self.client.get(self.event_list_url)
+        self.assertEqual(resp.status_code, status.HTTP_200_OK)
+        tagged = next(
+            e for e in resp.data if e.get("is_virtual") and e.get("person_id") == tagged_person.id
+        )
+        plain = next(
+            e for e in resp.data if e.get("is_virtual") and e.get("person_id") == plain_person.id
+        )
+        # Same pick as guest event tags: alphabetical when a contact has several.
+        self.assertEqual([tag["name"] for tag in tagged["tags"]], ["College"])
+        self.assertEqual(tagged["tags"][0]["id"], college.id)
+        self.assertEqual(tagged["tags"][0]["color"], "#222222")
+        self.assertEqual(plain["tags"], [])
+
+        dash = self.client.get(reverse("dashboard"))
+        self.assertEqual(dash.status_code, status.HTTP_200_OK)
+        dash_tagged = next(
+            e for e in dash.data["events"] if e.get("is_virtual") and e.get("person_id") == tagged_person.id
+        )
+        self.assertEqual([tag["name"] for tag in dash_tagged["tags"]], ["College"])
 
 # ---------------------------------------------------------------------------
 # Notification serializer logic
