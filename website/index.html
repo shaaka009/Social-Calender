@@ -3,10 +3,10 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Social Calendar — Stay close to the people who matter</title>
+    <title>Social Calendar — A calendar and contacts app</title>
     <meta
       name="description"
-      content="Social Calendar helps you remember birthdays, plan time together, and keep relationships warm."
+      content="Social Calendar is a calendar and contacts app for keeping up with people: contacts, birthdays, events, and reminders."
     />
     <link rel="stylesheet" href="/styles.css" />
   </head>
@@ -22,16 +22,164 @@
         </nav>
       </header>
 
-      <main class="hero" id="content">
-        <h1 class="hero-brand">Social Calendar</h1>
-        <p class="hero-line">
-          Remember the people who matter — birthdays, plans, and the little check-ins
-          that keep friendships alive.
+      <main class="page landing" id="content">
+        <h1>Social Calendar</h1>
+        <p class="lede">
+          Social Calendar is a calendar and contacts app for keeping up with
+          people. You keep a list of contacts, see birthdays and events on a
+          calendar, and get reminders when it has been a while since you talked.
         </p>
-        <div class="cta-row">
-          <a class="btn btn-primary" href="/support">Get updates</a>
-          <a class="btn btn-ghost" href="/privacy">Privacy</a>
-        </div>
+
+        <section class="feature">
+          <div class="feature-copy">
+            <h2>Home calendar</h2>
+            <p>
+              Home shows a week or month calendar with events on the days they
+              fall. January 2027 shows a birthday on the 1st and New Year
+              Brunch on the 2nd. Below the calendar, Home lists reminders, such
+              as “New Year Brunch is in 1 day.”
+            </p>
+          </div>
+          <img
+            class="shot"
+            src="/screenshot-home.png"
+            width="660"
+            height="1434"
+            alt="Home screen with a January 2027 month calendar, events on several days, and a reminder that New Year Brunch is in 1 day."
+          />
+        </section>
+
+        <section class="feature">
+          <div class="feature-copy">
+            <h2>Contacts and tags</h2>
+            <p>
+              Contacts is a list of people you add. You can tag them and filter
+              the list. Anj is tagged Family. Lines is tagged College. Search
+              looks at names and tags.
+            </p>
+          </div>
+          <img
+            class="shot"
+            src="/screenshot-contacts.png"
+            width="660"
+            height="1434"
+            alt="Contacts list with tags for Anjali’s Friends, College, DE, and Family, and days since last contact under several names."
+          />
+        </section>
+
+        <section class="feature">
+          <div class="feature-copy">
+            <h2>A contact’s page</h2>
+            <p>
+              Each contact has tags, a count of interactions, and how many days
+              since you last talked. Anj’s page shows 7 interactions, 2 tags,
+              and 460 days since last contact. The Gallery tab holds photos
+              shared with that person.
+            </p>
+          </div>
+          <img
+            class="shot"
+            src="/screenshot-contact.png"
+            width="660"
+            height="590"
+            alt="Anj’s contact page showing 7 interactions, 2 tags, 460 days since last contact, and tags Anjali’s Friends and Family."
+          />
+        </section>
+
+        <section class="feature">
+          <div class="feature-copy">
+            <h2>Birthdays</h2>
+            <p>
+              A birthday saved on a contact appears as an event. Mishu San’s
+              birthday is on January 1, 2027. The event is created from the
+              birthday on the contact profile.
+            </p>
+          </div>
+          <img
+            class="shot"
+            src="/screenshot-birthday.png"
+            width="660"
+            height="1434"
+            alt="Event details for Mishu San’s Birthday on January 1, 2027, noting that the birthday is generated from the contact."
+          />
+        </section>
+
+        <section class="feature">
+          <div class="feature-copy">
+            <h2>Events and invitations</h2>
+            <p>
+              The Events tab lists upcoming plans. You can invite people, and
+              they can accept. New Year Brunch is on January 2, 2027, hosted by
+              Maya Patel. The invitation shows the date, a note for guests
+              (“I’ll book a table for 11.”), and who else is coming.
+            </p>
+          </div>
+          <div class="shots">
+            <img
+              class="shot"
+              src="/screenshot-events.png"
+              width="660"
+              height="1434"
+              alt="Events list with Mishu’s 27th birthday today, New Year Brunch from Maya, and Catch-up Lunch from Ethan."
+            />
+            <img
+              class="shot"
+              src="/screenshot-invite.png"
+              width="660"
+              height="1434"
+              alt="New Year Brunch event details: January 2, 2027, host Maya Patel, invite accepted, and a note for guests."
+            />
+          </div>
+        </section>
+
+        <section class="feature">
+          <div class="feature-copy">
+            <h2>Reminders to stay in touch</h2>
+            <p>
+              Each contact can show how long it has been since you last talked.
+              On the contacts list, Anj shows 460 days since last contact, and
+              Lines shows 4 days. You can turn on No Contact Alert for a person.
+              Home then reminds you when you have not talked in a while.
+            </p>
+          </div>
+        </section>
+
+        <section class="feature">
+          <div class="feature-copy">
+            <h2>Photo galleries</h2>
+            <p>
+              A connected contact has a Gallery tab. You and that person can
+              both add photos, see who added each one, and remove a photo.
+              On Jordan Brooks’s page the gallery is empty, with an Add button
+              and a note that you and Jordan can both add and remove photos.
+            </p>
+          </div>
+          <img
+            class="shot"
+            src="/screenshot-gallery.png"
+            width="660"
+            height="750"
+            alt="Jordan Brooks contact Gallery tab with no photos yet and an Add button."
+          />
+        </section>
+
+        <section class="feature">
+          <div class="feature-copy">
+            <h2>Contacts map</h2>
+            <p>
+              The Map tab places contacts by the city on their profile. People
+              in the same area appear together. You can search or filter the
+              map by tag, the same way as the contacts list.
+            </p>
+          </div>
+          <img
+            class="shot"
+            src="/screenshot-map.png"
+            width="660"
+            height="1434"
+            alt="Map of contacts clustered by city across North America, with tag filters above the map."
+          />
+        </section>
       </main>
 
       <footer class="site-footer">

@@ -221,6 +221,47 @@ a:hover {
   max-width: var(--max);
 }
 
+.landing .feature {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 1.25rem 2rem;
+  margin: 0 0 2.5rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--line);
+}
+
+.landing .feature-copy {
+  flex: 1 1 16rem;
+  max-width: var(--max);
+}
+
+.landing .feature h2 {
+  font-family: var(--font-display);
+  font-size: 1.35rem;
+  font-weight: 600;
+  margin: 0 0 0.6rem;
+}
+
+.landing .feature p {
+  margin: 0;
+  color: var(--ink-soft);
+}
+
+.landing .shots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+
+.landing .shot {
+  display: block;
+  width: min(100%, 16.5rem);
+  height: auto;
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+}
+
 .prose {
   max-width: var(--max);
 }
