@@ -4,11 +4,10 @@ import { router } from 'expo-router';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Reanimated, { cancelAnimation, Easing as ReanimatedEasing, runOnJS, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
-import { EVENT_TYPES } from '../../constants/eventTypes';
 import { eventBarColor } from '../../constants/tagColors';
-import { screenPadding, spacing, tagPill, useTheme } from '../../constants/theme';
-import { readableTextOn } from '../../helpers/color';
+import { screenPadding, spacing, useTheme } from '../../constants/theme';
 import { formatDate, formatDateLocal, parseDateLocal } from '../../helpers/common';
+import EventCard from '../events/EventCard';
 import IconButton from '../IconButton';
 import { buildEventsByDate, getEventRange, toIsoDate } from './calendarPreviewCalculations';
 
@@ -117,59 +116,6 @@ const calendarThemeFor = (theme) => ({
     more: { fontSize: theme.fontSize.xs, fontWeight: theme.fonts.semibold },
   },
 });
-
-const EventPreview = ({ event, onPress }) => {
-  const theme = useTheme();
-  const styles = useMemo(() => createStyles(theme), [theme]);
-  const title = event.display_title || event.title;
-  const personName = event.person
-    ? `${event.person.first_name || ''} ${event.person.last_name || ''}`.trim()
-    : '';
-  return (
-    <Pressable
-      style={({ pressed }) => [styles.eventPreview, pressed && styles.pressed]}
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={[title, personName].filter(Boolean).join(', ')}
-    >
-      <View style={styles.eventIcon}>
-        <Ionicons
-          name={EVENT_TYPES.find(t => t.value === event.type)?.icon || 'calendar-outline'}
-          size={28}
-          color={theme.colors.primaryDark}
-        />
-        {event.person && (
-          <View style={[
-            styles.eventBadge,
-            { backgroundColor: theme.colors.primary }
-          ]}>
-            <Ionicons name="person" size={16} color={theme.colors.onPrimary} />
-          </View>
-        )}
-      </View>
-      <View style={styles.eventInfo}>
-        <Text style={styles.eventTitle} numberOfLines={2}>{title}</Text>
-        <View style={styles.eventDetails}>
-          {personName ? (
-            <Text style={styles.eventPerson} numberOfLines={1}>{personName}</Text>
-          ) : null}
-          {event.tags && event.tags.length > 0 && (
-            <View style={styles.tagContainer}>
-              {event.tags.map(tag => {
-                const tagColor = tag.color || theme.colors.textLight;
-                return (
-                  <View key={tag.id} style={[styles.tag, { backgroundColor: tagColor }]}>
-                    <Text style={[styles.tagText, { color: readableTextOn(tagColor) }]}>{tag.name}</Text>
-                  </View>
-                );
-              })}
-            </View>
-          )}
-        </View>
-      </View>
-    </Pressable>
-  );
-};
 
 const CalendarPreview = ({ events = [] }) => {
   const theme = useTheme();
@@ -599,14 +545,16 @@ const CalendarPreview = ({ events = [] }) => {
                 name="close"
                 onPress={closeEventModal}
                 accessibilityLabel="Close"
-                color={theme.colors.textLight}
+                color={theme.colors.textDark}
               />
             </View>
             <ScrollView style={styles.eventList}>
-              {selectedDate && eventsByDate[selectedDate]?.map(event => (
-                <EventPreview
+              {selectedDate && eventsByDate[selectedDate]?.map((event, index, dayEvents) => (
+                <EventCard
                   key={event.id}
                   event={event}
+                  compact
+                  hideDivider={index === dayEvents.length - 1}
                   onPress={() => {
                     closeEventModal();
                     router.push(`/events/${event.id}`);
@@ -713,6 +661,9 @@ const createStyles = (theme) => StyleSheet.create({
   modalContent: {
     backgroundColor: theme.colors.elevated,
     borderRadius: theme.radius.lg,
+    borderWidth: 1,
+    borderColor: theme.colors.primaryLight,
+    overflow: 'hidden',
     width: '100%',
     maxHeight: '80%',
     ...theme.shadows.medium,
@@ -724,77 +675,17 @@ const createStyles = (theme) => StyleSheet.create({
     paddingLeft: spacing.lg,
     paddingRight: spacing.xs,
     paddingVertical: spacing.xs,
+    backgroundColor: theme.colors.primaryLight,
     borderBottomWidth: 1,
     borderBottomColor: theme.colors.border,
   },
   modalTitle: {
     ...theme.typography.subheading,
     flex: 1,
-    color: theme.colors.text,
+    color: theme.colors.textDark,
   },
   eventList: {
-    padding: spacing.lg,
-  },
-  pressed: {
-    opacity: 0.6,
-  },
-  eventPreview: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: spacing.md,
-    backgroundColor: theme.colors.backgroundSecondary,
-    borderRadius: theme.radius.sm,
-    marginBottom: spacing.sm,
-    ...theme.shadows.small,
-  },
-  eventIcon: {
-    width: 48,
-    height: 48,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: spacing.md,
-    position: 'relative',
-  },
-  eventBadge: {
-    position: 'absolute',
-    bottom: -spacing.xs,
-    right: -spacing.xs,
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: theme.colors.background,
-  },
-  eventInfo: {
-    flex: 1,
-  },
-  eventTitle: {
-    fontSize: theme.fontSize.md,
-    fontWeight: theme.fonts.medium,
-    color: theme.colors.text,
-    marginBottom: spacing.xs,
-  },
-  eventPerson: {
-    fontSize: theme.fontSize.sm,
-    color: theme.colors.textLight,
-  },
-  eventDetails: {
-    flexDirection: 'column',
-    gap: spacing.xs,
-  },
-  tagContainer: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.xs,
-  },
-  tag: {
-    ...tagPill,
-  },
-  tagText: {
-    fontSize: theme.fontSize.caption,
-    fontWeight: theme.fonts.medium,
+    paddingVertical: spacing.xs,
   },
 });
 
