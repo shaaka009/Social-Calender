@@ -202,7 +202,7 @@ index bbdae6f..c3aec3a 100644
          >
            <LegendList
 diff --git a/node_modules/@super-calendar/native/src/components/MonthView.tsx b/node_modules/@super-calendar/native/src/components/MonthView.tsx
-index 312c6f9..5ad4ca7 100644
+index 312c6f9..6ee3af0 100644
 --- a/node_modules/@super-calendar/native/src/components/MonthView.tsx
 +++ b/node_modules/@super-calendar/native/src/components/MonthView.tsx
 @@ -29,6 +29,7 @@ import {
@@ -506,7 +506,7 @@ index 312c6f9..5ad4ca7 100644
                })}
              </View>
            </MonthGridSurface>
-@@ -2050,6 +2179,15 @@ const styles = StyleSheet.create({
+@@ -2050,6 +2179,17 @@ const styles = StyleSheet.create({
      alignSelf: "flex-end",
      marginRight: 4,
    },
@@ -514,6 +514,8 @@ index 312c6f9..5ad4ca7 100644
 +  dateMarker: {
 +    position: "absolute",
 +    right: "100%",
++    // Small gap so the cake does not sit on the date badge.
++    marginRight: 4,
 +    top: 0,
 +    bottom: 0,
 +    justifyContent: "center",
