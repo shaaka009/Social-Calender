@@ -92,6 +92,7 @@ const EventCard = React.memo(({
   // Day popup: the modal title already has the date, and notes crowd out rows.
   compact = false,
   onPress = null,
+  hideDivider = false,
 }) => {
   const theme = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
@@ -195,6 +196,7 @@ const EventCard = React.memo(({
       {...a11yProps}
       style={({ pressed }) => [
         styles.eventCard,
+        hideDivider && styles.eventCardLast,
         isToday && styles.eventCardToday,
         isSelectionMode && isSelected && styles.eventCardSelected,
         isSelectionMode && isSelectionDisabled && styles.eventCardSelectionDisabled,
@@ -398,6 +400,9 @@ const createStyles = (theme) => StyleSheet.create({
     backgroundColor: theme.colors.backgroundSecondary,
     borderBottomWidth: 1,
     borderBottomColor: theme.colors.border,
+  },
+  eventCardLast: {
+    borderBottomWidth: 0,
   },
   eventCardToday: {
     backgroundColor: theme.colors.primaryLight,

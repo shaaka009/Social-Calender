@@ -549,11 +549,12 @@ const CalendarPreview = ({ events = [] }) => {
               />
             </View>
             <ScrollView style={styles.eventList}>
-              {selectedDate && eventsByDate[selectedDate]?.map(event => (
+              {selectedDate && eventsByDate[selectedDate]?.map((event, index, dayEvents) => (
                 <EventCard
                   key={event.id}
                   event={event}
                   compact
+                  hideDivider={index === dayEvents.length - 1}
                   onPress={() => {
                     closeEventModal();
                     router.push(`/events/${event.id}`);
@@ -660,6 +661,9 @@ const createStyles = (theme) => StyleSheet.create({
   modalContent: {
     backgroundColor: theme.colors.elevated,
     borderRadius: theme.radius.lg,
+    borderWidth: 1,
+    borderColor: theme.colors.primary,
+    overflow: 'hidden',
     width: '100%',
     maxHeight: '80%',
     ...theme.shadows.medium,
