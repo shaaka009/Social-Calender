@@ -243,10 +243,6 @@ a:hover {
   margin: 0 0 1.5rem;
 }
 
-.landing .carousel.is-ready .carousel-slide {
-  margin: 0;
-}
-
 .landing .carousel-slide figcaption {
   margin: 0.75rem 0 0;
   max-width: var(--max);
@@ -261,15 +257,95 @@ a:hover {
   border-radius: 0.75rem;
 }
 
+.landing .carousel-caption,
 .landing .carousel-controls {
   display: none;
-  align-items: center;
-  gap: 1rem;
-  margin-top: 1rem;
+}
+
+.landing .carousel.is-ready .carousel-stage {
+  position: relative;
+  height: 22rem;
+  overflow: hidden;
+}
+
+.landing .carousel.is-ready .carousel-slide {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  margin: 0;
+  width: 9.5rem;
+  transition: transform 280ms ease, opacity 280ms ease;
+}
+
+.landing .carousel.is-ready .carousel-slide.is-jump {
+  transition: none;
+}
+
+.landing .carousel.is-ready .shot {
+  width: 100%;
+}
+
+.landing .carousel.is-ready .carousel-slide figcaption {
+  display: none;
+}
+
+.landing .carousel.is-ready .is-center {
+  z-index: 3;
+  opacity: 1;
+  transform: translateX(-50%);
+}
+
+.landing .carousel.is-ready .is-left-1 {
+  z-index: 2;
+  opacity: 0.55;
+  transform: translateX(calc(-50% - 8.25rem)) scale(0.88);
+}
+
+.landing .carousel.is-ready .is-right-1 {
+  z-index: 2;
+  opacity: 0.55;
+  transform: translateX(calc(-50% + 8.25rem)) scale(0.88);
+}
+
+.landing .carousel.is-ready .is-left-2 {
+  z-index: 1;
+  opacity: 0.28;
+  transform: translateX(calc(-50% - 15rem)) scale(0.76);
+}
+
+.landing .carousel.is-ready .is-right-2 {
+  z-index: 1;
+  opacity: 0.28;
+  transform: translateX(calc(-50% + 15rem)) scale(0.76);
+}
+
+.landing .carousel.is-ready .is-off-left,
+.landing .carousel.is-ready .is-off-right {
+  z-index: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.landing .carousel.is-ready .is-off-left {
+  transform: translateX(calc(-50% - 22rem)) scale(0.7);
+}
+
+.landing .carousel.is-ready .is-off-right {
+  transform: translateX(calc(-50% + 22rem)) scale(0.7);
+}
+
+.landing .carousel.is-ready .carousel-caption {
+  display: block;
+  margin: 0.9rem 0 0;
+  max-width: var(--max);
+  color: var(--ink-soft);
 }
 
 .landing .carousel.is-ready .carousel-controls {
   display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-top: 1rem;
 }
 
 .landing .carousel-controls button {
@@ -286,10 +362,34 @@ a:hover {
   border-color: var(--ink);
 }
 
-.landing .carousel-status {
-  margin: 0;
-  color: var(--muted);
-  font-size: 0.95rem;
+@media (max-width: 720px) {
+  .landing .carousel.is-ready .carousel-stage {
+    height: 18.5rem;
+  }
+
+  .landing .carousel.is-ready .carousel-slide {
+    width: 8rem;
+  }
+
+  .landing .carousel.is-ready .is-left-1 {
+    transform: translateX(calc(-50% - 6.4rem)) scale(0.88);
+  }
+
+  .landing .carousel.is-ready .is-right-1 {
+    transform: translateX(calc(-50% + 6.4rem)) scale(0.88);
+  }
+
+  .landing .carousel.is-ready .is-left-2,
+  .landing .carousel.is-ready .is-right-2 {
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .landing .carousel.is-ready .carousel-slide {
+    transition: none;
+  }
 }
 
 .landing .feature-group {

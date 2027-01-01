@@ -3,15 +3,59 @@
   if (!root) return;
 
   var slides = Array.prototype.slice.call(root.querySelectorAll(".carousel-slide"));
-  var status = root.querySelector("[data-carousel-status]");
+  var caption = root.querySelector("[data-carousel-caption]");
+  var n = slides.length;
   var index = 0;
+  var prev = [];
+  var places = [
+    "is-center",
+    "is-left-1",
+    "is-left-2",
+    "is-right-1",
+    "is-right-2",
+    "is-off-left",
+    "is-off-right",
+  ];
+
+  function offsetOf(i) {
+    var d = ((i - index) % n + n) % n;
+    if (d > Math.floor(n / 2)) d -= n;
+    return d;
+  }
+
+  function placeOf(d) {
+    if (d === 0) return "is-center";
+    if (d === -1) return "is-left-1";
+    if (d === -2) return "is-left-2";
+    if (d === 1) return "is-right-1";
+    if (d === 2) return "is-right-2";
+    return d < 0 ? "is-off-left" : "is-off-right";
+  }
 
   function show(next) {
-    index = (next + slides.length) % slides.length;
+    index = ((next % n) + n) % n;
     slides.forEach(function (slide, i) {
-      slide.hidden = i !== index;
+      var d = offsetOf(i);
+      var jumped = prev[i] !== undefined && Math.abs(d - prev[i]) > 1;
+      places.forEach(function (name) {
+        slide.classList.remove(name);
+      });
+      slide.classList.toggle("is-jump", jumped);
+      slide.classList.add(placeOf(d));
+      slide.setAttribute("aria-hidden", d === 0 ? "false" : "true");
+      prev[i] = d;
     });
-    if (status) status.textContent = index + 1 + " of " + slides.length;
+    if (caption) {
+      caption.textContent = slides[index]
+        .querySelector("figcaption")
+        .textContent.replace(/\s+/g, " ")
+        .trim();
+    }
+    requestAnimationFrame(function () {
+      slides.forEach(function (slide) {
+        slide.classList.remove("is-jump");
+      });
+    });
   }
 
   root.classList.add("is-ready");
