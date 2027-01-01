@@ -240,8 +240,8 @@ a:hover {
 }
 
 .landing .carousel.is-ready {
-  width: min(100vw - 2rem, 58rem);
-  margin-left: calc(50% - min(50vw - 1rem, 29rem));
+  width: min(100vw - 2rem, 66rem);
+  margin-left: calc(50% - min(50vw - 1rem, 33rem));
 }
 
 .landing .carousel-frame {
@@ -352,25 +352,25 @@ a:hover {
 .landing .carousel.is-ready .is-left-1 {
   z-index: 2;
   opacity: 0.55;
-  transform: translateX(calc(-50% - 8.75rem)) scale(0.86);
+  transform: translateX(calc(-50% - 9.75rem)) scale(0.86);
 }
 
 .landing .carousel.is-ready .is-right-1 {
   z-index: 2;
   opacity: 0.55;
-  transform: translateX(calc(-50% + 8.75rem)) scale(0.86);
+  transform: translateX(calc(-50% + 9.75rem)) scale(0.86);
 }
 
 .landing .carousel.is-ready .is-left-2 {
   z-index: 1;
   opacity: 0.28;
-  transform: translateX(calc(-50% - 16rem)) scale(0.72);
+  transform: translateX(calc(-50% - 18rem)) scale(0.72);
 }
 
 .landing .carousel.is-ready .is-right-2 {
   z-index: 1;
   opacity: 0.28;
-  transform: translateX(calc(-50% + 16rem)) scale(0.72);
+  transform: translateX(calc(-50% + 18rem)) scale(0.72);
 }
 
 .landing .carousel.is-ready .is-off-left,
@@ -381,22 +381,27 @@ a:hover {
 }
 
 .landing .carousel.is-ready .is-off-left {
-  transform: translateX(calc(-50% - 23.5rem)) scale(0.64);
+  transform: translateX(calc(-50% - 26.5rem)) scale(0.64);
 }
 
 .landing .carousel.is-ready .is-off-right {
-  transform: translateX(calc(-50% + 23.5rem)) scale(0.64);
+  transform: translateX(calc(-50% + 26.5rem)) scale(0.64);
 }
 
 .landing .carousel.is-ready .carousel-caption {
   display: block;
   margin: 0.9rem auto 0;
   max-width: var(--max);
+  min-height: 4.95rem;
   color: var(--ink-soft);
   text-align: center;
 }
 
 @media (max-width: 720px) {
+  .landing .carousel.is-ready .carousel-caption {
+    min-height: 6.6rem;
+  }
+
   .landing .carousel.is-ready .carousel-stage {
     height: 29.5rem;
   }
