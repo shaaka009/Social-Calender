@@ -57,7 +57,7 @@ const Contacts = () => {
         <EmptyState
           icon="search-outline"
           title="No contacts match"
-          message="Try a different name or tag."
+          message="Try a different name, tag, or filter."
           actionLabel="Clear filters"
           actionVariant="outline"
           onAction={clearFilters}

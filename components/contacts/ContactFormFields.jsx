@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { spacing, useTheme } from '../../constants/theme';
 import { pickSquareImage } from '../../helpers/localImage';
 import { getPersonAvatarColors, getPersonInitials } from '../../helpers/avatar';
+import CityLocationField from '../CityLocationField';
 import ContactMethodsEditor from '../ContactMethodsEditor';
 import CustomInput from '../CustomInput';
 import MonthDayYearPicker from '../MonthDayYearPicker';
@@ -19,7 +20,7 @@ export const isLocalImage = (uri) =>
  * Fields shared by the add / edit manual-contact screens. Each screen owns its
  * state and submit logic.
  *
- * `values`: { profile_picture, first_name, last_name, nickname, organization, email, birthday, notes }
+ * `values`: { profile_picture, first_name, last_name, nickname, organization, email, birthday, location, notes }
  * `avatarPerson` seeds the placeholder avatar colors (defaults to `values`).
  */
 const ContactFormFields = ({
@@ -32,6 +33,7 @@ const ContactFormFields = ({
   onTagCreated,
   avatarPerson,
   firstNameRequired = false,
+  locationError = '',
 }) => {
   const theme = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
@@ -119,6 +121,14 @@ const ContactFormFields = ({
         value={values.birthday || null}
         onChange={(v) => onChange('birthday', v)}
         allowClear
+      />
+
+      <CityLocationField
+        optional
+        value={values.location || ''}
+        onChange={(v) => onChange('location', v)}
+        error={locationError}
+        hint="Used to filter this contact by city."
       />
 
       <CustomInput

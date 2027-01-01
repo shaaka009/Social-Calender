@@ -210,6 +210,32 @@ class ConnectionAPITests(APITestCase):
         self.assertEqual(conn.status, Connection.ACCEPTED)
         self.assertEqual(conn.target.owner, self.alice_person)
 
+    def test_manual_contact_stores_listed_city(self):
+        """Manual contacts can save a listed city on Person.location."""
+        self.client.force_authenticate(self.alice_user)
+        created = self.client.post(
+            self.connection_list_url,
+            {"first_name": "Manny", "location": "austin, texas, united states"},
+            format="json",
+        )
+        self.assertEqual(created.status_code, status.HTTP_201_CREATED, created.data)
+        self.assertEqual(created.data["target"]["location"], "Austin, Texas, United States")
+        conn = Connection.objects.get(id=created.data["id"])
+        patched = self.client.patch(
+            reverse("connection-detail", args=[conn.id]),
+            {"location": "denver, colorado, united states"},
+            format="json",
+        )
+        self.assertEqual(patched.status_code, status.HTTP_200_OK, patched.data)
+        self.assertEqual(patched.data["target"]["location"], "Denver, Colorado, United States")
+        rejected = self.client.patch(
+            reverse("connection-detail", args=[conn.id]),
+            {"location": "Boston"},
+            format="json",
+        )
+        self.assertEqual(rejected.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("location", rejected.data)
+
     def test_cannot_connect_to_other_users_manual_contact(self):
         """Users must not attach to another user's private manual Person row."""
         bob_manual = Person.objects.create(

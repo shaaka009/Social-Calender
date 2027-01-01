@@ -14,6 +14,7 @@ import ScreenWrapper from '../../components/ScreenWrapper';
 import ContactFormFields, { isLocalImage } from '../../components/contacts/ContactFormFields';
 import { screenPadding, spacing, useTheme } from '../../constants/theme';
 import { ENDPOINTS, apiFetch } from '../../helpers/api';
+import { locationProblem } from '../../helpers/cities';
 import { appendLocalImage } from '../../helpers/localImage';
 import { getPersonAvatarColors, getPersonInitials } from '../../helpers/avatar';
 import { getContactPermission, readContactEmails, requestContactPermission } from '../../helpers/phoneContacts';
@@ -35,6 +36,7 @@ const EMPTY_FORM = {
   organization: '',
   email: '',
   birthday: null,
+  location: '',
   notes: '',
   profile_picture: null,
 };
@@ -125,6 +127,7 @@ const AddContactScreen = () => {
   const [form, setForm] = useState(EMPTY_FORM);
   const [contactRows, setContactRows] = useState(() => contactRowsFrom('', []));
   const [selectedTags, setSelectedTags] = useState([]);
+  const [locationError, setLocationError] = useState('');
 
   const { isSubmitting, run } = useSubmitGuard();
   const goOnce = useOneShot();
@@ -135,6 +138,7 @@ const AddContactScreen = () => {
     || EMPTY_CONTACT_PAYLOAD !== JSON.stringify(contactPayloadFrom(contactRows));
   const { allowLeave } = useDiscardGuard(isDirty && !isSubmitting);
   const handleChange = (key, value) => {
+    if (key === 'location') setLocationError('');
     setForm(prev => ({ ...prev, [key]: value }));
   };
 
@@ -182,6 +186,11 @@ const AddContactScreen = () => {
       Alert.alert('Error', 'First name is required');
       return;
     }
+    const cityProblem = locationProblem(form.location);
+    if (cityProblem) {
+      setLocationError(cityProblem);
+      return;
+    }
 
     try {
       const payload = { ...form, ...contactPayloadFrom(contactRows) };
@@ -190,6 +199,7 @@ const AddContactScreen = () => {
       if (!payload.organization.trim()) delete payload.organization;
       if (selectedTags.length) payload.tags = selectedTags;
       if (!payload.birthday) delete payload.birthday;
+      if (!payload.location.trim()) delete payload.location;
 
       let body = null;
       if (hasLocalImage) {
@@ -472,6 +482,7 @@ const AddContactScreen = () => {
             onToggleTag={toggleTag}
             onTagCreated={handleTagCreated}
             firstNameRequired
+            locationError={locationError}
           />
         )}
       </ScrollView>

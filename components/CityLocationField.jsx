@@ -4,7 +4,7 @@ import { spacing, useTheme } from "../constants/theme";
 import { canonicalCity, searchCities } from "../helpers/cities";
 import CustomInput from "./CustomInput";
 
-const CityLocationField = ({ value = "", onChange, optional = false, error = "" }) => {
+const CityLocationField = ({ value = "", onChange, optional = false, error = "", hint }) => {
   const theme = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
   const [text, setText] = useState(value || "");
@@ -73,7 +73,7 @@ const CityLocationField = ({ value = "", onChange, optional = false, error = "" 
       {showEmpty ? <Text style={styles.hint}>No matching city. Try a nearby one.</Text> : null}
       {error ? <Text style={styles.errorText}>{error}</Text> : null}
       <Text style={styles.hint}>
-        Your connections can see this city on your profile and on their map. Clear it to hide it.
+        {hint || "Your connections can see this city on your profile and on their map. Clear it to hide it."}
       </Text>
       <Text style={styles.credit}>City list from GeoNames</Text>
     </View>

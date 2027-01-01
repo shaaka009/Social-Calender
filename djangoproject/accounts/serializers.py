@@ -305,6 +305,7 @@ class ConnectionSerializer(serializers.ModelSerializer):
         child=serializers.DictField(), write_only=True, required=False
     )
     birthday = serializers.DateField(write_only=True, required=False, allow_null=True)
+    location = serializers.CharField(write_only=True, required=False, allow_blank=True)
     notes = serializers.CharField(required=False, allow_blank=True)
     tags = serializers.ListField(
         write_only=True, required=False, child=serializers.CharField(max_length=50)
@@ -347,6 +348,21 @@ class ConnectionSerializer(serializers.ModelSerializer):
         # Normalize blank date fields
         if attrs.get('birthday') == '':
             attrs['birthday'] = None
+        if 'location' in attrs:
+            from .cities import normalize_location
+
+            current = ""
+            if self.instance is not None:
+                current = (self.instance.target.location or "").strip()
+            value = " ".join((attrs.get("location") or "").split())
+            # Leave an older free-text location alone until the owner edits it.
+            if value == current:
+                attrs["location"] = current
+            else:
+                try:
+                    attrs["location"] = normalize_location(value)
+                except ValueError as exc:
+                    raise serializers.ValidationError({"location": str(exc)}) from exc
 
         request = self.context.get("request")
         try:
@@ -406,6 +422,7 @@ class ConnectionSerializer(serializers.ModelSerializer):
                 email=validated_data.pop('email', ''),
                 phone=validated_data.pop('phone', ''),
                 birthday=validated_data.pop('birthday', None),
+                location=validated_data.pop('location', ''),
                 extra_contacts=validated_data.pop('extra_contacts', []),
                 profile_picture=validated_data.pop('profile_picture', None),
             )
@@ -429,6 +446,7 @@ class ConnectionSerializer(serializers.ModelSerializer):
             "phone",
             "extra_contacts",
             "birthday",
+            "location",
             "profile_picture",
             "target_person_id",
             "first_name",
@@ -487,6 +505,7 @@ class ConnectionSerializer(serializers.ModelSerializer):
             "email",
             "phone",
             "birthday",
+            "location",
             "extra_contacts",
             "profile_picture",
         ]
@@ -505,6 +524,8 @@ class ConnectionSerializer(serializers.ModelSerializer):
                 if field in validated_data:
                     setattr(target_person, field, validated_data.pop(field))
             target_person.save()
+        else:
+            validated_data.pop("location", None)
 
         # Organization and nickname override – always editable by the connection owner
         if "organization" in validated_data:
@@ -561,6 +582,7 @@ class ConnectionSerializer(serializers.ModelSerializer):
             "email",
             "phone",
             "birthday",
+            "location",
             "notes",
             "nickname",
             "organization",
