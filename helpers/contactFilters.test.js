@@ -71,5 +71,15 @@ describe("contact filter matching", () => {
       }),
       false
     );
+
+    assert.equal(contactMatchesFilters(appUser, { region: "texas", today }), true);
+    assert.equal(contactMatchesFilters(appUser, { country: "united states", today }), true);
+    assert.equal(contactMatchesFilters(manual, { region: "texas", today }), false);
+    assert.equal(contactMatchesFilters(noCity, { region: "texas", today }), false);
+    assert.equal(contactMatchesFilters(contact({ location: "Denver" }), { country: "united states", today }), false);
+
+    const withOrg = { ...manual, effective_organization: "Studio" };
+    assert.equal(contactMatchesFilters(withOrg, { organization: "studio", today }), true);
+    assert.equal(contactMatchesFilters(manual, { organization: "studio", today }), false);
   });
 });

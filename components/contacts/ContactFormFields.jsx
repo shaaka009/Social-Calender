@@ -128,7 +128,7 @@ const ContactFormFields = ({
         value={values.location || ''}
         onChange={(v) => onChange('location', v)}
         error={locationError}
-        hint="Used to filter this contact by city."
+        hint="Used to filter this contact by city, state, and country."
       />
 
       <CustomInput

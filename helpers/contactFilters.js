@@ -22,9 +22,31 @@ const parseAgeBound = (value) => {
   return Number.isInteger(age) ? age : null;
 };
 
+// Listed cities are stored as "City, Region, Country". Split from the right so a
+// comma in the city name stays with the city. Free text with no comma has no state or country.
+export function placeFromLocation(location) {
+  const parts = String(location || '').split(',').map((part) => part.trim()).filter(Boolean);
+  if (parts.length >= 3) {
+    return {
+      city: parts.slice(0, -2).join(', '),
+      region: parts[parts.length - 2],
+      country: parts[parts.length - 1],
+    };
+  }
+  if (parts.length === 2) return { city: parts[0], region: '', country: parts[1] };
+  return { city: parts[0] || '', region: '', country: '' };
+}
+
+const matchesText = (query, value) => {
+  const want = fold(query);
+  if (!want) return true;
+  const have = fold(value);
+  return have !== '' && have.includes(want);
+};
+
 /**
  * True when an accepted contact matches search, tags, and the extra filters.
- * Filters combine. A missing birthday year or city drops the contact when that filter is on.
+ * Filters combine. A missing birthday year, city, state, country, or organization drops the contact when that filter is on.
  */
 export function contactMatchesFilters(contact, filters = {}) {
   if (contact?.status !== 'accepted') return false;
@@ -55,10 +77,13 @@ export function contactMatchesFilters(contact, filters = {}) {
       && (ageMax == null || age <= ageMax);
   }
 
-  const locationQuery = fold(filters.location);
-  const contactLocation = fold(contact.target?.location);
-  const matchesLocation = locationQuery === ''
-    || (contactLocation !== '' && contactLocation.includes(locationQuery));
+  const place = placeFromLocation(contact.target?.location);
+  const matchesCity = matchesText(filters.location, place.city || contact.target?.location);
+  const matchesRegion = matchesText(filters.region, place.region);
+  const matchesCountry = matchesText(filters.country, place.country);
+  const organization = contact.effective_organization || contact.organization || contact.target?.organization || '';
+  const matchesOrganization = matchesText(filters.organization, organization);
 
-  return matchesSearch && matchesTags && matchesManual && matchesAge && matchesLocation;
+  return matchesSearch && matchesTags && matchesManual && matchesAge
+    && matchesCity && matchesRegion && matchesCountry && matchesOrganization;
 }
