@@ -798,10 +798,8 @@ class EventAPITests(APITestCase):
         plain = next(
             e for e in resp.data if e.get("is_virtual") and e.get("person_id") == plain_person.id
         )
-        # Same pick as guest event tags: alphabetical when a contact has several.
-        self.assertEqual([tag["name"] for tag in tagged["tags"]], ["College"])
-        self.assertEqual(tagged["tags"][0]["id"], college.id)
-        self.assertEqual(tagged["tags"][0]["color"], "#222222")
+        self.assertEqual([tag["name"] for tag in tagged["tags"]], ["College", "Fam"])
+        self.assertEqual([tag["id"] for tag in tagged["tags"]], [college.id, fam.id])
         self.assertEqual(plain["tags"], [])
 
         dash = self.client.get(reverse("dashboard"))
@@ -809,7 +807,7 @@ class EventAPITests(APITestCase):
         dash_tagged = next(
             e for e in dash.data["events"] if e.get("is_virtual") and e.get("person_id") == tagged_person.id
         )
-        self.assertEqual([tag["name"] for tag in dash_tagged["tags"]], ["College"])
+        self.assertEqual([tag["name"] for tag in dash_tagged["tags"]], ["College", "Fam"])
 
 # ---------------------------------------------------------------------------
 # Notification serializer logic

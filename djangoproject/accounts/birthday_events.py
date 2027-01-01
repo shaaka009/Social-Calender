@@ -55,22 +55,15 @@ def _birthday_title(name: str) -> str:
 
 
 def _birthday_tags_by_person_id(user_person: Person, context: Dict) -> Dict[int, list]:
-    """One tag per contact, using the same pick as guest event tags."""
-    # views imports this module, so the shared picker is loaded here.
-    from .views import _suggested_tag_name
-
+    """Every tag on the contact. A birthday can carry more than one."""
     tags_by_person: Dict[int, list] = {}
     connections = (
         Connection.objects.filter(owner=user_person, status=Connection.ACCEPTED)
         .prefetch_related("tags")
     )
     for conn in connections:
-        tags = list(conn.tags.all())
-        chosen = _suggested_tag_name([[tag.name for tag in tags]])
-        tag = next((item for item in tags if item.name == chosen), None) if chosen else None
-        tags_by_person[conn.target_id] = (
-            TagSerializer([tag], many=True, context=context).data if tag else []
-        )
+        tags = sorted(conn.tags.all(), key=lambda tag: tag.name)
+        tags_by_person[conn.target_id] = TagSerializer(tags, many=True, context=context).data
     return tags_by_person
 
 
