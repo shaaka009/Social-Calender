@@ -32,112 +32,85 @@
           </p>
         </div>
 
-        <section class="feature">
-          <div class="feature-copy">
-            <h2>Home calendar</h2>
-            <p>
-              Home shows your events on a week or month calendar, with
-              reminders listed under it. In this January 2027 month view,
-              events sit on the days they fall, and a reminder reads “New Year
-              Brunch is in 1 day - from Maya.”
-            </p>
-          </div>
-          <img
-            class="shot"
-            src="/screenshot-home.png"
-            width="660"
-            height="1434"
-            alt="Home screen with a January 2027 month calendar and a reminder that New Year Brunch is in 1 day from Maya."
-          />
-        </section>
+        <section
+          class="carousel"
+          data-carousel
+          tabindex="0"
+          aria-roledescription="carousel"
+          aria-label="App screenshots"
+        >
+          <div class="carousel-slides">
+            <figure class="carousel-slide">
+              <img
+                class="shot"
+                src="/screenshot-home.png"
+                width="660"
+                height="1434"
+                alt="Home screen with a January 2027 month calendar and a reminder that New Year Brunch is in 1 day from Maya."
+              />
+              <figcaption>
+                Home calendar. January 2027 month view, with the reminder “New
+                Year Brunch is in 1 day - from Maya.”
+              </figcaption>
+            </figure>
 
-        <div class="feature-group" role="group" aria-label="Contacts">
-          <section class="feature feature-flip">
-            <div class="feature-copy">
-              <h2>Contacts and tags</h2>
-              <p>
-                Contacts is the list of people you keep. You can search by name
-                or tag, and filter the list with tags. On this screen the tag
-                filters are Anjali’s Friends, College, DE, and Family.
-              </p>
-            </div>
-            <img
-              class="shot"
-              src="/screenshot-contacts.png"
-              width="660"
-              height="1434"
-              alt="Contacts list with a search box and tag filters for Anjali’s Friends, College, DE, and Family."
-            />
-          </section>
+            <figure class="carousel-slide">
+              <img
+                class="shot"
+                src="/screenshot-contacts.png"
+                width="660"
+                height="1434"
+                alt="Contacts list with a search box and tag filters for Anjali’s Friends, College, DE, and Family."
+              />
+              <figcaption>
+                Contacts and tags. Tag filters are Anjali’s Friends, College,
+                DE, and Family.
+              </figcaption>
+            </figure>
 
-          <section class="feature">
-            <div class="feature-copy">
-              <h2>A contact’s page</h2>
-              <p>
-                A contact’s page shows that person’s tags, how many interactions
-                you have logged, and how many days it has been since you last
-                talked. Anj’s page shows 7 interactions, 2 tags, Anjali’s Friends
-                and Family, and 460 days since last contact.
-              </p>
-            </div>
-            <img
-              class="shot"
-              src="/screenshot-contact.png"
-              width="660"
-              height="590"
-              alt="Anj’s contact page showing 7 interactions, 2 tags, 460 days since last contact, and tags Anjali’s Friends and Family."
-            />
-          </section>
+            <figure class="carousel-slide">
+              <img
+                class="shot"
+                src="/screenshot-contact.png"
+                width="660"
+                height="590"
+                alt="Anj’s contact page showing 7 interactions, 2 tags, 460 days since last contact, and tags Anjali’s Friends and Family."
+              />
+              <figcaption>
+                A contact’s page. Anj shows 7 interactions, 2 tags, Anjali’s
+                Friends and Family, and 460 days since last contact.
+              </figcaption>
+            </figure>
 
-          <section class="feature feature-flip">
-            <div class="feature-copy">
-              <h2>Reminders to stay in touch</h2>
-              <p>
-                The contacts list can show how long it has been since you last
-                talked to someone, so you can see who you have not reached in a
-                while. On this list, Anj shows 460 days since last contact.
-              </p>
-            </div>
-            <img
-              class="shot"
-              src="/screenshot-contacts.png"
-              width="660"
-              height="1434"
-              alt="Contacts list showing days since last contact, including 460 days for Anj and 4 days for Lines."
-            />
-          </section>
-        </div>
+            <figure class="carousel-slide">
+              <img
+                class="shot"
+                src="/screenshot-contacts.png"
+                width="660"
+                height="1434"
+                alt="Contacts list showing days since last contact, including 460 days for Anj and 4 days for Lines."
+              />
+              <figcaption>
+                Reminders to stay in touch. On this list, Anj shows 460 days
+                since last contact.
+              </figcaption>
+            </figure>
 
-        <div class="feature-group" role="group" aria-label="Plans">
-          <section class="feature">
-            <div class="feature-copy">
-              <h2>Birthdays</h2>
-              <p>
-                A birthday saved on a contact appears as an event. Mishu San’s
-                birthday is on January 1, 2027. The event is created from the
-                birthday on the contact profile.
-              </p>
-            </div>
-            <img
-              class="shot"
-              src="/screenshot-birthday.png"
-              width="660"
-              height="1434"
-              alt="Event details for Mishu San’s Birthday on January 1, 2027, noting that the birthday is generated from the contact."
-            />
-          </section>
+            <figure class="carousel-slide">
+              <img
+                class="shot"
+                src="/screenshot-birthday.png"
+                width="660"
+                height="1434"
+                alt="Event details for Mishu San’s Birthday on January 1, 2027, noting that the birthday is generated from the contact."
+              />
+              <figcaption>
+                Birthdays. Mishu San’s birthday is on January 1, 2027, created
+                from the birthday on the contact profile.
+              </figcaption>
+            </figure>
 
-          <section class="feature feature-stack">
-            <div class="feature-copy">
-              <h2>Events and invitations</h2>
-              <p>
-                The Events tab lists upcoming plans. You can invite people to an
-                event, and a guest can accept. In this example, New Year Brunch
-                is from Maya Patel, the invite is Accepted, and the note for
-                guests says “I’ll book a table for 11.”
-              </p>
-            </div>
-            <div class="shots">
+            <figure class="carousel-slide">
               <img
                 class="shot"
                 src="/screenshot-events.png"
@@ -145,6 +118,13 @@
                 height="1434"
                 alt="Events list with Mishu’s 27th birthday today, New Year Brunch from Maya, and Catch-up Lunch from Ethan."
               />
+              <figcaption>
+                Events. The list shows Mishu’s 27th birthday today, New Year
+                Brunch from Maya, and Catch-up Lunch from Ethan.
+              </figcaption>
+            </figure>
+
+            <figure class="carousel-slide">
               <img
                 class="shot"
                 src="/screenshot-invite.png"
@@ -152,47 +132,132 @@
                 height="1434"
                 alt="New Year Brunch event details: January 2, 2027, host Maya Patel, invite accepted, and a note for guests."
               />
-            </div>
-          </section>
-        </div>
+              <figcaption>
+                Invitations. New Year Brunch is from Maya Patel, the invite is
+                Accepted, and the note for guests says “I’ll book a table for
+                11.”
+              </figcaption>
+            </figure>
 
-        <section class="feature feature-flip">
-          <div class="feature-copy">
-            <h2>Photo galleries</h2>
-            <p>
-              A connected contact has a shared photo gallery. You and that
-              person can add photos from the Gallery tab. Jordan Brooks’s
-              gallery is empty in this screenshot, and Add is how you put a
-              photo there.
-            </p>
+            <figure class="carousel-slide">
+              <img
+                class="shot"
+                src="/screenshot-gallery.png"
+                width="660"
+                height="750"
+                alt="Jordan Brooks contact Gallery tab with no photos yet and an Add button."
+              />
+              <figcaption>
+                Photo galleries. Jordan Brooks’s gallery is empty in this
+                screenshot, and Add is how you put a photo there.
+              </figcaption>
+            </figure>
+
+            <figure class="carousel-slide">
+              <img
+                class="shot"
+                src="/screenshot-map.png"
+                width="660"
+                height="1434"
+                alt="Map tab with contacts shown as initials on a world map, including a cluster over the eastern United States, and tag filters above the map."
+              />
+              <figcaption>
+                Contacts map. Initials on a world map, with a cluster over the
+                eastern United States and tag filters Anjali’s Friends, College,
+                DE, and Family.
+              </figcaption>
+            </figure>
           </div>
-          <img
-            class="shot"
-            src="/screenshot-gallery.png"
-            width="660"
-            height="750"
-            alt="Jordan Brooks contact Gallery tab with no photos yet and an Add button."
-          />
+
+          <div class="carousel-controls">
+            <button type="button" data-carousel-dir="-1">Previous</button>
+            <p class="carousel-status" data-carousel-status aria-live="polite">
+              1 of 9
+            </p>
+            <button type="button" data-carousel-dir="1">Next</button>
+          </div>
         </section>
 
         <section class="feature">
-          <div class="feature-copy">
-            <h2>Contacts map</h2>
+          <h2>Home calendar</h2>
+          <p>
+            Home shows your events on a week or month calendar, with
+            reminders listed under it. In this January 2027 month view,
+            events sit on the days they fall, and a reminder reads “New Year
+            Brunch is in 1 day - from Maya.”
+          </p>
+        </section>
+
+        <div class="feature-group" role="group" aria-label="Contacts">
+          <section class="feature">
+            <h2>Contacts and tags</h2>
             <p>
-              The map places contacts by the city on their profile. You can
-              search the map or filter it by tag. This screenshot shows
-              contacts as initials on a world map, with a cluster over the
-              eastern United States and the tag filters Anjali’s Friends,
-              College, DE, and Family.
+              Contacts is the list of people you keep. You can search by name
+              or tag, and filter the list with tags. On this screen the tag
+              filters are Anjali’s Friends, College, DE, and Family.
             </p>
-          </div>
-          <img
-            class="shot"
-            src="/screenshot-map.png"
-            width="660"
-            height="1434"
-            alt="Map tab with contacts shown as initials on a world map, including a cluster over the eastern United States, and tag filters above the map."
-          />
+          </section>
+
+          <section class="feature">
+            <h2>A contact’s page</h2>
+            <p>
+              A contact’s page shows that person’s tags, how many interactions
+              you have logged, and how many days it has been since you last
+              talked. Anj’s page shows 7 interactions, 2 tags, Anjali’s Friends
+              and Family, and 460 days since last contact.
+            </p>
+          </section>
+
+          <section class="feature">
+            <h2>Reminders to stay in touch</h2>
+            <p>
+              The contacts list can show how long it has been since you last
+              talked to someone, so you can see who you have not reached in a
+              while. On this list, Anj shows 460 days since last contact.
+            </p>
+          </section>
+        </div>
+
+        <div class="feature-group" role="group" aria-label="Plans">
+          <section class="feature">
+            <h2>Birthdays</h2>
+            <p>
+              A birthday saved on a contact appears as an event. Mishu San’s
+              birthday is on January 1, 2027. The event is created from the
+              birthday on the contact profile.
+            </p>
+          </section>
+
+          <section class="feature">
+            <h2>Events and invitations</h2>
+            <p>
+              The Events tab lists upcoming plans. You can invite people to an
+              event, and a guest can accept. In this example, New Year Brunch
+              is from Maya Patel, the invite is Accepted, and the note for
+              guests says “I’ll book a table for 11.”
+            </p>
+          </section>
+        </div>
+
+        <section class="feature">
+          <h2>Photo galleries</h2>
+          <p>
+            A connected contact has a shared photo gallery. You and that
+            person can add photos from the Gallery tab. Jordan Brooks’s
+            gallery is empty in this screenshot, and Add is how you put a
+            photo there.
+          </p>
+        </section>
+
+        <section class="feature">
+          <h2>Contacts map</h2>
+          <p>
+            The map places contacts by the city on their profile. You can
+            search the map or filter it by tag. This screenshot shows
+            contacts as initials on a world map, with a cluster over the
+            eastern United States and the tag filters Anjali’s Friends,
+            College, DE, and Family.
+          </p>
         </section>
       </main>
 
@@ -207,5 +272,6 @@
       </footer>
     </div>
     <script src="/year.js"></script>
+    <script src="/carousel.js"></script>
   </body>
 </html>

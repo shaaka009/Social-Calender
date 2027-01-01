@@ -230,9 +230,66 @@ a:hover {
 }
 
 .landing .intro .lede {
-  margin-bottom: 2.75rem;
+  margin-bottom: 2rem;
   max-width: 36rem;
   font-size: 1.125rem;
+}
+
+.landing .carousel {
+  margin: 0 0 2.5rem;
+}
+
+.landing .carousel-slide {
+  margin: 0 0 1.5rem;
+}
+
+.landing .carousel.is-ready .carousel-slide {
+  margin: 0;
+}
+
+.landing .carousel-slide figcaption {
+  margin: 0.75rem 0 0;
+  max-width: var(--max);
+  color: var(--ink-soft);
+}
+
+.landing .shot {
+  display: block;
+  width: min(100%, 16.5rem);
+  height: auto;
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+}
+
+.landing .carousel-controls {
+  display: none;
+  align-items: center;
+  gap: 1rem;
+  margin-top: 1rem;
+}
+
+.landing .carousel.is-ready .carousel-controls {
+  display: flex;
+}
+
+.landing .carousel-controls button {
+  padding: 0.4rem 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: 0.4rem;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+.landing .carousel-controls button:hover {
+  border-color: var(--ink);
+}
+
+.landing .carousel-status {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.95rem;
 }
 
 .landing .feature-group {
@@ -240,13 +297,10 @@ a:hover {
 }
 
 .landing .feature {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: 1.25rem 2rem;
   margin: 0 0 2.5rem;
   padding-top: 1.5rem;
   border-top: 1px solid var(--line);
+  max-width: var(--max);
 }
 
 .landing .feature-group .feature {
@@ -256,11 +310,6 @@ a:hover {
 .landing .feature-group .feature + .feature {
   border-top-color: transparent;
   padding-top: 0.25rem;
-}
-
-.landing .feature-copy {
-  flex: 1 1 16rem;
-  max-width: var(--max);
 }
 
 .landing .feature h2 {
@@ -273,35 +322,6 @@ a:hover {
 .landing .feature p {
   margin: 0;
   color: var(--ink-soft);
-}
-
-.landing .shots {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 1rem;
-}
-
-.landing .feature-stack {
-  flex-direction: column;
-}
-
-.landing .feature-stack .feature-copy {
-  max-width: var(--max);
-}
-
-.landing .shot {
-  display: block;
-  width: min(100%, 16.5rem);
-  height: auto;
-  border: 1px solid var(--line);
-  border-radius: 0.75rem;
-}
-
-@media (min-width: 720px) {
-  .landing .feature-flip .shot,
-  .landing .feature-flip .shots {
-    order: -1;
-  }
 }
 
 .prose {
