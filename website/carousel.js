@@ -2,6 +2,7 @@
   var root = document.querySelector("[data-carousel]");
   if (!root) return;
 
+  var stage = root.querySelector(".carousel-stage");
   var slides = Array.prototype.slice.call(root.querySelectorAll(".carousel-slide"));
   var caption = root.querySelector("[data-carousel-caption]");
   var n = slides.length;
@@ -16,6 +17,7 @@
     "is-off-left",
     "is-off-right",
   ];
+  var drag = null;
 
   function offsetOf(i) {
     var d = ((i - index) % n + n) % n;
@@ -58,6 +60,11 @@
     });
   }
 
+  function slideStep() {
+    var center = root.querySelector(".is-center");
+    return center ? Math.max(center.getBoundingClientRect().width * 0.45, 48) : 72;
+  }
+
   root.classList.add("is-ready");
   root.querySelectorAll("[data-carousel-dir]").forEach(function (button) {
     button.addEventListener("click", function () {
@@ -73,5 +80,28 @@
       show(index + 1);
     }
   });
+
+  if (stage) {
+    stage.addEventListener("pointerdown", function (event) {
+      if (event.button !== 0) return;
+      drag = { id: event.pointerId, x: event.clientX, origin: index };
+      stage.classList.add("is-dragging");
+      stage.setPointerCapture(event.pointerId);
+    });
+    stage.addEventListener("pointermove", function (event) {
+      if (!drag || event.pointerId !== drag.id) return;
+      var steps = Math.round((drag.x - event.clientX) / slideStep());
+      var next = ((drag.origin + steps) % n + n) % n;
+      if (next !== index) show(drag.origin + steps);
+    });
+    function endDrag(event) {
+      if (!drag || event.pointerId !== drag.id) return;
+      drag = null;
+      stage.classList.remove("is-dragging");
+    }
+    stage.addEventListener("pointerup", endDrag);
+    stage.addEventListener("pointercancel", endDrag);
+  }
+
   show(0);
 })();

@@ -239,6 +239,11 @@ a:hover {
   margin: 0 0 2.5rem;
 }
 
+.landing .carousel.is-ready {
+  width: min(100vw - 2rem, 68rem);
+  margin-left: calc(50% - min(50vw - 1rem, 34rem));
+}
+
 .landing .carousel-slide {
   margin: 0 0 1.5rem;
 }
@@ -264,8 +269,15 @@ a:hover {
 
 .landing .carousel.is-ready .carousel-stage {
   position: relative;
-  height: 22rem;
+  height: 36.5rem;
   overflow: hidden;
+  cursor: grab;
+  touch-action: pan-y;
+  user-select: none;
+}
+
+.landing .carousel.is-ready .carousel-stage.is-dragging {
+  cursor: grabbing;
 }
 
 .landing .carousel.is-ready .carousel-slide {
@@ -273,8 +285,12 @@ a:hover {
   top: 0;
   left: 50%;
   margin: 0;
-  width: 9.5rem;
+  width: min(100%, 16.5rem);
   transition: transform 280ms ease, opacity 280ms ease;
+}
+
+.landing .carousel.is-ready .shot {
+  -webkit-user-drag: none;
 }
 
 .landing .carousel.is-ready .carousel-slide.is-jump {
@@ -298,25 +314,25 @@ a:hover {
 .landing .carousel.is-ready .is-left-1 {
   z-index: 2;
   opacity: 0.55;
-  transform: translateX(calc(-50% - 8.25rem)) scale(0.88);
+  transform: translateX(calc(-50% - 11rem));
 }
 
 .landing .carousel.is-ready .is-right-1 {
   z-index: 2;
   opacity: 0.55;
-  transform: translateX(calc(-50% + 8.25rem)) scale(0.88);
+  transform: translateX(calc(-50% + 11rem));
 }
 
 .landing .carousel.is-ready .is-left-2 {
   z-index: 1;
   opacity: 0.28;
-  transform: translateX(calc(-50% - 15rem)) scale(0.76);
+  transform: translateX(calc(-50% - 20rem));
 }
 
 .landing .carousel.is-ready .is-right-2 {
   z-index: 1;
   opacity: 0.28;
-  transform: translateX(calc(-50% + 15rem)) scale(0.76);
+  transform: translateX(calc(-50% + 20rem));
 }
 
 .landing .carousel.is-ready .is-off-left,
@@ -327,11 +343,11 @@ a:hover {
 }
 
 .landing .carousel.is-ready .is-off-left {
-  transform: translateX(calc(-50% - 22rem)) scale(0.7);
+  transform: translateX(calc(-50% - 29rem));
 }
 
 .landing .carousel.is-ready .is-off-right {
-  transform: translateX(calc(-50% + 22rem)) scale(0.7);
+  transform: translateX(calc(-50% + 29rem));
 }
 
 .landing .carousel.is-ready .carousel-caption {
@@ -364,25 +380,27 @@ a:hover {
 
 @media (max-width: 720px) {
   .landing .carousel.is-ready .carousel-stage {
-    height: 18.5rem;
+    height: 36.5rem;
   }
 
   .landing .carousel.is-ready .carousel-slide {
-    width: 8rem;
+    width: min(70vw, 16.5rem);
   }
 
   .landing .carousel.is-ready .is-left-1 {
-    transform: translateX(calc(-50% - 6.4rem)) scale(0.88);
+    transform: translateX(calc(-50% - 7.5rem));
   }
 
   .landing .carousel.is-ready .is-right-1 {
-    transform: translateX(calc(-50% + 6.4rem)) scale(0.88);
+    transform: translateX(calc(-50% + 7.5rem));
   }
 
-  .landing .carousel.is-ready .is-left-2,
+  .landing .carousel.is-ready .is-left-2 {
+    transform: translateX(calc(-50% - 13.5rem));
+  }
+
   .landing .carousel.is-ready .is-right-2 {
-    opacity: 0;
-    pointer-events: none;
+    transform: translateX(calc(-50% + 13.5rem));
   }
 }
 
