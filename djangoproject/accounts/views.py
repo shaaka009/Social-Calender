@@ -59,6 +59,7 @@ from .models import PushDevice, ContactPhoto, delete_user_account, Block, blocke
 from . import push
 from .content_filter import BLOCKED_MESSAGE, has_blocked_terms
 from .birthday_events import build_virtual_birthday_events
+from .contact_match import suggestions_for
 from .dates import remember_client_timezone, today_for_person, today_for_request
 
 from .forms import UserRegistrationForm
@@ -1059,6 +1060,24 @@ class ConnectionViewSet(viewsets.ModelViewSet):
 
         return Response(status=status.HTTP_204_NO_CONTENT)
 
+    @action(detail=False, methods=["get"], url_path="match-suggestions")
+    def match_suggestions(self, request):
+        """Manual contacts that share an email or phone with an app user.
+
+        Looked up when the owner opens Contacts, so a phone added in onboarding
+        is included. The new user is not notified.
+        """
+        owner = get_or_create_person_for_user(request.user)
+        payload = []
+        for connection, person in suggestions_for(owner):
+            payload.append({
+                "connection_id": connection.id,
+                "manual_name": f"{connection.target.first_name or ''} {connection.target.last_name or ''}".strip(),
+                "person_id": person.id,
+                "first_name": person.first_name or "",
+                "last_name": person.last_name or "",
+            })
+        return Response(payload)
 
     def _gallery_pair(self):
         """(caller id, contact id) for a gallery the caller may open, else 404."""
