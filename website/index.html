@@ -39,7 +39,9 @@
           aria-roledescription="carousel"
           aria-label="App screenshots"
         >
-          <div class="carousel-stage">
+          <div class="carousel-frame">
+            <button type="button" class="carousel-arrow" data-carousel-dir="-1" aria-label="Previous screenshot">‹</button>
+            <div class="carousel-stage">
             <figure class="carousel-slide">
               <img
                 class="shot"
@@ -73,7 +75,7 @@
                 class="shot"
                 src="/screenshot-contact.png"
                 width="660"
-                height="590"
+                height="1434"
                 alt="Anj’s contact page showing 7 interactions, 2 tags, 460 days since last contact, and tags Anjali’s Friends and Family."
               />
               <figcaption>
@@ -144,7 +146,7 @@
                 class="shot"
                 src="/screenshot-gallery.png"
                 width="660"
-                height="750"
+                height="1434"
                 alt="Jordan Brooks contact Gallery tab with no photos yet and an Add button."
               />
               <figcaption>
@@ -167,14 +169,11 @@
                 DE, and Family.
               </figcaption>
             </figure>
+            </div>
+            <button type="button" class="carousel-arrow" data-carousel-dir="1" aria-label="Next screenshot">›</button>
           </div>
 
           <p class="carousel-caption" data-carousel-caption aria-live="polite"></p>
-
-          <div class="carousel-controls">
-            <button type="button" data-carousel-dir="-1">Previous</button>
-            <button type="button" data-carousel-dir="1">Next</button>
-          </div>
         </section>
 
         <section class="feature">

@@ -240,8 +240,44 @@ a:hover {
 }
 
 .landing .carousel.is-ready {
-  width: min(100vw - 2rem, 68rem);
-  margin-left: calc(50% - min(50vw - 1rem, 34rem));
+  width: min(100vw - 2rem, 58rem);
+  margin-left: calc(50% - min(50vw - 1rem, 29rem));
+}
+
+.landing .carousel-frame {
+  display: block;
+}
+
+.landing .carousel.is-ready .carousel-frame {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.landing .carousel-arrow {
+  display: none;
+}
+
+.landing .carousel.is-ready .carousel-arrow {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 1.5rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.landing .carousel.is-ready .carousel-arrow:hover {
+  border-color: var(--ink);
 }
 
 .landing .carousel-slide {
@@ -262,14 +298,14 @@ a:hover {
   border-radius: 0.75rem;
 }
 
-.landing .carousel-caption,
-.landing .carousel-controls {
+.landing .carousel-caption {
   display: none;
 }
 
 .landing .carousel.is-ready .carousel-stage {
   position: relative;
-  height: 36.5rem;
+  flex: 1 1 auto;
+  height: 29.5rem;
   overflow: hidden;
   cursor: grab;
   touch-action: pan-y;
@@ -285,7 +321,7 @@ a:hover {
   top: 0;
   left: 50%;
   margin: 0;
-  width: min(100%, 16.5rem);
+  width: min(100%, 13.25rem);
   transition: transform 280ms ease, opacity 280ms ease;
 }
 
@@ -299,6 +335,8 @@ a:hover {
 
 .landing .carousel.is-ready .shot {
   width: 100%;
+  height: auto;
+  aspect-ratio: 660 / 1434;
 }
 
 .landing .carousel.is-ready .carousel-slide figcaption {
@@ -314,25 +352,25 @@ a:hover {
 .landing .carousel.is-ready .is-left-1 {
   z-index: 2;
   opacity: 0.55;
-  transform: translateX(calc(-50% - 11rem));
+  transform: translateX(calc(-50% - 8.75rem));
 }
 
 .landing .carousel.is-ready .is-right-1 {
   z-index: 2;
   opacity: 0.55;
-  transform: translateX(calc(-50% + 11rem));
+  transform: translateX(calc(-50% + 8.75rem));
 }
 
 .landing .carousel.is-ready .is-left-2 {
   z-index: 1;
   opacity: 0.28;
-  transform: translateX(calc(-50% - 20rem));
+  transform: translateX(calc(-50% - 16rem));
 }
 
 .landing .carousel.is-ready .is-right-2 {
   z-index: 1;
   opacity: 0.28;
-  transform: translateX(calc(-50% + 20rem));
+  transform: translateX(calc(-50% + 16rem));
 }
 
 .landing .carousel.is-ready .is-off-left,
@@ -343,64 +381,44 @@ a:hover {
 }
 
 .landing .carousel.is-ready .is-off-left {
-  transform: translateX(calc(-50% - 29rem));
+  transform: translateX(calc(-50% - 23.5rem));
 }
 
 .landing .carousel.is-ready .is-off-right {
-  transform: translateX(calc(-50% + 29rem));
+  transform: translateX(calc(-50% + 23.5rem));
 }
 
 .landing .carousel.is-ready .carousel-caption {
   display: block;
-  margin: 0.9rem 0 0;
+  margin: 0.9rem auto 0;
   max-width: var(--max);
   color: var(--ink-soft);
-}
-
-.landing .carousel.is-ready .carousel-controls {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-  margin-top: 1rem;
-}
-
-.landing .carousel-controls button {
-  padding: 0.4rem 0.8rem;
-  border: 1px solid var(--line);
-  border-radius: 0.4rem;
-  background: transparent;
-  color: var(--ink);
-  font: inherit;
-  cursor: pointer;
-}
-
-.landing .carousel-controls button:hover {
-  border-color: var(--ink);
+  text-align: center;
 }
 
 @media (max-width: 720px) {
   .landing .carousel.is-ready .carousel-stage {
-    height: 36.5rem;
+    height: 29.5rem;
   }
 
   .landing .carousel.is-ready .carousel-slide {
-    width: min(70vw, 16.5rem);
+    width: min(58vw, 13.25rem);
   }
 
   .landing .carousel.is-ready .is-left-1 {
-    transform: translateX(calc(-50% - 7.5rem));
+    transform: translateX(calc(-50% - 6.4rem));
   }
 
   .landing .carousel.is-ready .is-right-1 {
-    transform: translateX(calc(-50% + 7.5rem));
+    transform: translateX(calc(-50% + 6.4rem));
   }
 
   .landing .carousel.is-ready .is-left-2 {
-    transform: translateX(calc(-50% - 13.5rem));
+    transform: translateX(calc(-50% - 11.5rem));
   }
 
   .landing .carousel.is-ready .is-right-2 {
-    transform: translateX(calc(-50% + 13.5rem));
+    transform: translateX(calc(-50% + 11.5rem));
   }
 }
 
