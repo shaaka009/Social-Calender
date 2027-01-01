@@ -13,6 +13,7 @@ import ContactFormFields, { isLocalImage } from '../../../components/contacts/Co
 import ContactTagsField from '../../../components/contacts/ContactTagsField';
 import { screenPadding, spacing, useTheme } from '../../../constants/theme';
 import { ENDPOINTS, apiFetch } from '../../../helpers/api';
+import { locationProblem } from '../../../helpers/cities';
 import { appendLocalImage } from '../../../helpers/localImage';
 import { formatDate, formatPhone, isPhoneContactType } from '../../../helpers/common';
 import { contactHref, displayContactValue } from '../../../helpers/contactMethods';
@@ -57,12 +58,15 @@ const EditContactScreen = () => {
     nickname: '',
     organization: '',
     birthday: null,
+    location: '',
     no_contact_threshold: null,
     notes: '',
     tags: [],
     profile_picture: null,
   });
   const [contactRows, setContactRows] = useState(() => contactRowsFrom('', []));
+  const [locationError, setLocationError] = useState('');
+  const initialLocation = useRef('');
 
   // Snapshot taken at initialization; the discard prompt compares against it.
   const [initialSnapshot, setInitialSnapshot] = useState(null);
@@ -80,6 +84,7 @@ const EditContactScreen = () => {
       nickname: contact.nickname || '',
       organization: contact.organization || '',
       birthday: target.birthday || null,
+      location: target.location || '',
       no_contact_threshold:
         contact.no_contact_threshold == null ? null : String(contact.no_contact_threshold),
       notes: contact.notes || target.notes || '',
@@ -89,6 +94,7 @@ const EditContactScreen = () => {
     const initialRows = contactRowsFrom(target.phone, target.extra_contacts);
     setFormData(initialForm);
     setContactRows(initialRows);
+    initialLocation.current = initialForm.location;
     setInitialSnapshot(formSnapshot(initialForm, initialRows));
   }, [contact]);
 
@@ -98,6 +104,7 @@ const EditContactScreen = () => {
   const isAppUser = Boolean(contact?.target?.is_app_user);
 
   const handleChange = (key, value) => {
+    if (key === 'location') setLocationError('');
     setFormData(prev => ({ ...prev, [key]: value }));
   };
 
@@ -122,6 +129,14 @@ const EditContactScreen = () => {
       payload.nickname = (payload.nickname ?? "").trim();
 
       payload.birthday = formData.birthday || null;
+      payload.location = (formData.location ?? '').trim();
+      if (!isAppUser) {
+        const cityProblem = locationProblem(payload.location, initialLocation.current);
+        if (cityProblem) {
+          setLocationError(cityProblem);
+          return;
+        }
+      }
 
       const hasLocalImage = isLocalImage(formData.profile_picture);
 
@@ -135,6 +150,7 @@ const EditContactScreen = () => {
           phone,
           extra_contacts,
           birthday,
+          location,
           ...editableFields
         } = payload;
         payloadForRequest = editableFields;
@@ -342,6 +358,7 @@ const EditContactScreen = () => {
             onToggleTag={toggleTag}
             onTagCreated={handleTagCreated}
             avatarPerson={person}
+            locationError={locationError}
           />
         )}
 
