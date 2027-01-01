@@ -14,9 +14,11 @@ import ScreenWrapper from '../../components/ScreenWrapper';
 import ContactFormFields, { isLocalImage } from '../../components/contacts/ContactFormFields';
 import { screenPadding, spacing, useTheme } from '../../constants/theme';
 import { ENDPOINTS, apiFetch } from '../../helpers/api';
-import { appendLocalImage } from '../../helpers/localImage';
+import { appendLocalImage, resizeGalleryImage } from '../../helpers/localImage';
 import { getPersonAvatarColors, getPersonInitials } from '../../helpers/avatar';
-import { getContactPermission, readContactEmails, requestContactPermission } from '../../helpers/phoneContacts';
+import { manualFieldsFromAppleContact, savedContactSharesEmailOrPhone } from '../../helpers/appleContactImport';
+import { getContactPermission, pickAppleContact, readContactEmails, requestContactPermission } from '../../helpers/phoneContacts';
+import useContacts from '../../helpers/useContacts';
 import useDiscardGuard from '../../helpers/useDiscardGuard';
 import { useOneShot, useSubmitGuard } from '../../helpers/useSubmitGuard';
 
@@ -125,6 +127,14 @@ const AddContactScreen = () => {
   const [form, setForm] = useState(EMPTY_FORM);
   const [contactRows, setContactRows] = useState(() => contactRowsFrom('', []));
   const [selectedTags, setSelectedTags] = useState([]);
+  const [importedFromApple, setImportedFromApple] = useState(false);
+  const {
+    data: savedContacts = [],
+    isError: savedContactsError,
+    isLoading: savedContactsLoading,
+  } = useContacts({
+    enabled: importedFromApple,
+  });
 
   const { isSubmitting, run } = useSubmitGuard();
   const goOnce = useOneShot();
@@ -177,10 +187,83 @@ const AddContactScreen = () => {
     }
   }), [queryClient, run, theme]);
 
+  const handleImportAppleContact = async () => {
+    try {
+      const permission = await requestContactPermission();
+      setContactAccess(permission.granted ? 'granted' : 'denied');
+      if (!permission.granted) {
+        Alert.alert('Contacts access needed', 'Allow contacts access to import a person from Apple Contacts.');
+        return;
+      }
+      const details = await pickAppleContact();
+      if (!details) return;
+      const fields = manualFieldsFromAppleContact(details);
+      let profilePicture = null;
+      if (fields.image) {
+        try {
+          profilePicture = await resizeGalleryImage(fields.image);
+        } catch {
+          profilePicture = null;
+        }
+      }
+      setForm({
+        ...EMPTY_FORM,
+        first_name: fields.first_name,
+        last_name: fields.last_name,
+        organization: fields.organization,
+        email: fields.email,
+        birthday: fields.birthday,
+        notes: fields.notes,
+        profile_picture: profilePicture,
+      });
+      setContactRows(contactRowsFrom(fields.phone, fields.extra_contacts));
+      setImportedFromApple(true);
+    } catch {
+      Alert.alert('Error', 'Could not import that contact.');
+    }
+  };
+
+  const confirmDuplicateImport = () => new Promise((resolve) => {
+    Alert.alert(
+      'Already a contact?',
+      'A saved contact already has this email or phone. Add this person anyway?',
+      [
+        { text: 'Cancel', style: 'cancel', onPress: () => resolve(false) },
+        { text: 'Add anyway', onPress: () => resolve(true) },
+      ],
+      { cancelable: true, onDismiss: () => resolve(false) },
+    );
+  });
+
   const handleManualSubmit = () => run(async () => {
     if (!form.first_name.trim()) {
       Alert.alert('Error', 'First name is required');
       return;
+    }
+
+    if (importedFromApple) {
+      if (savedContactsLoading) {
+        Alert.alert('Checking saved contacts', 'Try Save again in a moment.');
+        return;
+      }
+      const payload = contactPayloadFrom(contactRows);
+      const incoming = { email: form.email, phone: payload.phone, extra_contacts: payload.extra_contacts };
+      if (savedContactsError) {
+        const proceed = await new Promise((resolve) => {
+          Alert.alert(
+            'Could not check saved contacts',
+            'Add this person anyway?',
+            [
+              { text: 'Cancel', style: 'cancel', onPress: () => resolve(false) },
+              { text: 'Add anyway', onPress: () => resolve(true) },
+            ],
+            { cancelable: true, onDismiss: () => resolve(false) },
+          );
+        });
+        if (!proceed) return;
+      } else if (savedContactSharesEmailOrPhone(savedContacts, incoming)) {
+        if (!(await confirmDuplicateImport())) return;
+      }
     }
 
     try {
@@ -463,16 +546,27 @@ const AddContactScreen = () => {
             </View>
           </>
         ) : (
-          <ContactFormFields
-            values={form}
-            onChange={handleChange}
-            contactRows={contactRows}
-            onContactRowsChange={setContactRows}
-            selectedTags={selectedTags}
-            onToggleTag={toggleTag}
-            onTagCreated={handleTagCreated}
-            firstNameRequired
-          />
+          <>
+            {Platform.OS === 'ios' ? (
+              <CustomButton
+                title="Import from Apple Contacts"
+                variant="outline"
+                icon="person-outline"
+                onPress={handleImportAppleContact}
+                disabled={isSubmitting}
+              />
+            ) : null}
+            <ContactFormFields
+              values={form}
+              onChange={handleChange}
+              contactRows={contactRows}
+              onContactRowsChange={setContactRows}
+              selectedTags={selectedTags}
+              onToggleTag={toggleTag}
+              onTagCreated={handleTagCreated}
+              firstNameRequired
+            />
+          </>
         )}
       </ScrollView>
     </ScreenWrapper>

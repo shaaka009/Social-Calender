@@ -103,7 +103,7 @@
       [
         "expo-contacts",
         {
-          "contactsPermission": "Social Calendar uses emails from your contacts to suggest people who already have an account."
+          "contactsPermission": "Social Calendar uses your contacts to suggest people who already have an account, and to copy details from a contact you pick."
         }
       ]
     ],
