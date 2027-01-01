@@ -53,7 +53,19 @@ const focusDateForMonth = (monthAnchor) => {
 };
 
 const getCalendarEventId = (event) => event.calendarId;
-const calendarEventCellStyle = (event) => ({ backgroundColor: event.color });
+// shortcut: RN linear-gradient has no repeating form, so these stops cover a typical bar.
+const invitedStripeStops = [];
+for (let i = 0; i < 16; i += 1) {
+  const start = (i * 100) / 16;
+  const mid = start + 100 / 32;
+  const end = ((i + 1) * 100) / 16;
+  invitedStripeStops.push(`transparent ${start}% ${mid}%`, `rgba(24,21,23,0.18) ${mid}% ${end}%`);
+}
+const INVITED_EVENT_STRIPES = `linear-gradient(135deg, ${invitedStripeStops.join(', ')})`;
+const calendarEventCellStyle = (event) => ({
+  backgroundColor: event.color,
+  ...(event.invited ? { backgroundImage: INVITED_EVENT_STRIPES } : null),
+});
 
 const weekLabel = (date) => {
   const start = startOfWeek(date);
@@ -85,6 +97,7 @@ const toCalendarEvent = (event, theme) => {
     end,
     allDay: true,
     color: getEventColor(event, theme),
+    invited: !isBirthday && Boolean(event.invite_status),
     // Background events take no bar lane but keep the grid drawn when every event
     // is a birthday. The patched calendar draws `marker` left of the date.
     ...(isBirthday && {
