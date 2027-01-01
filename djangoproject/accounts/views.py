@@ -59,7 +59,7 @@ from .models import PushDevice, ContactPhoto, delete_user_account, Block, blocke
 from . import push
 from .content_filter import BLOCKED_MESSAGE, has_blocked_terms
 from .birthday_events import build_virtual_birthday_events
-from .contact_match import replace_manual_contact, suggestions_for
+from .contact_match import suggestions_for
 from .dates import remember_client_timezone, today_for_person, today_for_request
 
 from .forms import UserRegistrationForm
@@ -1078,23 +1078,6 @@ class ConnectionViewSet(viewsets.ModelViewSet):
                 "last_name": person.last_name or "",
             })
         return Response(payload)
-
-    @action(detail=True, methods=["post"], url_path="replace-match")
-    def replace_match(self, request, pk=None):
-        owner = get_or_create_person_for_user(request.user)
-        connection = self.get_object()
-        person_id = request.data.get("person_id") if isinstance(request.data, Mapping) else None
-        if not str(person_id or "").isdigit():
-            return Response({"person_id": ["Choose the matching account."]}, status=status.HTTP_400_BAD_REQUEST)
-        app_person = Person.objects.filter(pk=int(person_id), account__isnull=False).select_related("account__user").first()
-        if app_person is None:
-            return Response({"person_id": ["Choose the matching account."]}, status=status.HTTP_400_BAD_REQUEST)
-        try:
-            kept = replace_manual_contact(owner, connection, app_person)
-        except ValueError as exc:
-            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
-        serializer = self.get_serializer(kept)
-        return Response(serializer.data)
 
     def _gallery_pair(self):
         """(caller id, contact id) for a gallery the caller may open, else 404."""

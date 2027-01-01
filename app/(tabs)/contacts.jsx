@@ -41,28 +41,25 @@ const Contacts = () => {
     router.push(`/contacts/${contact.id}`);
   }, []);
 
-  const replaceMatch = (item) => {
-    const manual = item.manual_name || 'This contact';
+  const inviteMatch = (item) => {
     const appName = `${item.first_name || ''} ${item.last_name || ''}`.trim() || 'this account';
     Alert.alert(
-      'Replace this contact?',
-      `${manual} looks like ${appName} on Social Calendar. Notes, tags, and events stay.`,
+      'Send a connection invitation?',
+      `${item.manual_name || 'This saved contact'} looks like ${appName}. Your saved contact stays. Their details stay hidden until they accept.`,
       [
         { text: 'Cancel', style: 'cancel' },
         {
-          text: 'Replace',
+          text: 'Send invitation',
           onPress: () => run(async () => {
             try {
-              await apiFetch(ENDPOINTS.CONTACT_REPLACE(item.connection_id), {
+              await apiFetch(ENDPOINTS.CONNECTIONS, {
                 method: 'POST',
-                body: JSON.stringify({ person_id: item.person_id }),
+                body: JSON.stringify({ target_person_id: item.person_id }),
               });
               queryClient.invalidateQueries({ queryKey: ['connections'] });
               queryClient.invalidateQueries({ queryKey: ['contactMatches'] });
-              queryClient.invalidateQueries({ queryKey: ['dashboard'] });
-              queryClient.invalidateQueries({ queryKey: ['events'] });
             } catch (err) {
-              Alert.alert('Error', err.message || 'Could not replace this contact');
+              Alert.alert('Error', err.message || 'Could not send this invitation');
             }
           }),
         },
@@ -175,9 +172,9 @@ const Contacts = () => {
                       {item.manual_name || 'A saved contact'} looks like {appName || 'someone'} on Social Calendar.
                     </Text>
                     <CustomButton
-                      title="Replace"
+                      title="Send invitation"
                       size="sm"
-                      onPress={() => replaceMatch(item)}
+                      onPress={() => inviteMatch(item)}
                       disabled={isSubmitting}
                     />
                   </View>

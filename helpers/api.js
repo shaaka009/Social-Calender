@@ -99,7 +99,6 @@ export const ENDPOINTS = {
   DASHBOARD: `${API_BASE_URL}/api/dashboard/`,
   CONNECTIONS: `${API_BASE_URL}/api/connections/`,
   CONTACT_MATCHES: `${API_BASE_URL}/api/connections/match-suggestions/`,
-  CONTACT_REPLACE: (id) => `${API_BASE_URL}/api/connections/${id}/replace-match/`,
   USER_SEARCH: `${API_BASE_URL}/api/users/search/`,
   USER_MATCH: `${API_BASE_URL}/api/users/match/`,
   INTERACTIONS: `${API_BASE_URL}/api/interactions/`,
