@@ -56,7 +56,7 @@ const getCalendarEventId = (event) => event.calendarId;
 // Fixed px so stripe width stays the same on short and long pills.
 // shortcut: RN linear-gradient has no repeating form, so stops cover 4096px; extend if a bar can be longer.
 const STRIPE_GAP_PX = 2;
-const STRIPE_WIDTH_PX = 3;
+const STRIPE_WIDTH_PX = 4;
 const STRIPE_COVER_PX = 4096;
 const invitedStripeStops = [];
 for (let start = 0; start < STRIPE_COVER_PX; start += STRIPE_GAP_PX + STRIPE_WIDTH_PX) {
