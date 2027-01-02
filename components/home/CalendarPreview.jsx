@@ -53,7 +53,22 @@ const focusDateForMonth = (monthAnchor) => {
 };
 
 const getCalendarEventId = (event) => event.calendarId;
-const calendarEventCellStyle = (event) => ({ backgroundColor: event.color });
+// Fixed px so stripe width stays the same on short and long pills.
+// shortcut: RN linear-gradient has no repeating form, so stops cover 4096px; extend if a bar can be longer.
+const STRIPE_GAP_PX = 4;
+const STRIPE_WIDTH_PX = 4;
+const STRIPE_COVER_PX = 4096;
+const invitedStripeStops = [];
+for (let start = 0; start < STRIPE_COVER_PX; start += STRIPE_GAP_PX + STRIPE_WIDTH_PX) {
+  const mid = start + STRIPE_GAP_PX;
+  const end = mid + STRIPE_WIDTH_PX;
+  invitedStripeStops.push(`transparent ${start}px ${mid}px`, `rgba(24,21,23,0.18) ${mid}px ${end}px`);
+}
+const INVITED_EVENT_STRIPES = `linear-gradient(135deg, ${invitedStripeStops.join(', ')})`;
+const calendarEventCellStyle = (event) => ({
+  backgroundColor: event.color,
+  ...(event.invited ? { backgroundImage: INVITED_EVENT_STRIPES } : null),
+});
 
 const weekLabel = (date) => {
   const start = startOfWeek(date);
@@ -85,6 +100,7 @@ const toCalendarEvent = (event, theme) => {
     end,
     allDay: true,
     color: getEventColor(event, theme),
+    invited: !isBirthday && Boolean(event.invite_status),
     // Background events take no bar lane but keep the grid drawn when every event
     // is a birthday. The patched calendar draws `marker` left of the date.
     ...(isBirthday && {

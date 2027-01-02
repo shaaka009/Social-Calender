@@ -1209,18 +1209,35 @@ def _suggested_tag_name(people_tag_names):
     return sorted(counts, key=lambda name: (-counts[name], name))[0]
 
 
+def _guest_visible_contact_tag_names(guest, event):
+    """Tag names from the host and accepted guests who are already this guest's contacts."""
+    visible_ids = {event.user.account.person_id}
+    hidden = blocked_person_ids(guest.id) | {guest.id}
+    for invite in event.invites.select_related("invitee__account"):
+        account = getattr(invite.invitee, "account", None)
+        if (
+            invite.status == EventInvite.ACCEPTED
+            and invite.invitee_id not in hidden
+            and account is not None
+            and not account.suspended
+        ):
+            visible_ids.add(invite.invitee_id)
+    return [
+        [tag.name for tag in connection.tags.all()]
+        for connection in Connection.objects.filter(
+            owner=guest, status=Connection.ACCEPTED, target_id__in=visible_ids
+        ).prefetch_related("tags")
+    ]
+
+
 def _default_guest_event_tag(request, event):
-    """When a guest accepts, tag the event from the host contact if that contact has a tag."""
+    """When a guest accepts, tag from visible contacts unless the guest already chose tags."""
     guest = get_or_create_person_for_user(request.user)
     invite = event.invites.filter(invitee=guest, status=EventInvite.ACCEPTED).first()
     if invite is None or invite.tags.exists():
         return
-    host = event.user.account.person
-    connection = Connection.objects.filter(owner=guest, target=host).prefetch_related("tags").first()
-    if connection is None:
-        return
-    chosen = _suggested_tag_name([list(connection.tags.values_list("name", flat=True))])
-    tag = connection.tags.filter(name=chosen).first() if chosen else None
+    chosen = _suggested_tag_name(_guest_visible_contact_tag_names(guest, event))
+    tag = Tag.objects.filter(owner=guest, name=chosen).first() if chosen else None
     if tag:
         invite.tags.set([tag])
 

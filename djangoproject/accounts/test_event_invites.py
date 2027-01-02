@@ -81,6 +81,55 @@ class EventInviteTests(EventInviteTestCase):
         self.client.force_authenticate(self.alice_user)
         self.assertEqual([tag.name for tag in self.event.tags.all()], ["secret tag"])
 
+    def test_accept_tags_from_visible_contacts_and_keeps_chosen_tags(self):
+        carol_user, carol = create_user_with_person("carol@example.com")
+        erin_user, erin = create_user_with_person("erin@example.com")
+        dave_user, dave = create_user_with_person("dave@example.com")
+        for person in (carol, erin, dave):
+            Connection.objects.create(owner=self.alice, target=person, status=Connection.ACCEPTED)
+            Connection.objects.create(owner=person, target=self.alice, status=Connection.ACCEPTED)
+        Connection.objects.create(owner=self.bob, target=carol, status=Connection.ACCEPTED)
+        Connection.objects.create(owner=carol, target=self.bob, status=Connection.ACCEPTED)
+        Connection.objects.create(owner=self.bob, target=erin, status=Connection.ACCEPTED)
+        Connection.objects.create(owner=erin, target=self.bob, status=Connection.ACCEPTED)
+        Connection.objects.get(owner=self.bob, target=self.alice).tags.add(
+            Tag.objects.create(owner=self.bob, name="Fam")
+        )
+        Connection.objects.get(owner=self.bob, target=carol).tags.add(
+            Tag.objects.create(owner=self.bob, name="College")
+        )
+        Connection.objects.get(owner=self.bob, target=erin).tags.add(
+            Tag.objects.create(owner=self.bob, name="Work")
+        )
+        self.event.people.add(carol, erin, dave)
+        self.invite(carol)
+        self.client.force_authenticate(carol_user)
+        self.assertEqual(self.act("accept").status_code, 200)
+        self.client.force_authenticate(self.alice_user)
+        self.invite(dave)
+        self.client.force_authenticate(dave_user)
+        self.assertEqual(self.act("accept").status_code, 200)
+        self.client.force_authenticate(self.alice_user)
+        self.invite(erin)
+        self.invite()
+        self.client.force_authenticate(self.bob_user)
+        accepted = self.act("accept")
+        self.assertEqual(accepted.status_code, 200, accepted.data)
+        # Host Fam and accepted contact Carol College tie; Work is still pending, Dave is not a contact.
+        self.assertEqual([tag["name"] for tag in accepted.data["tags"]], ["College"])
+
+        work = Tag.objects.get(owner=self.bob, name="Work")
+        other = Event.objects.create(user=self.alice_user, title="Lunch", start_date=timezone.localdate())
+        other.people.add(self.bob)
+        other_url = reverse("event-detail", args=[other.id])
+        self.client.force_authenticate(self.alice_user)
+        self.assertEqual(self.client.post(f"{other_url}invite/", {"person_id": self.bob.id}, format="json").status_code, 201)
+        pending = EventInvite.objects.get(event=other, invitee=self.bob)
+        pending.tags.add(work)
+        self.client.force_authenticate(self.bob_user)
+        kept = self.client.post(f"{other_url}accept/", {}, format="json")
+        self.assertEqual([tag["name"] for tag in kept.data["tags"]], ["Work"])
+
     def test_creating_an_event_invites_selected_connections(self):
         manual = Person.objects.create(owner=self.alice, first_name="Manual")
         Connection.objects.create(owner=self.alice, target=manual, status=Connection.ACCEPTED)
