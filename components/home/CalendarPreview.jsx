@@ -53,14 +53,16 @@ const focusDateForMonth = (monthAnchor) => {
 };
 
 const getCalendarEventId = (event) => event.calendarId;
-// shortcut: RN linear-gradient has no repeating form, so these stops cover a typical bar.
+// Fixed px so stripe width stays the same on short and long pills.
+// shortcut: RN linear-gradient has no repeating form, so stops cover 4096px; extend if a bar can be longer.
+const STRIPE_GAP_PX = 2;
+const STRIPE_WIDTH_PX = 3;
+const STRIPE_COVER_PX = 4096;
 const invitedStripeStops = [];
-for (let i = 0; i < 16; i += 1) {
-  const start = (i * 100) / 16;
-  // Gap is 40% of each repeat, so the ink band is 20% wider than an even split.
-  const mid = start + (100 / 16) * 0.4;
-  const end = ((i + 1) * 100) / 16;
-  invitedStripeStops.push(`transparent ${start}% ${mid}%`, `rgba(24,21,23,0.18) ${mid}% ${end}%`);
+for (let start = 0; start < STRIPE_COVER_PX; start += STRIPE_GAP_PX + STRIPE_WIDTH_PX) {
+  const mid = start + STRIPE_GAP_PX;
+  const end = mid + STRIPE_WIDTH_PX;
+  invitedStripeStops.push(`transparent ${start}px ${mid}px`, `rgba(24,21,23,0.18) ${mid}px ${end}px`);
 }
 const INVITED_EVENT_STRIPES = `linear-gradient(135deg, ${invitedStripeStops.join(', ')})`;
 const calendarEventCellStyle = (event) => ({
