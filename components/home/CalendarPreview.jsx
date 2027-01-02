@@ -57,7 +57,8 @@ const getCalendarEventId = (event) => event.calendarId;
 const invitedStripeStops = [];
 for (let i = 0; i < 16; i += 1) {
   const start = (i * 100) / 16;
-  const mid = start + 100 / 32;
+  // Gap is 40% of each repeat, so the ink band is 20% wider than an even split.
+  const mid = start + (100 / 16) * 0.4;
   const end = ((i + 1) * 100) / 16;
   invitedStripeStops.push(`transparent ${start}% ${mid}%`, `rgba(24,21,23,0.18) ${mid}% ${end}%`);
 }
